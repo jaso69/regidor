@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El dibujo de empaquetado/…/io.github.jaso69.regidor.svg, encogido a la zona segura del icono. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="256" android:viewportHeight="256">
+    <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="128" android:pivotY="128">
+        <path android:pathData="M56,60H200A16,16 0 0 1 216,76V180A16,16 0 0 1 200,196H56A16,16 0 0 1 40,180V76A16,16 0 0 1 56,60Z" android:strokeColor="#38506e" android:strokeWidth="8" />
+        <path android:pathData="M70,82H112A8,8 0 0 1 120,90V114A8,8 0 0 1 112,122H70A8,8 0 0 1 62,114V90A8,8 0 0 1 70,82Z" android:fillColor="#4cabdf" />
+        <path android:pathData="M70,134H112A8,8 0 0 1 120,142V166A8,8 0 0 1 112,174H70A8,8 0 0 1 62,166V142A8,8 0 0 1 70,134Z" android:fillColor="#38506e" />
+        <path android:pathData="M146,86V170M182,86V170" android:strokeColor="#38506e" android:strokeWidth="8" android:strokeLineCap="round" />
+        <path android:pathData="M133,112a13,13 0 1 0 26,0a13,13 0 1 0 -26,0M169,146a13,13 0 1 0 26,0a13,13 0 1 0 -26,0" android:fillColor="#34c764" />
+    </group>
+</vector>

@@ -6,7 +6,7 @@
 #
 # Antes, una vez: (cd frontend-rc && npm ci)
 # Los programas de Go van sin bibliotecas del sistema: no hace falta un contenedor.
-# Hacen falta go, npm y dpkg-deb. La interfaz va dentro de jaso-panel, y aquí se comprueba que es la
+# Hacen falta go, npm, dpkg-deb y lo de scripts/apk.sh. La interfaz va dentro de jaso-panel, y aquí se comprueba que es la
 # que sale del código de frontend-rc: el código que se publica tiene que ser el del programa.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,6 +26,9 @@ go build -C "$panel" -trimpath -ldflags "-s -w -X jaso-panel/internal/server.Ver
 wait $interfaz
 diff -r "$work/dist" "$panel/internal/web/dist" >/dev/null ||
     { echo "La interfaz de jaso-panel-go no es la de frontend-rc: hay que regenerarla (README de jaso-panel-go)" >&2; exit 1; }
+
+scripts/apk.sh
+install -Dm644 "dist/regidor-$version.apk" "$root/usr/share/regidor/regidor.apk"
 
 doc=$root/usr/share/doc/regidor
 install -Dm644 "$rc/configs/catalog.yaml" "$root/usr/share/regidor/catalog.yaml"

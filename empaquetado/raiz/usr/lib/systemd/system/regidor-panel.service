@@ -13,6 +13,8 @@ User=regidor-panel
 Group=regidor-panel
 ExecStart=/usr/libexec/regidor/jaso-panel
 # De root y 0600: lleva los tokens y el secreto.
+# La aplicación para las tablets.
+Environment=JASO_PANEL_APP=/usr/share/regidor/regidor.apk
 EnvironmentFile=/etc/regidor/panel.env
 StateDirectory=regidor-panel
 StateDirectoryMode=0750

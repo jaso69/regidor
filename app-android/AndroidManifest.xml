@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.jaso69.regidor">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Sin cifrar: el equipo de la sala está en la red de la sala y no tiene certificado. -->
+    <application
+        android:label="Regidor"
+        android:icon="@drawable/icono"
+        android:theme="@style/Regidor"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="true"
+        android:resizeableActivity="true">
+        <activity
+            android:name=".Mando"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- regidor://conectar?dir=192.168.1.20&codigo=ABCD2345, desde la página del QR. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="regidor" android:host="conectar" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

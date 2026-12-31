@@ -17,6 +17,8 @@ BIN, CATALOGO = "/usr/libexec/regidor", "/usr/share/regidor/catalog.yaml"
 # El control solo escucha dentro del equipo: se entra a través del panel.
 PUERTO_CONTROL = 8480
 URL_PANEL, URL_CONTROL = "http://127.0.0.1", f"http://127.0.0.1:{PUERTO_CONTROL}"
+# El catálogo de las versiones que no apuntaban cuál habían puesto (hasta la 0.5.0).
+CATALOGOS_ANTERIORES = {"a96641bf5acbda55c66874c34a3739dd9b178882d650110e1d6785153abe2acc"}
 SERVICIOS = ("regidor-preparar", "regidor-control", "regidor-panel")
 
 
@@ -96,8 +98,7 @@ system:
     for n in ("devices", "gateways", "macros"):
         if not os.path.exists(f"{CONTROL}/{n}.yaml"):
             escribir(f"{CONTROL}/{n}.yaml", f"{n}: []\n", cuenta="regidor-control")
-    if not os.path.exists(f"{CONTROL}/catalog.yaml"):
-        escribir(f"{CONTROL}/catalog.yaml", leer(CATALOGO), cuenta="regidor-control")
+    catalogo()
 
     if not os.path.exists(f"{ETC}/panel.env"):
         secreto = orden(f"{BIN}/jaso-panel", "-gen-secret").strip()
@@ -113,6 +114,23 @@ JASO_PANEL_CONTROL_TOKEN={token}
 JASO_PANEL_LOCAL_TOKEN={local}
 JASO_PANEL_LOG_LEVEL=info
 """)
+
+
+def catalogo():
+    """Los productos nuevos de cada versión. Si aquí se ha cambiado el catálogo, no se toca."""
+    propio, apuntado = f"{CONTROL}/catalog.yaml", f"{ESTADO}/catalogo"
+    huella = lambda t: hashlib.sha256(t.encode()).hexdigest()
+    nuevo = leer(CATALOGO)
+    if os.path.exists(propio):
+        actual = huella(leer(propio))
+        puestos = {leer(apuntado).strip()} if os.path.exists(apuntado) else CATALOGOS_ANTERIORES
+        if actual not in puestos | {huella(nuevo)}:
+            return
+        if actual != huella(nuevo):
+            escribir(propio, nuevo, cuenta="regidor-control")
+    else:
+        escribir(propio, nuevo, cuenta="regidor-control")
+    escribir(apuntado, huella(nuevo))
 
 
 # --- el icono ---------------------------------------------------------------------------------

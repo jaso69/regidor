@@ -12,9 +12,16 @@ abre en el navegador. Forma parte de [StudioAV-OS](https://studioav-os.com).
 Abre **Regidor**. La primera vez se pone en marcha, y desde entonces arranca con el equipo. No pide contraseña a quien está
 delante. Tiene tres pestañas:
 
-1. **Equipos:** da de alta los de la sala, por catálogo o con sus comandos.
-2. **Mandos:** dibuja lo que se verá en las tablets.
+1. **Equipos:** da de alta los de la sala, por catálogo o con sus comandos. De cada uno se marca lo que se va a manejar
+   —entradas, salidas, canales, grupos de luces— y se le pone nombre. «Leer del equipo» trae lo que hay y sus nombres en
+   las mesas Midas M32 y Behringer X32, las matrices Extron y Kramer, los DSP Biamp Tesira y Q-SYS, la pasarela DALI de
+   Lunatone y los proyectores PJLink.
+2. **Mandos:** pon un nombre y sale ya hecho, con los botones de esos equipos. Después se cambia lo que haga falta.
 3. **Tablets:** añade cada una y apunta con su cámara al código QR que sale. Se conecta una sola vez, y después entra sola.
+   En las que son Android se instala ahí mismo la aplicación, para ver el mando a pantalla completa; en las demás, el navegador.
+
+El mando se ajusta a cada pantalla: los botones crecen o se recolocan según los que haya y según esté la tablet de pie o
+apaisada. Con una casilla del diseñador se queda tal como se dibuja.
 
 Para configurarlo desde otro ordenador hace falta una contraseña, que se pone en **Ajustes**. Para apagarlo, botón derecho
 en su icono, «Apagar Regidor».
@@ -33,10 +40,19 @@ en su icono, «Apagar Regidor».
 |---|---|
 | `regidor-control` ([jaso-rc](jaso-rc)) | Habla con los equipos. Solo escucha dentro del equipo (puerto 8480) |
 | `regidor-panel` ([jaso-panel-go](jaso-panel-go), con la interfaz de [frontend-rc](frontend-rc)) | Lo que se ve, en el equipo y en las tablets. Puerto 80 |
+| [app-android](app-android) | La aplicación de las tablets: enseña el mando a pantalla completa. Android 7 o posterior |
 | `regidor-preparar` | La configuración propia de cada equipo |
 
-La configuración está en `/etc/regidor`; los equipos y los paneles, en `/var/lib/regidor*`. El paquete se construye con
-`scripts/deb.sh`, que necesita Go, npm y dpkg-deb.
+La configuración está en `/etc/regidor`; los equipos y los paneles, en `/var/lib/regidor*`.
+
+## Paquetes
+
+`scripts/paquetes.sh` construye los dos en `dist/`. Hacen falta Go, npm, dpkg-deb, rpmbuild, un JDK y el
+SDK de Android, y antes, una vez, `(cd frontend-rc && npm ci)`. La aplicación de Android va dentro de los dos.
+
+- **StudioAV-OS y Ubuntu 24.04 o posterior:** `sudo apt install ./dist/regidor_VERSIÓN_amd64.deb`
+- **Fedora:** `sudo dnf install ./dist/regidor-VERSIÓN-1.x86_64.rpm`. Su cortafuegos cierra el puerto 80, y las tablets no
+  llegan hasta que se abre: `sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload`
 
 ## Licencia
 
