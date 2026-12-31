@@ -32,6 +32,14 @@ type Control struct {
 	Group     string  `json:"group,omitempty"`
 	Release   string  `json:"release,omitempty"`
 	Hold      string  `json:"hold,omitempty"`
+	// Steps es lo que hace una macro de la sala: con ello se sabe si ya está todo como ella lo deja.
+	Steps []ControlStep `json:"steps,omitempty"`
+}
+
+// ControlStep es una orden de una macro. Las esperas no cuentan.
+type ControlStep struct {
+	Device  string `json:"device"`
+	Command string `json:"command"`
 }
 
 // Mute es el silencio que acompaña a un fader.

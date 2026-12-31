@@ -33,6 +33,13 @@ export interface DeviceControl {
   /** Lo que se manda al soltar (parar la cámara) y al mantener pulsado (guardar el preset). */
   release?: string;
   hold?: string;
+  /** Lo que hace una macro de la sala. */
+  steps?: ControlStep[];
+}
+
+export interface ControlStep {
+  device: string;
+  command: string;
 }
 
 /**

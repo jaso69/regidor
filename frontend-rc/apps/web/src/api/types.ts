@@ -1,4 +1,4 @@
-import type { DeviceView, Layout } from "@jaso-panel/shared";
+import type { ControlStep, DeviceView, Layout } from "@jaso-panel/shared";
 
 export type TokenCapability = "full" | "readonly" | "unknown";
 
@@ -51,6 +51,8 @@ export interface PanelSession {
   layout: Layout;
   brokenWidgets: WidgetProblem[];
   capabilities: Record<string, TokenCapability>;
+  /** Los pasos de las macros de la sala que hay en el mando, por servidor y macro. Ausente en un servidor anterior. */
+  macros?: Record<string, Record<string, ControlStep[]>>;
 }
 
 export interface Diagnostics {

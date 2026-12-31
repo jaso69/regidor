@@ -1,6 +1,7 @@
 import {
   HOLD_MESSAGE_DEFAULT,
   actionOf,
+  deviceRefsOf,
   failedSteps,
   gestureActionsOf,
   holdMsOf,
@@ -18,9 +19,11 @@ import { createPortal } from "react-dom";
 import { ApiError } from "../api/client.js";
 import { executeWidget, fetchSession, forgetCredential, readCredential, takeCodeFromUrl } from "../api/panel.js";
 import type { PanelSession } from "../api/types.js";
+import { deviceTitle } from "../editor/generate.js";
 import { iconOnly } from "../pad.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon } from "../icons/av.js";
+import { familyOf, macroState, stateOf, stepsOf, type MacroState } from "./state.js";
 import { adaptPage, type Box } from "./adapt.js";
 import { AppOffer, useAppOffer } from "./AppOffer.js";
 import { Strip } from "./Strip.js";
@@ -96,7 +99,11 @@ interface PanelViewProps {
 
 function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
   const [pageIndex, setPageIndex] = useState(0);
-  const live = useDeviceStatus(credential, onUnauthorized);
+  const watched = [
+    ...deviceRefsOf(session.layout).map(refKey),
+    ...Object.entries(session.macros ?? {}).flatMap(([serverId, macros]) => Object.values(macros).flat().map((s) => refKey({ serverId, deviceId: s.device }))),
+  ];
+  const live = useDeviceStatus(credential, [...new Set(watched)].sort().join(" "), onUnauthorized);
 
   const page = session.layout.pages[pageIndex] ?? session.layout.pages[0]!;
   const broken = new Map(session.brokenWidgets.map((p) => [p.widgetId, p.message]));
@@ -157,6 +164,7 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
         <PageSurface page={page} devices={live.devices}>
           {(widget, style, vertical) => {
             const statusRef = statusRefOf(widget);
+            const steps = stepsOf(widget, session.macros);
             return (
               <WidgetCell
                 key={widget.id}
@@ -175,6 +183,7 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
                 // con `action`, si lo está el suyo (refsOfWidget ya cuenta el action).
                 busy={refsOfWidget(widget).some((ref) => live.busy.has(refKey(ref)))}
                 snapshot={statusRef ? live.devices.get(refKey(statusRef)) : undefined}
+                macro={steps && macroState(steps, live.devices)}
               />
             );
           }}
@@ -355,10 +364,65 @@ interface CellProps {
   explainReadonly: boolean;
   busy: boolean;
   snapshot: StatusSnapshot | undefined;
+  /** Si es una macro, cómo está la sala respecto a ella. */
+  macro?: MacroState | undefined;
   /** La caja del widget (celda de rejilla o rectángulo del lienzo), calculada por el padre. */
   style?: React.CSSProperties;
   /** Un fader de pie, como en la mesa. */
   vertical?: boolean;
+}
+
+const buttonState = (widget: Extract<Widget, { kind: "button" }>, snapshot: StatusSnapshot | undefined) => {
+  const flag = widget.statusKey ? snapshot?.status?.[widget.statusKey] : undefined;
+  return typeof flag === "boolean" ? flag : stateOf(snapshot?.status, widget.command);
+};
+
+/** Una tele tarda en decir que está encendida. Lo demás, si lo dice, lo dice enseguida. */
+const POWER_WAIT_MS = 45_000;
+const WAIT_MS = 10_000;
+
+/** Lo que está esperando a que el equipo lo confirme. Otra orden de lo mismo la deja sin sentido. */
+const awaited = new Map<string, () => void>();
+
+/** Desde que se manda hasta que el equipo dice que ya está. Si no lo dice, se avisa. */
+function useConfirmation(widget: Widget, active: boolean | undefined, macro: MacroState | undefined, warn: (text: string) => void) {
+  const [waiting, setWaiting] = useState(false);
+  const now = useRef({ widget, active, macro, warn });
+  now.current = { widget, active, macro, warn };
+
+  const wait = useCallback(() => {
+    const { widget: w, active: on, macro: m } = now.current;
+    if (w.kind !== "button" && w.kind !== "macro") return;
+    const key = w.kind === "macro" || m ? "macro" : `${refKey(w.ref)} ${familyOf(w.command)}`;
+    awaited.get(key)?.();
+    awaited.delete(key);
+    if (on === true || (on === undefined && !(w.kind === "button" && w.statusKey))) return;
+    awaited.set(key, () => setWaiting(false));
+    setWaiting(true);
+  }, []);
+
+  useEffect(() => {
+    if (!waiting) return;
+    if (active === true) {
+      setWaiting(false);
+      return;
+    }
+    const w = now.current.widget;
+    const family = w.kind === "button" && !now.current.macro ? familyOf(w.command) : "macro";
+    const timer = setTimeout(
+      () => {
+        setWaiting(false);
+        const { active: on, macro: m, warn: say } = now.current;
+        // Sin noticias no se afirma nada; de un preset tampoco: hay cámaras que no lo dicen siempre.
+        if (on !== false || family === "preset") return;
+        say(m ? `Sin confirmar: ${m.missing.map(deviceTitle).join(", ")}` : "Enviado, pero el equipo no confirma que lo haya hecho.");
+      },
+      family === "power" || family === "macro" ? POWER_WAIT_MS : WAIT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [waiting, active === true]);
+
+  return { waiting, wait };
 }
 
 export function WidgetCell({
@@ -369,6 +433,7 @@ export function WidgetCell({
   explainReadonly,
   busy,
   snapshot,
+  macro,
   style = {},
   vertical = false,
 }: CellProps) {
@@ -379,6 +444,10 @@ export function WidgetCell({
   const [retry, setRetry] = useState<{ value?: number; trigger?: Trigger } | null>(null);
   // El aviso de «mantener pulsado»: salta al cumplirse el tiempo, con el dedo aún puesto.
   const [notice, setNotice] = useState<HoldNoticeState | null>(null);
+
+  // El equipo dice si es lo que está puesto: la entrada activa, encendido.
+  const active = macro ? macro.on : widget.kind === "button" ? buttonState(widget, snapshot) : undefined;
+  const { waiting, wait } = useConfirmation(widget, active, macro, setError);
 
   // El aviso tapa parte de la pantalla: se quita solo.
   useEffect(() => {
@@ -405,6 +474,7 @@ export function WidgetCell({
           setError(`${fallidos.length} de ${results.length} no respondieron: ${fallidos[0]!.error.message}`);
           return false;
         }
+        if (value === undefined && (trigger === undefined || trigger === "press")) wait();
         return true;
       } catch (err) {
         // Un botón o un slider fallan con 502: no es «error del sistema», es «el equipo no
@@ -419,7 +489,7 @@ export function WidgetCell({
         setPending(false);
       }
     },
-    [credential, widget.id],
+    [credential, widget.id, wait],
   );
 
   // Gestos (P7): mantener pulsado (grabar un preset) y soltar (parar la cámara). Un hook no
@@ -517,16 +587,14 @@ export function WidgetCell({
   }
 
   if (widget.kind === "button" || widget.kind === "macro") {
-    // El equipo dice si es lo que está puesto: la entrada activa, encendido.
-    const flag = widget.kind === "button" && widget.statusKey ? snapshot?.status?.[widget.statusKey] : undefined;
     // Con sitio, el icono va encima del texto.
     const tall = typeof style.height === "number" && style.height >= 84;
-    const active = typeof flag === "boolean" ? flag : undefined;
     return (
       <div className="cell control" style={style} title={title}>
         <PressButton
-          base={["action", active && "active", widget.icon && (tall ? "tall" : "wide")].filter(Boolean).join(" ")}
+          base={["action", active && "active", waiting && "waiting", widget.icon && (tall ? "tall" : "wide")].filter(Boolean).join(" ")}
           pressed={active}
+          aria-busy={waiting}
           disabled={disabled}
           {...pressProps(() => {
             if (widget.confirm && !confirm(widget.confirm)) return;
@@ -618,7 +686,7 @@ function PressButton({
   children,
   pressed,
   ...rest
-}: PressProps & { base: string; disabled: boolean; pressed?: boolean | undefined; children: React.ReactNode }) {
+}: PressProps & { base: string; disabled: boolean; pressed?: boolean | undefined; "aria-busy"?: boolean; children: React.ReactNode }) {
   return (
     <button className={className ? `${base} ${className}` : base} aria-pressed={pressed} {...rest}>
       {children}

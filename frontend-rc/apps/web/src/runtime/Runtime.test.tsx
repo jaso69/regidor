@@ -1,5 +1,5 @@
 import type { Widget, WidgetExecution } from "@jaso-panel/shared";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client.js";
 import { WidgetCell } from "./Runtime.js";
@@ -284,5 +284,72 @@ describe("WidgetCell — nivel sin valor conocido", () => {
     expect(screen.getByText("—")).toBeTruthy();
     fireEvent.change(screen.getByRole("slider"), { target: { value: "40" } });
     expect(screen.getByText("40")).toBeTruthy();
+  });
+});
+
+describe("WidgetCell — hasta que el equipo lo confirma", () => {
+  const at = (status: Record<string, unknown>) => ({ ref: { serverId: "s1", deviceId: "proyector" }, at: 1, status: { reachable: true, ...status } });
+  const live = (widget: Widget, status: Record<string, unknown>, macro?: { on: boolean | undefined; missing: string[] }) => (
+    <WidgetCell widget={widget} credential={CREDENTIAL} brokenReason={undefined} readonly={false} explainReadonly busy={false} snapshot={at(status)} macro={macro} />
+  );
+  const press = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name }));
+    await act(async () => {});
+  };
+  const classes = (name = "Encender") => screen.getByRole("button", { name }).className;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    execute.mockResolvedValue(ok);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("parpadea desde que se manda hasta que se enciende", async () => {
+    const { rerender } = render(live(button, { power_on: false }));
+    expect(classes()).toBe("action");
+    await press("Encender");
+    expect(classes()).toContain("waiting");
+    await act(async () => vi.advanceTimersByTime(20_000));
+    expect(classes()).toContain("waiting");
+    rerender(live(button, { power_on: true }));
+    expect(classes()).toBe("action active");
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(screen.queryByText(/no confirma/)).toBeNull();
+  });
+
+  it("si no lo confirma, lo dice", async () => {
+    render(live(button, { power_on: false }));
+    await press("Encender");
+    await act(async () => vi.advanceTimersByTime(45_000));
+    expect(classes()).toBe("action");
+    expect(screen.getByText(/el equipo no confirma/)).toBeTruthy();
+  });
+
+  it("no espera nada si ya está hecho o si el equipo no sabe decirlo", async () => {
+    const { rerender } = render(live(button, { power_on: true }));
+    await press("Encender");
+    expect(classes()).toBe("action active");
+    rerender(live(button, {}));
+    await press("Encender");
+    expect(classes()).toBe("action");
+  });
+
+  it("apagar deja sin sentido la espera de encender", async () => {
+    const off: Widget = { ...button, id: "b2", label: "Apagar", command: "power_off" };
+    render(<>{live(button, { power_on: false })}{live(off, { power_on: false })}</>);
+    await press("Encender");
+    expect([classes(), classes("Apagar")]).toEqual(["action waiting", "action active"]);
+    await press("Apagar");
+    expect([classes(), classes("Apagar")]).toEqual(["action", "action active"]);
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(screen.queryByText(/no confirma/)).toBeNull();
+  });
+
+  it("una macro dice qué equipos faltan", async () => {
+    const room: Widget = { ...button, label: "Encender sala", ref: { serverId: "s1", deviceId: "@macros" }, command: "encender-sala" };
+    render(live(room, {}, { on: false, missing: ["tele-1"] }));
+    await press("Encender sala");
+    expect(classes("Encender sala")).toContain("waiting");
+    await act(async () => vi.advanceTimersByTime(45_000));
+    expect(screen.getByText("Sin confirmar: Tele 1")).toBeTruthy();
   });
 });

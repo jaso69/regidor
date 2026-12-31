@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -33,8 +34,9 @@ type macroRun struct {
 func (c *Client) macros(ctx context.Context) (*DeviceView, error) {
 	var cuerpo struct {
 		Macros []struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
+			ID    string        `json:"id"`
+			Name  string        `json:"name"`
+			Steps []ControlStep `json:"steps"`
 		} `json:"macros"`
 	}
 	if err := c.pedir(ctx, http.MethodGet, "/api/macros", nil, defaultTimeout, &cuerpo); err != nil {
@@ -53,8 +55,9 @@ func (c *Client) macros(ctx context.Context) (*DeviceView, error) {
 		if nombre == "" {
 			nombre = m.ID
 		}
+		pasos := slices.DeleteFunc(m.Steps, func(p ControlStep) bool { return p.Device == "" })
 		equipo.Commands = append(equipo.Commands, m.ID)
-		equipo.Controls = append(equipo.Controls, Control{Command: m.ID, Label: nombre, Kind: "button"})
+		equipo.Controls = append(equipo.Controls, Control{Command: m.ID, Label: nombre, Kind: "button", Steps: pasos})
 	}
 	return equipo, nil
 }

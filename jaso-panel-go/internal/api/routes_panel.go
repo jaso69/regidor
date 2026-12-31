@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
 
 	"jaso-panel/internal/commands"
+	"jaso-panel/internal/jasorc"
 	"jaso-panel/internal/layout"
 	"jaso-panel/internal/layouts"
 	"jaso-panel/internal/panels"
@@ -65,6 +67,8 @@ func (a *App) panelActual(w http.ResponseWriter, r *http.Request, panel panels.V
 		// El runtime pinta deshabilitados los widgets rotos y no lanza la petición.
 		"brokenWidgets": validacion.Problems,
 		"capabilities":  capacidadesDe(documento, a.deps.Servers),
+		// Lo que hace cada macro de la sala que hay en el mando: su botón se ilumina cuando está hecho.
+		"macros": a.macrosDe(r.Context(), documento),
 	})
 }
 
@@ -85,9 +89,20 @@ func (a *App) flujoDeEstado(w http.ResponseWriter, r *http.Request, panel panels
 	}
 
 	refs := layout.DeviceRefsOf(documento)
+	// También los equipos de las macros, aunque no tengan nada suyo en el mando.
+	for serverID, macros := range a.macrosDe(r.Context(), documento) {
+		for _, pasos := range macros {
+			for _, p := range pasos {
+				refs = append(refs, layout.Ref{ServerID: serverID, DeviceID: p.Device})
+			}
+		}
+	}
 	propios := make(map[string]bool, len(refs))
 	refsMotor := make([]status.Ref, 0, len(refs))
 	for _, ref := range refs {
+		if propios[ref.Key()] {
+			continue
+		}
 		propios[ref.Key()] = true
 		refsMotor = append(refsMotor, status.Ref{ServerID: ref.ServerID, DeviceID: ref.DeviceID})
 	}
@@ -170,6 +185,16 @@ func (a *App) ejecutarWidget(w http.ResponseWriter, r *http.Request, panel panel
 		Registro: a.deps.Registry,
 		Cerrojo:  a.deps.Lock,
 	})
+	// La macro la hace jaso-rc: aquí no se sabe de sus equipos hasta que se les pregunta.
+	if widget, hay := layout.FindWidget(documento, widgetID); hay {
+		for serverID, macros := range a.macrosDe(r.Context(), layout.Layout{Pages: []layout.Page{{Widgets: []layout.Widget{widget}}}}) {
+			for _, pasos := range macros {
+				for _, p := range pasos {
+					a.deps.Status.Refresh(status.Ref{ServerID: serverID, DeviceID: p.Device})
+				}
+			}
+		}
+	}
 	if err != nil {
 		var ejecucion *commands.WidgetExecutionError
 		if errors.As(err, &ejecucion) {
@@ -201,6 +226,29 @@ func (a *App) ejecutarWidget(w http.ResponseWriter, r *http.Request, panel panel
 	}
 
 	escribirJSON(w, http.StatusOK, map[string]any{"results": resultados})
+}
+
+// macrosDe son los pasos de las macros de la sala que usa un mando, por servidor y macro.
+func (a *App) macrosDe(ctx context.Context, documento layout.Layout) map[string]map[string][]jasorc.ControlStep {
+	salida := map[string]map[string][]jasorc.ControlStep{}
+	for _, uso := range layout.CommandRefsOf(documento) {
+		if uso.Ref.DeviceID != jasorc.MacrosID {
+			continue
+		}
+		equipo, hay, err := a.deps.Registry.Device(ctx, uso.Ref.ServerID, jasorc.MacrosID)
+		if err != nil || !hay {
+			continue // sin saberlo, el botón funciona igual; solo que no se ilumina
+		}
+		for _, c := range equipo.Controls {
+			if c.Command == uso.Command {
+				if salida[uso.Ref.ServerID] == nil {
+					salida[uso.Ref.ServerID] = map[string][]jasorc.ControlStep{}
+				}
+				salida[uso.Ref.ServerID][c.Command] = c.Steps
+			}
+		}
+	}
+	return salida
 }
 
 // capacidadesDe dice qué puede hacer el panel en cada servidor que su layout toca. Un token

@@ -621,6 +621,10 @@ input[type="range"] { width: 100%; }
 /* Lo que está puesto: la entrada activa, el equipo encendido. */
 .action.active { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 28%, var(--button)); }
 
+/* Mandado, y el equipo todavía no ha dicho que esté hecho. */
+.action.waiting { border-color: var(--accent); animation: waiting 1.1s ease-in-out infinite alternate; }
+@keyframes waiting { to { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 28%, var(--button)); } }
+
 /* Un icono junto a un texto. */
 svg.with-text { display: inline-block; width: 1.6em; height: 1.6em; flex: none; vertical-align: -0.3em; }
 .element-label .with-text, .el-label .with-text { margin-right: 0.5em; color: #b9d6ff; }

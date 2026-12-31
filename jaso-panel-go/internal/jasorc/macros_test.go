@@ -32,7 +32,7 @@ func TestMacrosDeLaSala(t *testing.T) {
 				responder(404, `{"error":"no"}`)
 				return
 			}
-			responder(200, `{"macros":[{"id":"encender-sala","name":"Encender sala"},{"id":"larga","name":""}]}`)
+			responder(200, `{"macros":[{"id":"encender-sala","name":"Encender sala","steps":[{"device":"tele","command":"on"},{"wait_ms":500},{"device":"luz","command":"on"}]},{"id":"larga","name":""}]}`)
 		case "POST /api/macros/encender-sala/run", "POST /api/macros/coja/run", "POST /api/macros/larga/run":
 			responder(202, `{"run":{"id":"r1","status":"running"}}`)
 		case "POST /api/macros/ocupada/run":
@@ -65,6 +65,9 @@ func TestMacrosDeLaSala(t *testing.T) {
 	m := equipos[1]
 	if m.ID != MacrosID || strings.Join(m.Commands, " ") != "encender-sala larga" || m.Controls[0].Label != "Encender sala" || m.Controls[1].Label != "larga" {
 		t.Fatalf("macros = %+v", m)
+	}
+	if p := m.Controls[0].Steps; len(p) != 2 || p[1] != (ControlStep{Device: "luz", Command: "on"}) {
+		t.Fatalf("pasos = %+v", p)
 	}
 	if s, err := c.GetStatus(ctx, MacrosID); err != nil || s["reachable"] != true {
 		t.Fatalf("estado = %v, %v", s, err)

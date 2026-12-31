@@ -532,6 +532,15 @@ function WhatField({
           <p>
             {isRoomMacro ? "Macro" : deviceTitle(widget.ref.deviceId)}: <strong>{now ? controlName(now.control) : widget.command}</strong>
           </p>
+          {now?.control.steps && (
+            <ol className="steps-list small">
+              {now.control.steps.map((s, i) => {
+                const of = room.find((e) => e.serverId === now.entry.serverId && e.device.id === s.device);
+                const step = of && controlsOf(of.device).find((c) => c.command === s.command);
+                return <li key={i}>{deviceTitle(s.device)}: {step ? controlName(step) : s.command}</li>;
+              })}
+            </ol>
+          )}
           <p className="muted small">
             {isRoomMacro ? "Sus pasos se cambian en Equipos, en Macros." : <>Orden <code>{widget.command}</code></>}
             {"release" in widget && widget.release && <>; al soltar, <code>{widget.release.command}</code></>}

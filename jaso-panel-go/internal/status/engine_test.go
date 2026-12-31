@@ -448,10 +448,21 @@ func TestRefreshTrasUnaOrden(t *testing.T) {
 	if leidas != 2 {
 		t.Fatalf("leídas = %d tras la última orden", leidas)
 	}
+	// Después, tres veces más seguidas, por si tarda en hacerlo, y vuelta al ciclo.
+	for i, espera := range []time.Duration{2, 2, 2, 5} {
+		reloj.Avanzar(espera*time.Second - time.Millisecond)
+		if leidas != 2+i {
+			t.Fatalf("leídas = %d antes de tiempo", leidas)
+		}
+		reloj.Avanzar(time.Millisecond)
+		if leidas != 3+i {
+			t.Fatalf("leídas = %d en la %dª tras la orden", leidas, i+1)
+		}
+	}
 	// Una orden en mitad de una lectura: esa lectura puede ser de antes, hace falta otra.
 	durante = true
 	reloj.Avanzar(5400 * time.Millisecond)
-	if leidas != 4 {
+	if leidas != 8 {
 		t.Fatalf("leídas = %d con una orden en mitad de la lectura", leidas)
 	}
 }

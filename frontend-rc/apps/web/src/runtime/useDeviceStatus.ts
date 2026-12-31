@@ -18,7 +18,8 @@ export interface LiveStatus {
   connected: boolean | undefined;
 }
 
-export function useDeviceStatus(credential: string, onUnauthorized: () => void): LiveStatus {
+/** `watched` cambia con los equipos del mando: el servidor los mira al abrir el flujo, y hay que volver a abrirlo. */
+export function useDeviceStatus(credential: string, watched: string, onUnauthorized: () => void): LiveStatus {
   const [live, setLive] = useState<LiveStatus>({ devices: new Map(), busy: new Set(), connected: undefined });
 
   // El flujo no se reabre porque el padre haya re-renderizado y traiga otra función.
@@ -56,7 +57,7 @@ export function useDeviceStatus(credential: string, onUnauthorized: () => void):
     );
 
     return () => controller.abort();
-  }, [credential]);
+  }, [credential, watched]);
 
   return live;
 }

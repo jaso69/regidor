@@ -127,6 +127,8 @@ type vigilancia struct {
 	turno int
 	// otra: ha habido una orden mientras se leía, y lo leído puede ser de antes.
 	otra bool
+	// seguidas son las lecturas que quedan más juntas de lo normal, tras una orden.
+	seguidas int
 }
 
 type asignacion struct {
@@ -300,6 +302,12 @@ func (e *Engine) ponerEn(v *vigilancia, retardo time.Duration) {
 // trasOrden es lo que se deja a un equipo para que haga lo que se le ha pedido antes de preguntarle.
 const trasOrden = 400 * time.Millisecond
 
+// Una tele tarda unos segundos en decir que se ha encendido: tras una orden se pregunta unas veces más seguido.
+const (
+	seguido  = 2 * time.Second
+	seguidas = 3
+)
+
 // Refresh adelanta la lectura de un equipo al que se le acaba de mandar algo: el botón de la entrada que
 // se ha elegido no puede tardar un ciclo en iluminarse. Mientras siguen llegando órdenes, como al mover
 // un fader, se espera a la última.
@@ -312,6 +320,7 @@ func (e *Engine) Refresh(ref Ref) {
 	case v.temporizador == nil:
 		v.otra = true
 	default:
+		v.seguidas = seguidas
 		e.ponerEn(v, trasOrden)
 	}
 }
@@ -353,7 +362,11 @@ func (e *Engine) poll(v *vigilancia, turno int) {
 	if !e.cerrado && e.vigilancias[clave] == v && len(v.suscriptores) > 0 {
 		if v.otra {
 			v.otra = false
+			v.seguidas = seguidas
 			e.ponerEn(v, trasOrden)
+		} else if v.seguidas > 0 && seguido < e.intervalo {
+			v.seguidas--
+			e.ponerEn(v, seguido)
 		} else {
 			e.programar(v)
 		}
