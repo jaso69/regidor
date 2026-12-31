@@ -111,7 +111,7 @@ func (c *Client) Health(ctx context.Context) (Health, error) {
 	return salud, err
 }
 
-// ListDevices devuelve los equipos dados de alta.
+// ListDevices devuelve los equipos dados de alta y, detrás, las macros de la sala como uno más.
 func (c *Client) ListDevices(ctx context.Context) ([]DeviceView, error) {
 	var cuerpo struct {
 		Devices []DeviceView `json:"devices"`
@@ -122,7 +122,14 @@ func (c *Client) ListDevices(ctx context.Context) ([]DeviceView, error) {
 	// El original hace `body.devices ?? []`: una respuesta sin la clave es una lista
 	// vacía, no un fallo.
 	if cuerpo.Devices == nil {
-		return []DeviceView{}, nil
+		cuerpo.Devices = []DeviceView{}
+	}
+	macros, err := c.macros(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if macros != nil {
+		cuerpo.Devices = append(cuerpo.Devices, *macros)
 	}
 	return cuerpo.Devices, nil
 }
@@ -144,6 +151,13 @@ func (c *Client) GetStatus(ctx context.Context, id string) (DeviceStatus, error)
 		ID     string       `json:"id"`
 		Status DeviceStatus `json:"status"`
 	}
+	if id == MacrosID {
+		// No tienen estado: están si contesta el control de los equipos.
+		if _, err := c.Health(ctx); err != nil {
+			return nil, err
+		}
+		return DeviceStatus{"reachable": true}, nil
+	}
 	ruta := "/api/devices/" + url.PathEscape(id) + "/status"
 	if err := c.pedir(ctx, http.MethodGet, ruta, nil, statusTimeout, &cuerpo); err != nil {
 		return nil, err
@@ -158,6 +172,9 @@ func (c *Client) GetStatus(ctx context.Context, id string) (DeviceStatus, error)
 // llegarían al driver como strings (`"200"` en vez de `200`) y los drivers que
 // esperan un número fallarían (§4.5).
 func (c *Client) RunCommand(ctx context.Context, id, command string, params CommandParams) (CommandResult, error) {
+	if id == MacrosID {
+		return c.runMacro(ctx, command)
+	}
 	var cuerpo struct {
 		ID      string        `json:"id"`
 		Command string        `json:"command"`

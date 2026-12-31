@@ -21,6 +21,7 @@ ID = "io.github.jaso69.regidor"
 AYUDANTE = "/usr/libexec/regidor/ayudante"
 COMO_ROOT = [AYUDANTE] if os.geteuid() == 0 else ["pkexec", AYUDANTE]
 CASA = "http://127.0.0.1/"
+VERSION = "@VERSION@"  # la pone scripts/deb.sh
 PESTANAS = [("equipos", "Equipos"), ("mandos", "Mandos"), ("tablets", "Tablets"), ("ajustes", "Ajustes")]
 
 # Los colores y las formas de las ventanas de StudioAV-OS.
@@ -28,6 +29,8 @@ CSS = """
 window { background: #14161a; color: #e8ebf0; font-family: "Noto Sans"; font-size: 12pt; }
 headerbar { background: #1d2026; border-bottom: 1px solid #2c313a; box-shadow: none; min-height: 48px; }
 .suave { color: #98a2b0; }
+.nombre { font-weight: 700; color: #fff; }
+.version { color: #98a2b0; font-size: 10.5pt; }
 .titulo { font-size: 17pt; font-weight: 600; color: #fff; }
 .pagina { padding: 36px 44px; }
 button.b { min-height: 44px; padding: 0 22px; border-radius: 6px; background: #252b34; background-image: none; border: 1px solid #353d49;
@@ -111,6 +114,10 @@ class Ventana(Gtk.ApplicationWindow):
         super().__init__(application=app, title="Regidor", default_width=1320, default_height=860, icon_name=ID)
         self.entrada = 0.0
         cabecera = Gtk.HeaderBar()
+        nombre = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER, margin_start=8)
+        nombre.append(Gtk.Label(label="Regidor", css_classes=["nombre"]))
+        nombre.append(Gtk.Label(label=VERSION, css_classes=["version"]))
+        cabecera.pack_start(nombre)
         self.pestanas = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
         self.botones, primero = {}, None
         for clave, nombre in PESTANAS:

@@ -57,9 +57,9 @@ export function Runtime() {
     queryFn: () => fetchSession(credential!),
     enabled: credential !== null,
     retry: false,
-    // El registro de jaso-rc cambia en caliente: un equipo nuevo debe aparecer solo.
+    // Un mando que se acaba de guardar tiene que verse enseguida: quien lo cambia está mirando la tablet.
     // Y si el equipo se está reiniciando, volver en cuanto conteste.
-    refetchInterval: (query) => (query.state.status === "error" ? 5_000 : 60_000),
+    refetchInterval: (query) => (query.state.status === "error" ? 5_000 : 10_000),
   });
 
   const desemparejar = useCallback(() => {

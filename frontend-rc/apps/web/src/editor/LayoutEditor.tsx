@@ -1,6 +1,7 @@
 import {
   type Action,
-  type Background,
+  type DeviceControl,
+  type DeviceRef,
   type Layout,
   type Page,
   type Widget,
@@ -15,8 +16,33 @@ import { iconOnly } from "../pad.js";
 import { AvIcon } from "../icons/av.js";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { IconPicker } from "../icons/IconPicker.js";
-import { controlWidget, controlsOf, deviceBlock, deviceChunks, deviceTitle } from "./generate.js";
-import { DEFAULT_CANVAS, centeredBox, convertPageToCanvas, elementSummary, newId } from "./canvas.js";
+import { MACROS } from "../macros.js";
+import { controlsOf, deviceTitle, type RoomDevice } from "./generate.js";
+import {
+  addControls,
+  addDevice,
+  addPowerMacros,
+  applyNames,
+  blockUnder,
+  brokenWidgets,
+  changeControl,
+  controlOf,
+  goneIn,
+  hasPowerMacros,
+  isDrawnAsIs,
+  isPresent,
+  missingControls,
+  moveToPage,
+  placeWidgets,
+  powerMacros,
+  prune,
+  removeDevice,
+  renamedWidgets,
+  renameLayout,
+  type Edited,
+} from "./edit.js";
+import { useRoomDevices } from "./room.js";
+import { DEFAULT_CANVAS, convertPageToCanvas, newId } from "./canvas.js";
 
 const KIND_NAMES: Record<Widget["kind"], string> = {
   button: "Botón",
@@ -32,90 +58,134 @@ const KIND_NAMES: Record<Widget["kind"], string> = {
 
 type Geometry = Partial<Pick<Widget, "x" | "y" | "w" | "h" | "z">>;
 
+/** Lo que está a medias sigue ahí al volver de dar de alta un equipo. */
+const drafts = new Map<string, Layout>();
+export const forgetDraft = (id: string) => void drafts.delete(id);
+
+/** Los cambios más seguidos que esto son uno solo al deshacer: arrastrar, escribir un nombre. */
+const SAME_CHANGE_MS = 600;
+const MAX_UNDO = 100;
+
 export function LayoutEditor() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
 
   const record = useQuery({ queryKey: ["layout", id], queryFn: () => layouts.get(id!), retry: false });
-  const validation = useQuery({ queryKey: ["layout-validation", id], queryFn: () => layouts.validation(id!) });
-  const serverList = useQuery({ queryKey: ["servers"], queryFn: servers.list });
+  const room = useRoomDevices();
 
-  const [draft, setDraft] = useState<Layout | null>(null);
+  const [draft, setDraftState] = useState<Layout | null>(() => drafts.get(id!) ?? null);
+  const setDraft = (next: Layout | null) => {
+    if (next) drafts.set(id!, next);
+    else drafts.delete(id!);
+    setDraftState(next);
+  };
+  const undo = useRef<{ stack: Layout[]; at: number }>({ stack: [], at: 0 });
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const save = useMutation({
     mutationFn: (layout: Layout) => layouts.save(id!, layout),
-    onSuccess: () => {
-      setDraft(null);
-      void queryClient.invalidateQueries({ queryKey: ["layout", id] });
-      void queryClient.invalidateQueries({ queryKey: ["layout-validation", id] });
+    onSuccess: (saved, sent) => {
+      queryClient.setQueryData(["layout", id], saved);
+      void queryClient.invalidateQueries({ queryKey: ["layouts"] });
+      // Lo que se haya cambiado mientras se guardaba sigue sin guardar.
+      if (drafts.get(id!) === sent) setDraft(null);
     },
   });
 
-  if (record.isLoading || serverList.isLoading) return <p className="muted">Cargando…</p>;
-  if (record.error) return <p className="error">No se pudo cargar el mando.</p>;
+  const goBack = () => {
+    const last = undo.current.stack.pop();
+    if (!last) return;
+    undo.current.at = 0;
+    setSelectedId(null);
+    setDraft(last === record.data?.layout ? null : last);
+  };
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-  const layout = draft ?? record.data!.layout;
-  const page = layout.pages[pageIndex] ?? layout.pages[0]!;
-  const problems = new Map((validation.data?.problems ?? []).map((p) => [p.widgetId, p.message]));
+  if (record.isLoading) return <p className="muted">Cargando…</p>;
+  if (!record.data) return <p className="error">No se pudo cargar el mando.</p>;
+
+  const layout = draft ?? record.data.layout;
+  const current = Math.min(pageIndex, layout.pages.length - 1);
+  const page = layout.pages[current]!;
+  const gone = room.data ? goneIn(room.data) : () => false;
+  const broken = brokenWidgets(layout, gone);
   const selected = page.widgets.find((w) => w.id === selectedId);
 
-  const mutate = (fn: (layout: Layout) => Layout) => setDraft(fn(structuredClone(layout)));
+  const change = (next: Layout) => {
+    const now = Date.now();
+    if (now - undo.current.at > SAME_CHANGE_MS) undo.current.stack = [...undo.current.stack.slice(1 - MAX_UNDO), layout];
+    undo.current.at = now;
+    setDraft(next);
+  };
+  /** Un cambio de un golpe: se deshace solo, y enseña la página donde ha quedado. */
+  const edit = (next: Edited) => {
+    undo.current.at = 0;
+    change(next.layout);
+    undo.current.at = 0;
+    setPageIndex(next.pageIndex);
+    setSelectedId(null);
+  };
   const replacePage = (updater: (page: Page) => Page) =>
-    mutate((l) => {
-      l.pages[pageIndex] = updater(l.pages[pageIndex]!);
-      return l;
-    });
+    change({ ...layout, pages: layout.pages.map((p, i) => (i === current ? updater(p) : p)) });
 
-  const canvas = page.canvas ?? DEFAULT_CANVAS;
-  const place = (w: number, h: number) => centeredBox(canvas, w, h);
-
-  const addElement = (...widgets: Widget[]) => {
-    replacePage((p) => ({ ...p, widgets: [...p.widgets, ...widgets] }));
-    // Un equipo entero se añade de golpe: no hay uno solo que enseñar en el inspector.
-    setSelectedId(widgets.length === 1 ? widgets[0]!.id : null);
+  const addElement = (widget: Widget) => {
+    const placed = placeWidgets(layout, current, [{ ...widget, x: 0, y: 0 }]);
+    edit(placed);
+    setSelectedId(widget.id);
   };
   const updateElement = (elId: string, updater: (w: Widget) => Widget) =>
     replacePage((p) => ({ ...p, widgets: p.widgets.map((w) => (w.id === elId ? updater(w) : w)) }));
-  const setGeometry = (elId: string, patch: Geometry) => updateElement(elId, (w) => ({ ...w, ...patch }));
-  const removeElement = (elId: string) => {
-    replacePage((p) => ({ ...p, widgets: p.widgets.filter((w) => w.id !== elId) }));
-    setSelectedId(null);
+  const setGeometry = (boxes: ReadonlyMap<string, Geometry>) =>
+    replacePage((p) => ({ ...p, widgets: p.widgets.map((w) => (boxes.has(w.id) ? { ...w, ...boxes.get(w.id) } : w)) }));
+  const removeElement = (elId: string) =>
+    edit({ layout: { ...layout, pages: layout.pages.map((p, i) => (i === current ? { ...p, widgets: p.widgets.filter((w) => w.id !== elId) } : p)) }, pageIndex: current });
+
+  keys.current = (e) => {
+    if (e.target instanceof Element && e.target.closest("input, select, textarea")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") goBack();
+    else if ((e.key === "Delete" || e.key === "Backspace") && selected) removeElement(selected.id);
+    else return;
+    e.preventDefault();
   };
 
   return (
     <div className="editor">
       <header className="toolbar">
-        <input className="name" value={layout.name} onChange={(e) => mutate((l) => ({ ...l, name: e.target.value }))} />
+        <input className="name" aria-label="Nombre del mando" value={layout.name} onChange={(e) => change(renameLayout(layout, e.target.value))} />
         <span className="spacer" />
-        {draft && <span className="muted small">sin guardar</span>}
-        <button disabled={!draft || save.isPending} onClick={() => save.mutate(layout)}>
+        {draft && <span className="muted small">Sin guardar: las tablets siguen como estaban</span>}
+        <button disabled={undo.current.stack.length === 0} onClick={goBack}>Deshacer</button>
+        <button className="primary" disabled={!draft || save.isPending} onClick={() => save.mutate(layout)}>
           {save.isPending ? "Guardando…" : "Guardar"}
         </button>
       </header>
 
-      {save.error && <p className="error">{String(save.error)}</p>}
-      {validation.data && validation.data.unverifiedServers.length > 0 && (
+      {save.error && <p className="error">No se pudo guardar: {save.error.message}</p>}
+      {broken.size > 0 && (
         <p className="warning small">
-          No se pudo comprobar {validation.data.unverifiedServers.length} servidor(es): los elementos que los usan no
-          están marcados como rotos, pero tampoco verificados.
+          {broken.size === 1 ? "Un botón usa" : `${broken.size} botones usan`} algo que ya no existe en los equipos. En rojo, los de esta página.{" "}
+          <button className="link" onClick={() => edit({ layout: prune(layout, gone), pageIndex: current })}>Quitar lo que ya no existe</button>
         </p>
       )}
 
       <nav className="tabs">
         {layout.pages.map((p, i) => (
-          <button key={p.id} className={i === pageIndex ? "tab active" : "tab"} onClick={() => { setPageIndex(i); setSelectedId(null); }}>
+          <button key={p.id} className={i === current ? "tab active" : "tab"} onClick={() => { setPageIndex(i); setSelectedId(null); }}>
             {p.title}
           </button>
         ))}
         <button
           className="tab"
+          aria-label="Añadir una página"
           onClick={() => {
             const p: Page = { id: newId(), title: `Página ${layout.pages.length + 1}`, columns: 6, canvas: DEFAULT_CANVAS, widgets: [] };
-            mutate((l) => ({ ...l, pages: [...l.pages, p] }));
-            setPageIndex(layout.pages.length);
-            setSelectedId(null);
+            edit({ layout: { ...layout, pages: [...layout.pages, p] }, pageIndex: layout.pages.length });
           }}
         >
           +
@@ -124,13 +194,7 @@ export function LayoutEditor() {
 
       <div className="editor-body">
         {page.canvas ? (
-          <EditorCanvas
-            page={page}
-            selectedId={selectedId}
-            problems={problems}
-            onSelect={setSelectedId}
-            onGeometry={setGeometry}
-          />
+          <EditorCanvas page={page} selectedId={selectedId} broken={broken} onSelect={setSelectedId} onGeometry={setGeometry} />
         ) : (
           <section className="canvas-convert">
             <p className="muted">Esta página usa la rejilla antigua.</p>
@@ -143,20 +207,18 @@ export function LayoutEditor() {
             <Inspector
               key={selected.id}
               widget={selected}
-              servers={serverList.data ?? []}
-              onGeometry={(patch) => setGeometry(selected.id, patch)}
+              servers={room.data?.servers ?? []}
+              room={room.data?.devices ?? []}
+              pages={layout.pages}
+              pageIndex={current}
+              onGeometry={(patch) => setGeometry(new Map([[selected.id, patch]]))}
               onUpdate={(updater) => updateElement(selected.id, updater)}
               onRemove={() => removeElement(selected.id)}
+              onEdit={(fn) => edit(fn(layout, current))}
               onDeselect={() => setSelectedId(null)}
             />
           ) : (
-            <AddPalette
-              page={page}
-              servers={serverList.data ?? []}
-              place={place}
-              onAdd={addElement}
-              onPage={replacePage}
-            />
+            <AddPalette key={page.id} layout={layout} page={page} pageIndex={current} room={room} onAdd={addElement} onEdit={edit} onPage={replacePage} />
           )}
         </aside>
       </div>
@@ -169,15 +231,15 @@ export function LayoutEditor() {
 function EditorCanvas({
   page,
   selectedId,
-  problems,
+  broken,
   onSelect,
   onGeometry,
 }: {
   page: Page;
   selectedId: string | null;
-  problems: Map<string, string>;
+  broken: ReadonlySet<string>;
   onSelect: (id: string | null) => void;
-  onGeometry: (id: string, patch: Geometry) => void;
+  onGeometry: (boxes: ReadonlyMap<string, Geometry>) => void;
 }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const canvas = page.canvas!;
@@ -195,10 +257,11 @@ function EditorCanvas({
             key={widget.id}
             widget={widget}
             selected={widget.id === selectedId}
-            broken={problems.has(widget.id)}
+            broken={broken.has(widget.id)}
             scale={scale}
             onSelect={() => onSelect(widget.id)}
-            onGeometry={(patch) => onGeometry(widget.id, patch)}
+            group={() => blockUnder(page, widget.id)}
+            onGeometry={onGeometry}
           />
         ))}
       </div>
@@ -214,6 +277,8 @@ interface Drag {
   y: number;
   w: number;
   h: number;
+  /** Lo que se mueve con él, como estaba: un título lleva su equipo. */
+  group: Widget[];
 }
 
 function ElementBox({
@@ -221,6 +286,7 @@ function ElementBox({
   selected,
   broken,
   scale,
+  group,
   onSelect,
   onGeometry,
 }: {
@@ -228,15 +294,16 @@ function ElementBox({
   selected: boolean;
   broken: boolean;
   scale: number;
+  group: () => Widget[];
   onSelect: () => void;
-  onGeometry: (patch: Geometry) => void;
+  onGeometry: (boxes: ReadonlyMap<string, Geometry>) => void;
 }) {
   const drag = useRef<Drag | null>(null);
 
   const start = (mode: "move" | "resize") => (e: React.PointerEvent) => {
     e.stopPropagation();
     onSelect();
-    drag.current = { mode, px: e.clientX, py: e.clientY, x: widget.x, y: widget.y, w: widget.w, h: widget.h };
+    drag.current = { mode, px: e.clientX, py: e.clientY, x: widget.x, y: widget.y, w: widget.w, h: widget.h, group: mode === "move" ? group() : [] };
     const target = e.currentTarget as Element;
     if (typeof target.setPointerCapture === "function") target.setPointerCapture(e.pointerId);
   };
@@ -246,8 +313,12 @@ function ElementBox({
     // El lienzo está escalado: un píxel de pantalla son 1/scale píxeles de diseño.
     const dx = Math.round((e.clientX - d.px) / scale);
     const dy = Math.round((e.clientY - d.py) / scale);
-    if (d.mode === "move") onGeometry({ x: Math.max(0, d.x + dx), y: Math.max(0, d.y + dy) });
-    else onGeometry({ w: Math.max(20, d.w + dx), h: Math.max(20, d.h + dy) });
+    if (dx === 0 && dy === 0) return;
+    if (d.mode === "resize") return onGeometry(new Map([[widget.id, { w: Math.max(20, d.w + dx), h: Math.max(20, d.h + dy) }]]));
+    const moving = d.group.length > 0 ? d.group : [{ id: widget.id, x: d.x, y: d.y }];
+    const mx = Math.max(dx, -Math.min(...moving.map((w) => w.x)));
+    const my = Math.max(dy, -Math.min(...moving.map((w) => w.y)));
+    onGeometry(new Map(moving.map((w) => [w.id, { x: w.x + mx, y: w.y + my }])));
   };
   const end = (e: React.PointerEvent) => {
     drag.current = null;
@@ -319,22 +390,34 @@ function isPresentational(w: Widget): w is Extract<Widget, { kind: "label" | "im
 function Inspector({
   widget,
   servers,
+  room,
+  pages,
+  pageIndex,
   onGeometry,
   onUpdate,
   onRemove,
+  onEdit,
   onDeselect,
 }: {
   widget: Widget;
   servers: { id: string; name: string }[];
+  room: RoomDevice[];
+  pages: Page[];
+  pageIndex: number;
   onGeometry: (patch: Geometry) => void;
   onUpdate: (updater: (w: Widget) => Widget) => void;
   onRemove: () => void;
+  onEdit: (fn: (layout: Layout, pageIndex: number) => Edited) => void;
   onDeselect: () => void;
 }) {
   const num = (v: string) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   };
+
+  // Un título lleva todo su bloque: se mueve o se quita entero.
+  const block = blockUnder(pages[pageIndex]!, widget.id);
+  const moving = new Set(block.length > 0 ? block.map((w) => w.id) : [widget.id]);
 
   return (
     <div className="inspector">
@@ -345,17 +428,28 @@ function Inspector({
         <button className="danger" onClick={onRemove}>Eliminar</button>
       </div>
 
-      <fieldset>
-        <legend>Posición</legend>
-        <div className="grid2">
-          <label>X<input type="number" value={widget.x} onChange={(e) => onGeometry({ x: num(e.target.value) })} /></label>
-          <label>Y<input type="number" value={widget.y} onChange={(e) => onGeometry({ y: num(e.target.value) })} /></label>
-          <label>Ancho<input type="number" value={widget.w} onChange={(e) => onGeometry({ w: num(e.target.value) })} /></label>
-          <label>Alto<input type="number" value={widget.h} onChange={(e) => onGeometry({ h: num(e.target.value) })} /></label>
-          <label>Capa<input type="number" value={widget.z ?? 0} onChange={(e) => onGeometry({ z: num(e.target.value) })} /></label>
-        </div>
-      </fieldset>
+      {block.length > 0 && (
+        <p className="small">
+          Arrástralo y se mueve con todo lo que tiene debajo.{" "}
+          <button className="link" onClick={() => onEdit((l, i) => ({ layout: { ...l, pages: l.pages.map((p, k) => (k === i ? { ...p, widgets: p.widgets.filter((w) => !moving.has(w.id)) } : p)) }, pageIndex: i }))}>
+            Quitar el bloque entero
+          </button>
+        </p>
+      )}
+      {pages.length > 1 && (
+        <label>
+          Página
+          <select value={pageIndex} onChange={(e) => onEdit((l, i) => moveToPage(l, i, moving, Number(e.target.value)))}>
+            {pages.map((p, i) => (
+              <option key={p.id} value={i} disabled={!p.canvas}>{p.title}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
+      {(widget.kind === "button" || widget.kind === "slider" || widget.kind === "macro") && (
+        <WhatField widget={widget} room={room} onUpdate={onUpdate} />
+      )}
       {widget.kind === "label" && (
         <fieldset>
           <legend>Texto</legend>
@@ -397,7 +491,155 @@ function Inspector({
 
       {isPresentational(widget) && <StyleFields widget={widget} onUpdate={onUpdate} />}
       {isPresentational(widget) && <BindingField widget={widget} servers={servers} onUpdate={onUpdate} />}
+
+      <fieldset>
+        <legend>Posición</legend>
+        <div className="grid2">
+          <label>X<input type="number" value={widget.x} onChange={(e) => onGeometry({ x: num(e.target.value) })} /></label>
+          <label>Y<input type="number" value={widget.y} onChange={(e) => onGeometry({ y: num(e.target.value) })} /></label>
+          <label>Ancho<input type="number" value={widget.w} onChange={(e) => onGeometry({ w: num(e.target.value) })} /></label>
+          <label>Alto<input type="number" value={widget.h} onChange={(e) => onGeometry({ h: num(e.target.value) })} /></label>
+          <label>Capa<input type="number" value={widget.z ?? 0} onChange={(e) => onGeometry({ z: num(e.target.value) })} /></label>
+        </div>
+      </fieldset>
     </div>
+  );
+}
+
+/** Qué hace un botón, un nivel o una macro, y cambiarlo por otra cosa. */
+function WhatField({
+  widget,
+  room,
+  onUpdate,
+}: {
+  widget: Extract<Widget, { kind: "button" | "slider" | "macro" }>;
+  room: RoomDevice[];
+  onUpdate: (updater: (w: Widget) => Widget) => void;
+}) {
+  const now = controlOf(widget, room);
+  const [changing, setChanging] = useState(false);
+  const [key, setKey] = useState(now ? deviceKey(now.entry) : "");
+  const entry = room.find((e) => deviceKey(e) === key);
+  const isRoomMacro = widget.kind !== "macro" && widget.ref.deviceId === MACROS;
+
+  return (
+    <>
+      {widget.kind === "macro" ? (
+        <StepsField widget={widget} room={room} onUpdate={onUpdate} />
+      ) : (
+        <fieldset>
+          <legend>Qué hace</legend>
+          <p>
+            {isRoomMacro ? "Macro" : deviceTitle(widget.ref.deviceId)}: <strong>{now ? controlName(now.control) : widget.command}</strong>
+          </p>
+          <p className="muted small">
+            {isRoomMacro ? "Sus pasos se cambian en Equipos, en Macros." : <>Orden <code>{widget.command}</code></>}
+            {"release" in widget && widget.release && <>; al soltar, <code>{widget.release.command}</code></>}
+            {"hold" in widget && widget.hold && <>; al mantener, <code>{widget.hold.action.command}</code></>}
+          </p>
+        </fieldset>
+      )}
+      {!changing ? (
+        <button onClick={() => setChanging(true)}>{widget.kind === "macro" ? "Usar una macro de la sala u otra orden" : "Cambiar lo que hace"}</button>
+      ) : (
+        <fieldset>
+          <legend>Que haga esto</legend>
+          <select aria-label="Equipo o macros" value={key} onChange={(e) => setKey(e.target.value)}>
+            <option value="">elige el equipo o las macros</option>
+            {[...room].sort((a, b) => Number(b.device.id === MACROS) - Number(a.device.id === MACROS)).map((e) => (
+              <option key={deviceKey(e)} value={deviceKey(e)}>{e.device.id === MACROS ? "Macros de la sala" : deviceTitle(e.device.id)}</option>
+            ))}
+          </select>
+          {!room.some((e) => e.device.id === MACROS) && <p className="muted small">Las macros se crean en Equipos, en Macros, y salen aquí.</p>}
+          {entry && (
+            <div className="chips">
+              {controlsOf(entry.device).map((c) => (
+                <button
+                  key={c.command}
+                  title={c.command}
+                  className={now?.entry === entry && now.control === c ? "chip active" : "chip"}
+                  onClick={() => {
+                    onUpdate((w) => changeControl(w, room, entry, c));
+                    setChanging(false);
+                  }}
+                >
+                  {controlName(c)}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="link" onClick={() => setChanging(false)}>dejarlo como está</button>
+        </fieldset>
+      )}
+      {widget.kind !== "slider" && (
+        <label>
+          Preguntar antes (vacío: no pregunta)
+          <input
+            value={widget.confirm ?? ""}
+            placeholder="¿Apagar la sala?"
+            onChange={(e) => onUpdate((w) => (w.kind === "button" || w.kind === "macro" ? { ...w, confirm: e.target.value || undefined } : w))}
+          />
+        </label>
+      )}
+    </>
+  );
+}
+
+const controlName = (c: DeviceControl) => (c.group ? `${c.group}: ${c.label}` : c.label);
+
+/** Lo que hace una macro, paso a paso. */
+function StepsField({
+  widget,
+  room,
+  onUpdate,
+}: {
+  widget: Extract<Widget, { kind: "macro" }>;
+  room: RoomDevice[];
+  onUpdate: (updater: (w: Widget) => Widget) => void;
+}) {
+  const [key, setKey] = useState("");
+  const setSteps = (steps: typeof widget.steps) => onUpdate((w) => (w.kind === "macro" ? { ...w, steps } : w));
+  const find = (ref: DeviceRef) => room.find((e) => e.serverId === ref.serverId && e.device.id === ref.deviceId);
+  const nameOf = (ref: DeviceRef, command: string) => {
+    const entry = find(ref);
+    return (entry && controlsOf(entry.device).find((c) => c.command === command)?.label) ?? command;
+  };
+  const entry = room.find((e) => deviceKey(e) === key);
+
+  return (
+    <fieldset>
+      <legend>Qué hace</legend>
+      <ol className="steps-list small">
+        {widget.steps.map((step, i) => (
+          <li key={i}>
+            {deviceTitle(step.ref.deviceId)}: <strong>{nameOf(step.ref, step.command)}</strong>{" "}
+            {widget.steps.length > 1 && <button className="link" onClick={() => setSteps(widget.steps.filter((_, k) => k !== i))}>quitar</button>}
+          </li>
+        ))}
+      </ol>
+      <label>
+        Añadir una orden de
+        <select value={key} onChange={(e) => setKey(e.target.value)}>
+          <option value="">elige el equipo</option>
+          {room.map((e) => (
+            <option key={deviceKey(e)} value={deviceKey(e)}>{deviceTitle(e.device.id)}</option>
+          ))}
+        </select>
+      </label>
+      {entry && (
+        <div className="chips">
+          {controlsOf(entry.device).filter((c) => c.kind === "button" && !c.release).map((c) => (
+            <button
+              key={c.command}
+              className="chip"
+              onClick={() => setSteps([...widget.steps, { ref: { serverId: entry.serverId, deviceId: entry.device.id }, command: c.command }])}
+            >
+              {controlName(c)}
+            </button>
+          ))}
+        </div>
+      )}
+    </fieldset>
   );
 }
 
@@ -592,16 +834,20 @@ function BindingField({
 // ---------- paleta de añadir elementos + fondo + equipos ----------
 
 function AddPalette({
+  layout,
   page,
-  servers: serverList,
-  place,
+  pageIndex,
+  room,
   onAdd,
+  onEdit,
   onPage,
 }: {
+  layout: Layout;
   page: Page;
-  servers: { id: string; name: string }[];
-  place: (w: number, h: number) => { x: number; y: number; w: number; h: number };
-  onAdd: (...widgets: Widget[]) => void;
+  pageIndex: number;
+  room: ReturnType<typeof useRoomDevices>;
+  onAdd: (widget: Widget) => void;
+  onEdit: (next: Edited) => void;
   onPage: (updater: (page: Page) => Page) => void;
 }) {
   const assetList = useQuery({ queryKey: ["assets"], queryFn: assets.list });
@@ -612,22 +858,37 @@ function AddPalette({
     mutationFn: (file: File) => assets.upload(file),
     onSuccess: (asset) => {
       void queryClient.invalidateQueries({ queryKey: ["assets"] });
-      onAdd({ id: newId(), kind: "image", assetId: asset.id, fit: "contain", ...place(240, 180) });
+      onAdd({ id: newId(), kind: "image", assetId: asset.id, fit: "contain", x: 0, y: 0, w: 240, h: 180 });
     },
   });
 
   const background = page.background;
+  const serverList = room.data?.servers ?? [];
+  // Primero, los que todavía no están.
+  const devices = [...(room.data?.devices ?? [])].sort((a, b) => Number(isPresent(layout, a)) - Number(isPresent(layout, b)));
 
   return (
     <div className="add-palette">
       <h3>Equipos</h3>
-      {serverList.length === 0 && <p className="muted small">Añade primero los equipos de la sala, en la pestaña Equipos.</p>}
-      {serverList.map((server) => (
-        <DevicePalette key={server.id} serverId={server.id} serverName={serverList.length > 1 ? server.name : ""} place={place} onAdd={onAdd} />
+      {room.isLoading && <p className="muted small">Buscando los equipos…</p>}
+      {(room.error || room.data?.failed) && <p className="warning small">El control de los equipos no responde: pueden faltar algunos.</p>}
+      {room.data && !room.data.failed && devices.length === 0 && <p className="muted small">Todavía no hay equipos. Se añaden en la pestaña Equipos.</p>}
+      {devices.map((entry) => (
+        <DeviceEntry
+          key={deviceKey(entry)}
+          layout={layout}
+          pageIndex={pageIndex}
+          entry={entry}
+          serverName={serverList.length > 1 ? (serverList.find((s) => s.id === entry.serverId)?.name ?? "") : ""}
+          onEdit={onEdit}
+        />
       ))}
+      {!hasPowerMacros(layout) && powerMacros(layout, devices).length > 0 && (
+        <button onClick={() => onEdit(addPowerMacros(layout, devices))}>+ Encender todo y Apagar todo</button>
+      )}
 
       <h3>Adornos</h3>
-      <button onClick={() => onAdd({ id: newId(), kind: "label", text: "Etiqueta", ...place(200, 60) })}>+ Etiqueta</button>
+      <button onClick={() => onAdd({ id: newId(), kind: "label", text: "Etiqueta", x: 0, y: 0, w: 200, h: 60 })}>+ Etiqueta</button>
 
       {page.widgets.some((w) => autoIcon(w) !== undefined) && (
         <button onClick={() => onPage((p) => ({ ...p, widgets: p.widgets.map((w) => ({ ...w, ...autoIcon(w) })) }))}>Poner iconos a los botones</button>
@@ -635,7 +896,7 @@ function AddPalette({
 
       <details>
         <summary>Iconos</summary>
-        <IconPicker onPick={(iconId) => onAdd({ id: newId(), kind: "icon", iconId, ...place(96, 96) })} />
+        <IconPicker onPick={(iconId) => onAdd({ id: newId(), kind: "icon", iconId, x: 0, y: 0, w: 96, h: 96 })} />
       </details>
 
       <details>
@@ -661,7 +922,7 @@ function AddPalette({
               key={a.id}
               title={a.name}
               className="asset-btn"
-              onClick={() => onAdd({ id: newId(), kind: "image", assetId: a.id, fit: "contain", ...place(240, 180) })}
+              onClick={() => onAdd({ id: newId(), kind: "image", assetId: a.id, fit: "contain", x: 0, y: 0, w: 240, h: 180 })}
             >
               <img src={assetUrl(a.id)} alt={a.name} />
             </button>
@@ -679,8 +940,23 @@ function AddPalette({
         Ajustar los botones a cada pantalla
       </label>
       <p className="muted small">
-        {page.fixed ? "Se verá tal como lo dibujas, más grande o más pequeño." : "Se mantiene el orden, y lo que está junto sigue junto."}
+        {page.fixed
+          ? "Se verá tal como lo dibujas, más grande o más pequeño."
+          : isDrawnAsIs(page)
+            ? "Hay cosas unas encima de otras: mientras sea así, se verá tal como lo dibujas."
+            : "Se mantiene el orden, y lo que está junto sigue junto."}
       </p>
+
+      <h3>Página</h3>
+      <label>
+        Nombre
+        <input value={page.title} onChange={(e) => onPage((p) => ({ ...p, title: e.target.value }))} />
+      </label>
+      {layout.pages.length > 1 && (
+        <button onClick={() => onEdit({ layout: { ...layout, pages: layout.pages.filter((p) => p.id !== page.id) }, pageIndex: Math.max(0, pageIndex - 1) })}>
+          Borrar esta página
+        </button>
+      )}
 
       <h3>Fondo de página</h3>
       <div className="grid2">
@@ -728,77 +1004,99 @@ function autoIcon(w: Widget): { icon: string } | undefined {
 }
 
 /**
- * Los controles nacen de lo que publica el equipo, nunca de un nombre tecleado a mano: `on` en un
- * equipo puede ser `power_on` en otro. Las consultas y los restablecer no salen (ver `controlsOf`).
+ * Un equipo de la sala: si está en el mando, qué le falta, y ponerlo o quitarlo. Los controles nacen de
+ * lo que publica el equipo, nunca de un nombre tecleado a mano.
  */
-function DevicePalette({
-  serverId,
+function DeviceEntry({
+  layout,
+  pageIndex,
+  entry,
   serverName,
-  place,
-  onAdd,
+  onEdit,
 }: {
-  serverId: string;
+  layout: Layout;
+  pageIndex: number;
+  entry: RoomDevice;
   serverName: string;
-  place: (w: number, h: number) => { x: number; y: number; w: number; h: number };
-  onAdd: (...widgets: Widget[]) => void;
+  onEdit: (next: Edited) => void;
 }) {
-  const devices = useQuery({ queryKey: ["devices", serverId], queryFn: () => servers2devices(serverId) });
-
-  if (devices.isLoading) return <p className="muted small">{serverName || "Equipos"}: cargando…</p>;
-  if (devices.error) return <p className="error small">{serverName || "El control de los equipos"}: no responde</p>;
-  if (devices.data!.length === 0) return <p className="muted small">{serverName && `${serverName}: `}Todavía no hay equipos. Se añaden en la pestaña Equipos.</p>;
+  const { device } = entry;
+  const present = isPresent(layout, entry);
+  const all = controlsOf(device);
+  const missing = missingControls(layout, entry);
+  const placed = all.filter((c) => !missing.includes(c));
+  const renamed = renamedWidgets(layout, entry).size;
+  if (all.length === 0) return null;
+  const add = (controls: DeviceControl[]) => onEdit(addControls(layout, pageIndex, entry, controls));
 
   return (
-    <div className="server-block">
-      {serverName && <h4>{serverName}</h4>}
-      {devices.data!.map((device) => (
-        <div key={device.id} className="device">
+    <div className="device">
+      <div className="device-head">
+        <span>
           <strong>{deviceTitle(device.id)}</strong>
-          <span className="muted small"> {describeAddress(device)}</span>
-          <div className="chips">
-            {controlsOf(device).length > 1 && (
-              <button
-                className="chip all"
-                onClick={() => {
-                  // Una mesa son varios bloques: uno al lado de otro.
-                  const parts = deviceChunks(device).map(({ controls, title }) => deviceBlock({ serverId, device }, BLOCK_W, controls, title));
-                  const total = parts.length * (BLOCK_W + 32) - 32;
-                  const { x, y } = place(total, Math.max(...parts.map((p) => p.height)));
-                  onAdd(...parts.flatMap((p, i) => p.widgets.map((w) => ({ ...w, x: w.x + Math.max(0, x) + i * (BLOCK_W + 32), y: w.y + Math.max(0, y) }))));
-                }}
-              >
-                Todo
-              </button>
-            )}
-            {controlsOf(device).map((control) => (
-              <button
-                key={control.command}
-                title={control.command}
-                className={control.kind === "slider" ? "chip slider" : "chip"}
-                onClick={() =>
-                  onAdd(controlWidget({ serverId, device }, control, control.kind === "slider" ? place(280, 104) : place(180, 72)))
-                }
-              >
-                {control.label}
-              </button>
-            ))}
-          </div>
-        </div>
+          <span className="muted small"> {serverName || describeAddress(device)}</span>
+        </span>
+        <span className="spacer" />
+        {present ? (
+          <button className="link" onClick={() => onEdit({ layout: removeDevice(layout, { serverId: entry.serverId, deviceId: device.id }), pageIndex })}>quitar</button>
+        ) : (
+          <button className="primary" onClick={() => onEdit(addDevice(layout, pageIndex, entry))}>Añadir</button>
+        )}
+      </div>
+      {!present && (
+        <details>
+          <summary className="small">Elegir solo algunas opciones</summary>
+          <Chips controls={all} onPick={(c) => add([c])} />
+        </details>
+      )}
+      {present && missing.length > 0 && (
+        <>
+          <p className="small">
+            {missing.length === 1 ? "Falta una opción:" : `Faltan ${missing.length} opciones:`}{" "}
+            {missing.length > 1 && <button className="link" onClick={() => add(missing)}>añadir todas</button>}
+          </p>
+          <Chips controls={missing} onPick={(c) => add([c])} />
+        </>
+      )}
+      {present && missing.length === 0 && <p className="small ok">✓ Está entero</p>}
+      {renamed > 0 && (
+        <p className="small">
+          {renamed === 1 ? "Un botón se llama" : `${renamed} botones se llaman`} distinto que en el equipo.{" "}
+          <button className="link" onClick={() => onEdit({ layout: applyNames(layout, entry), pageIndex })}>poner sus nombres</button>
+        </p>
+      )}
+      {present && placed.length > 0 && (
+        <details>
+          <summary className="small">Repetir una que ya está</summary>
+          <Chips controls={placed} onPick={(c) => add([c])} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Chips({ controls, onPick }: { controls: DeviceControl[]; onPick: (control: DeviceControl) => void }) {
+  return (
+    <div className="chips">
+      {controls.map((control) => (
+        <button key={control.command} title={control.command} className={control.kind === "slider" ? "chip slider" : "chip"} onClick={() => onPick(control)}>
+          + {controlName(control)}
+        </button>
       ))}
     </div>
   );
 }
 
+const deviceKey = (e: RoomDevice) => `${e.serverId} ${e.device.id}`;
+
 /** Las cargas DALI no tienen red propia: hablan por su pasarela. No mostrar ":0". */
 function describeAddress(device: DeviceView): string {
+  if (device.id === MACROS) return "de la sala";
   if (device.host === "" || device.port === 0) return device.driver;
   return `${device.host}:${device.port}`;
 }
 
 // ---------- utilidades ----------
-
-/** Lo que ocupa de ancho un equipo entero añadido desde la paleta: lo mismo que en un mando de tres columnas. */
-const BLOCK_W = 378;
 
 const servers2devices = (serverId: string) => servers.devices(serverId, true);
 

@@ -28,16 +28,6 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** Un rectángulo centrado en el lienzo, del tamaño pedido. El punto de partida de un elemento nuevo. */
-export function centeredBox(canvas: Canvas, w: number, h: number): { x: number; y: number; w: number; h: number } {
-  return {
-    x: Math.round((canvas.w - w) / 2),
-    y: Math.round((canvas.h - h) / 2),
-    w: Math.min(w, canvas.w),
-    h: Math.min(h, canvas.h),
-  };
-}
-
 /**
  * Convierte una página de **rejilla** (v1, sin `canvas`) en una de **lienzo**, repartiendo sus
  * widgets en un flujo por columnas. Es una aproximación de una sola vez: la rejilla no guarda
@@ -60,26 +50,4 @@ export function convertPageToCanvas(page: Page, canvas: Canvas = DEFAULT_CANVAS)
   }));
 
   return { ...page, canvas, widgets };
-}
-
-/** Texto corto para las listas del editor: qué es cada elemento de un vistazo. */
-export function elementSummary(widget: Widget): string {
-  switch (widget.kind) {
-    case "button":
-    case "macro":
-    case "slider":
-      return `${widget.kind} · ${widget.label}`;
-    case "label":
-      return `etiqueta · ${widget.text || "—"}`;
-    case "icon":
-      return `icono · ${widget.iconId}`;
-    case "image":
-      return "imagen";
-    case "status":
-      return `estado · ${widget.ref.deviceId}`;
-    case "text":
-      return `texto · ${widget.text}`;
-    case "spacer":
-      return "espaciador";
-  }
 }

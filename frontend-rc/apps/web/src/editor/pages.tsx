@@ -5,6 +5,8 @@ import { ApiError } from "../api/client.js";
 import { auth, layouts, panels, servers } from "../api/editor.js";
 import type { Diagnostics } from "../api/types.js";
 import { deviceTitle, generateLayout, type RoomDevice } from "./generate.js";
+import { useRoomDevices } from "./room.js";
+import { forgetDraft } from "./LayoutEditor.js";
 import { ConnectTablet, type Pairing } from "./ConnectTablet.js";
 import type { PanelView } from "../api/types.js";
 
@@ -133,25 +135,6 @@ function DiagnosticsButton({ id }: { id: string }) {
 
 const Dot = ({ ok }: { ok: boolean }) => <span className={ok ? "dot ok" : "dot bad"} />;
 
-/** Los equipos de todos los servidores. Uno que no responda no impide hacer el mando con los demás. */
-function useRoomDevices() {
-  return useQuery({
-    queryKey: ["room-devices"],
-    queryFn: async () => {
-      const list = await servers.list();
-      const results = await Promise.allSettled(
-        // Sin la caché del servidor: puede que se acaben de añadir en la otra pestaña.
-        list.map(async (s) => (await servers.devices(s.id, true)).map((device): RoomDevice => ({ serverId: s.id, device }))),
-      );
-      return {
-        devices: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
-        failed: results.some((r) => r.status === "rejected"),
-      };
-    },
-    refetchOnMount: "always",
-  });
-}
-
 const deviceKey = (d: RoomDevice) => `${d.serverId} ${d.device.id}`;
 
 export function LayoutsPage() {
@@ -164,29 +147,59 @@ export function LayoutsPage() {
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const devices = room.data?.devices ?? [];
+  const [removing, setRemoving] = useState<string | null>(null);
+  const act = async (fn: () => Promise<unknown>, failed: string) => {
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : failed);
+    }
+    void queryClient.invalidateQueries({ queryKey: ["layouts"] });
+  };
 
   return (
     <section className="page">
       <h2>Mandos</h2>
-      <p className="muted small">Lo que se verá en las tablets: botones, niveles y estados de los equipos de la sala.</p>
+      <p className="muted small">Lo que se verá en las tablets: botones, niveles y estados de los equipos de la sala. Si das de alta un equipo o una opción, ábrelo con «Editar» y añádelo.</p>
       {error && <p className="error">{error}</p>}
       {list.data?.map((layout) => (
         <article key={layout.id} className="row">
-          <Link to={`/editor/mandos/${layout.id}`}>{layout.name}</Link>
+          <strong>{layout.name}</strong>
           <span className="spacer" />
-          <button
-            onClick={async () => {
-              setError(null);
-              try {
-                await layouts.remove(layout.id);
-                void queryClient.invalidateQueries({ queryKey: ["layouts"] });
-              } catch (err) {
-                setError(err instanceof ApiError ? err.message : "No se pudo borrar.");
-              }
-            }}
-          >
-            Borrar
-          </button>
+          {removing === layout.id ? (
+            <>
+              <span className="warning small">¿Borrar este mando?</span>
+              <button
+                className="danger"
+                onClick={() =>
+                  void act(async () => {
+                    setRemoving(null);
+                    await layouts.remove(layout.id);
+                    forgetDraft(layout.id);
+                  }, "No se pudo borrar.")
+                }
+              >
+                Sí, borrar
+              </button>
+              <button onClick={() => setRemoving(null)}>No</button>
+            </>
+          ) : (
+            <>
+              <Link className="button primary" to={`/editor/mandos/${layout.id}`}>Editar</Link>
+              <button
+                onClick={() =>
+                  void act(async () => {
+                    const { layout: original } = await layouts.get(layout.id);
+                    await layouts.create({ ...original, name: `${layout.name} (copia)` });
+                  }, "No se pudo duplicar.")
+                }
+              >
+                Duplicar
+              </button>
+              <button onClick={() => setRemoving(layout.id)}>Borrar</button>
+            </>
+          )}
         </article>
       ))}
 

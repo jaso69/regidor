@@ -33,7 +33,7 @@ const BY_COMMAND: [RegExp, string][] = [
   [/^zoom_out$/, "zoomout"],
   [/^focus_/, "focus"],
   [/^tracking_/, "👤"],
-  [/^(power_)?(on|off)$/, "power"],
+  [/^(power_)?(on|off)$|^(encender|apagar)\b/i, "power"],
   [/mute.*_off$/, "volume"],
   [/mute.*_on$/, "mute"],
   [/^(blackout|blank\d*)_off$|^backlight_on$/, "👁"],
@@ -46,7 +46,7 @@ const BY_COMMAND: [RegExp, string][] = [
 const BY_DRIVER: Record<string, string> = {
   pjlink: "projector", "philips-sicp": "monitor", "samsung-mdc": "monitor", "lg-signage": "monitor", "novastar-vx": "monitor",
   "extron-sis": "matrix", "kramer-matriz": "matrix", "midas-x32": "speaker", "biamp-tesira": "speaker", "qsys-core": "speaker",
-  "canon-xc": "camera", "aver-visca": "camera", "casambi-lithernet": "light", "dali-lunatone": "light", "dali-load": "light",
+  macros: "▶", "canon-xc": "camera", "aver-visca": "camera", "casambi-lithernet": "light", "dali-lunatone": "light", "dali-load": "light",
 };
 
 const find = (list: [RegExp, string][], text: string) => list.find(([re]) => re.test(text))?.[1];

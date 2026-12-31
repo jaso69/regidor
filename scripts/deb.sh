@@ -16,6 +16,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root=$work/regidor
 cp -r empaquetado/raiz "$root"
+sed -i "s/@VERSION@/$version/" "$root/usr/bin/regidor"
 
 (cd "$front" && npm run --silent build -w @jaso-panel/shared && cd apps/web && npx tsc -b --noEmit && npx vite build --outDir "$work/dist" --emptyOutDir --logLevel warn) &
 interfaz=$!

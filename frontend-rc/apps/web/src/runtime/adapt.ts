@@ -1,4 +1,5 @@
 import type { DeviceRef, Page, Widget } from "@jaso-panel/shared";
+import { MACROS } from "../macros.js";
 import { iconOnly, padBoxes, padOf } from "../pad.js";
 import { refKey, refsOfWidget } from "@jaso-panel/shared";
 
@@ -70,7 +71,7 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
   const boxes = new Map<string, Box>();
   let top = pad;
   // El nombre del mando y «Encender todo»: a lo ancho, arriba.
-  if (blocks.length > 1 && blocks[0]!.refs.length === 0) top = placeHeader(blocks.shift()!, inner, top, height, boxes);
+  if (blocks.length > 1 && isHeader(blocks[0]!)) top = placeHeader(blocks.shift()!, inner, top, height, boxes);
 
   const best = chooseShape(blocks, inner.w, height - top - pad);
   const { columns, perRow, unit, gap, blockGap } = best;
@@ -275,7 +276,7 @@ function padsOf(widgets: Widget[]): Button[][] {
   return [...byDevice.values()].map(padOf).filter((p) => p.length > 0 && new Set(p.map((w) => w.command)).size === p.length);
 }
 
-const isText = (w: Widget) => w.kind === "text" || (w.kind === "label" && refsOfWidget(w).length === 0);
+export const isText = (w: Widget) => w.kind === "text" || (w.kind === "label" && refsOfWidget(w).length === 0);
 const isStrip = (w: Widget) => w.kind === "slider" && w.mute !== undefined;
 const isWide = (w: Widget) => w.kind === "slider" || w.kind === "status";
 const longestWord = (text: string) => Math.max(0, ...text.split(/\s+/).map((word) => word.length));
@@ -284,8 +285,11 @@ function fontFor(unit: number, cell: number, longest: number, icon: boolean): nu
   return Math.round(Math.max(14, Math.min(26, unit * 0.26, (cell - 16) / (longest * 0.62 + (icon ? 2.1 : 0)))));
 }
 
+/** El nombre del mando y lo que vale para toda la sala. Un bloque de macros con su título es uno más. */
+const isHeader = (block: Block) => block.refs.every((r) => r.deviceId === MACROS) && !(block.refs.length > 0 && block.title?.kind === "label" && block.title.text === "Macros");
+
 /** Junta lo que está cerca. El orden es el de lectura: por filas y, dentro, de izquierda a derecha. */
-function blocksOf(widgets: Widget[]): Block[] {
+export function blocksOf(widgets: Widget[]): Block[] {
   const left = [...widgets];
   const groups: Widget[][] = [];
   while (left.length > 0) {
@@ -320,7 +324,7 @@ function readingOrder(group: Widget[]): Widget[] {
 const near = (a: Widget, b: Widget) =>
   a.x < b.x + b.w + NEAR && b.x < a.x + a.w + NEAR && a.y < b.y + b.h + NEAR && b.y < a.y + a.h + NEAR;
 
-function anyOverlap(widgets: Widget[]): boolean {
+export function anyOverlap(widgets: Widget[]): boolean {
   // Un roce de pocos píxeles es de arrastrar a mano, no un dibujo con capas.
   const m = 6;
   return widgets.some((a, i) =>

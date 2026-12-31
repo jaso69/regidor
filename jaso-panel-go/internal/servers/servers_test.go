@@ -191,7 +191,9 @@ func TestRepoListaOrdenaPorNombreYBorra(t *testing.T) {
 func mockJasoRc(t *testing.T, devices *[]jasorc.DeviceView, peticiones *int32, token string) *httptest.Server {
 	t.Helper()
 	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(peticiones, 1)
+		if r.URL.Path == "/api/devices" {
+			atomic.AddInt32(peticiones, 1)
+		}
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)

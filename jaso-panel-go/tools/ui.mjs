@@ -168,13 +168,14 @@ await ir(`/editor/mandos/${layoutCreado.cuerpo.id}`);
 await dormir(1800);
 const editor = await texto();
 // El nombre del layout vive en un <input> (su valor no está en innerText), así que se
-// mira el valor; y el aviso de servidores sin verificar viene de `/validation`.
+// mira el valor; y si un servidor no contesta se avisa, sin dar por roto lo suyo.
 const nombreEnElFormulario = await evaluar(
   `[...document.querySelectorAll("input")].some((i) => i.value === ${JSON.stringify(nombreLayout)})`,
 );
 comprobar("el editor pinta el documento guardado", editor.includes("Guardar") && editor.includes("Adornos") && nombreEnElFormulario === true,
   JSON.stringify(editor).slice(0, 300));
-comprobar("el editor avisa de los servidores sin verificar", editor.includes("no están marcados como rotos"));
+comprobar("el editor avisa del servidor que no contesta", editor.includes("no responde: pueden faltar algunos"), JSON.stringify(editor).slice(0, 600));
+comprobar("y no da por roto lo que no ha podido comprobar", !editor.includes("ya no existe"));
 
 // --- 6. el runtime también sigue en pie tras todo esto ---
 await ir("/p");

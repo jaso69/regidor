@@ -1,5 +1,6 @@
 import { LAYOUT_SCHEMA_VERSION, type DeviceControl, type DeviceView, type Layout, type MacroStep, type Page, type Widget } from "@jaso-panel/shared";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
+import { MACROS } from "../macros.js";
 import { padBoxes, padOf } from "../pad.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 
@@ -9,11 +10,11 @@ export interface RoomDevice {
   device: DeviceView;
 }
 
-const MARGIN = 40;
-const GAP = 32;
-const BUTTON_H = 72;
-const SLIDER_H = 104;
-const INNER = 12;
+export const MARGIN = 40;
+export const GAP = 32;
+export const BUTTON_H = 72;
+export const SLIDER_H = 104;
+export const INNER = 12;
 const TITLE_H = 44;
 const PAD_H = 240;
 const NOTE_H = 20;
@@ -23,6 +24,7 @@ const MAX_PER_BLOCK = 16;
 
 /** `proyector-aula_3` → `Proyector aula 3`. */
 export function deviceTitle(id: string): string {
+  if (id === MACROS) return "Macros";
   const text = id.replace(/[-_]+/g, " ").trim();
   return text === "" ? id : text[0]!.toUpperCase() + text.slice(1);
 }
@@ -147,7 +149,8 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
  * partida: se mueve, se cambia y se borra como lo demás.
  */
 export function generateLayout(name: string, devices: RoomDevice[]): Layout {
-  const usable = devices.filter((d) => controlsOf(d.device).length > 0);
+  // Las macros, lo primero: es lo que más se usa.
+  const usable = devices.filter((d) => controlsOf(d.device).length > 0).sort((a, b) => Number(b.device.id === MACROS) - Number(a.device.id === MACROS));
   const blocks = usable.flatMap((entry) => deviceChunks(entry.device).map((chunk) => ({ entry, ...chunk })));
   const columns = Math.max(1, Math.min(3, blocks.length));
   const width = Math.min(560, Math.floor((DEFAULT_CANVAS.w - 2 * MARGIN - (columns - 1) * GAP) / columns));
@@ -161,7 +164,7 @@ export function generateLayout(name: string, devices: RoomDevice[]): Layout {
   };
   addPage();
 
-  const all = [allOf(usable, ["power_on", "on"], "Encender todo"), allOf(usable, ["power_off", "off"], "Apagar todo")].filter((m) => m !== null);
+  const all = [allOf(usable, "on"), allOf(usable, "off")].filter((m) => m !== null);
   const macroW = 200;
   const titleW = DEFAULT_CANVAS.w - 2 * left - all.length * (macroW + INNER);
   pages[0]!.widgets.push({
@@ -188,11 +191,15 @@ export function generateLayout(name: string, devices: RoomDevice[]): Layout {
   return { schemaVersion: LAYOUT_SCHEMA_VERSION, name, pages };
 }
 
-function allOf(devices: RoomDevice[], names: string[], label: string): Omit<Extract<Widget, { kind: "macro" }>, "x" | "y" | "w" | "h"> | null {
+/** La orden de encender o apagar de un equipo. */
+export const powerCommand = (device: DeviceView, to: "on" | "off") => (device.id === MACROS ? undefined : [`power_${to}`, to].find((n) => device.commands.includes(n)));
+
+export function allOf(devices: RoomDevice[], to: "on" | "off"): Omit<Extract<Widget, { kind: "macro" }>, "x" | "y" | "w" | "h"> | null {
   const steps: MacroStep[] = devices.flatMap(({ serverId, device }) => {
-    const command = names.find((n) => device.commands.includes(n));
+    const command = powerCommand(device, to);
     return command ? [{ ref: { serverId, deviceId: device.id }, command }] : [];
   });
   if (steps.length < 2) return null;
-  return { id: newId(), kind: "macro", label, icon: "power", steps, ...(label === "Apagar todo" ? { confirm: "¿Apagar todos los equipos de la sala?" } : {}) };
+  const base = { id: newId(), kind: "macro" as const, icon: "power", steps };
+  return to === "on" ? { ...base, label: "Encender todo" } : { ...base, label: "Apagar todo", confirm: "¿Apagar todos los equipos de la sala?" };
 }

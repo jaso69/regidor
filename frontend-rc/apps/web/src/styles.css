@@ -650,3 +650,19 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 /* La cruceta de una cámara. */
 .action.gesture .with-text { pointer-events: none; }
 .action:has(> .sr-only) .with-text { width: 2em; height: 2em; }
+
+/* Los equipos de la sala, en la columna del editor. */
+.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+.content a.button { align-self: center; color: var(--text); }
+.content a.button.primary { color: #06121f; }
+.palette .device { border-top: 1px solid var(--line); padding-top: 0.6rem; }
+.palette .device p { margin: 0.35rem 0 0; }
+.palette details { margin-top: 0.35rem; }
+.palette summary { cursor: pointer; color: var(--muted); }
+.device-head { display: flex; align-items: center; gap: 0.5rem; }
+.small.ok { color: var(--ok); }
+.steps-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.25rem; }
+.inspector p { margin: 0; }
+.inspector select { min-width: 0; max-width: 100%; }
+.inspector code { word-break: break-all; }
+.chip.active { border-color: var(--accent); color: var(--accent); }

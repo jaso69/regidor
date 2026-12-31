@@ -14,10 +14,17 @@ type Error struct {
 	// Detail es el mensaje tal cual lo dio jaso-rc, en castellano. Útil en el log,
 	// no en la UI.
 	Detail string
-	cause  error
+	// Message es lo que ve el operador, si el de su tipo no lo explica.
+	Message string
+	cause   error
 }
 
-func (e *Error) Error() string { return ErrorMessages[e.Kind] }
+func (e *Error) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	return ErrorMessages[e.Kind]
+}
 
 // Unwrap permite usar errors.Is/As sobre la causa original.
 func (e *Error) Unwrap() error { return e.cause }
