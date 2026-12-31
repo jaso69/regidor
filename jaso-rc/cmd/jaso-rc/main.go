@@ -52,6 +52,7 @@ func main() {
 	systemPath := flag.String("system", "configs/system.yaml", "ruta a system.yaml")
 	devicesPath := flag.String("devices", "configs/devices.yaml", "ruta a devices.yaml")
 	catalogPath := flag.String("catalog", "configs/catalog.yaml", "ruta a catalog.yaml (base de datos de productos)")
+	catalogBase := flag.String("catalog-base", "", "ruta al catálogo que trae el programa: si no se ha cambiado, no va en las copias")
 	gatewaysPath := flag.String("gateways", "configs/gateways.yaml", "ruta a gateways.yaml (pasarelas compartidas, p. ej. DALI)")
 	macrosPath := flag.String("macros", "configs/macros.yaml", "ruta a macros.yaml (secuencias de comandos sobre varios equipos)")
 	genToken := flag.String("gen-token", "", "genera un token de API con el nombre dado, imprime el bloque para system.yaml y sale")
@@ -85,13 +86,13 @@ func main() {
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
-	if err := run(*systemPath, *devicesPath, *catalogPath, *gatewaysPath, *macrosPath, log); err != nil {
+	if err := run(*systemPath, *devicesPath, *catalogPath, *catalogBase, *gatewaysPath, *macrosPath, log); err != nil {
 		log.Error("arranque fallido", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, log *slog.Logger) error {
+func run(systemPath, devicesPath, catalogPath, catalogBase, gatewaysPath, macrosPath string, log *slog.Logger) error {
 	sysCfg, err := config.LoadSystem(systemPath)
 	if err != nil {
 		return err
@@ -167,6 +168,13 @@ func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, 
 	webSrv, err := web.New(mgr, runner, cat, sysCfg, uiAuth, log)
 	if err != nil {
 		return err
+	}
+	if catalogBase != "" {
+		base, err := catalog.Load(catalogBase)
+		if err != nil {
+			return err
+		}
+		webSrv.WithBaseCatalog(base)
 	}
 	uiMux := http.NewServeMux()
 	webSrv.Routes(uiMux)

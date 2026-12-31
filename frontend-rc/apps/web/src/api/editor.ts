@@ -28,6 +28,28 @@ export interface SystemInfo {
   addresses: string[];
 }
 
+/** Lo que trae una copia. `soloEquipos`: de antes de la 0.13.0, sin mandos ni tablets. */
+export interface BackupSummary {
+  creada: number;
+  equipos: number;
+  mandos: string[];
+  tablets: string[];
+  soloEquipos: boolean;
+}
+
+export const backup = {
+  url: "/api/backup",
+  check: (file: File) => sendBackup(file, "?probar=1"),
+  restore: (file: File) => sendBackup(file, ""),
+};
+
+async function sendBackup(file: File, query: string): Promise<BackupSummary> {
+  const response = await fetch(`/api/backup${query}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: file });
+  const body = (await response.json().catch(() => ({}))) as BackupSummary & { error?: string };
+  if (!response.ok) throw new ApiError(response.status, body.error ?? "No se ha podido leer la copia.");
+  return body;
+}
+
 export const system = { get: () => api<SystemInfo>("/api/system") };
 
 export const servers = {

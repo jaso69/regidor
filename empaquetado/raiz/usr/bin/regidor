@@ -236,7 +236,8 @@ class Ventana(Gtk.ApplicationWindow):
         def destino(d, nombre):
             def elegido(dialogo, r):
                 try:
-                    d.set_destination(dialogo.save_finish(r).get_path())
+                    self.copia = dialogo.save_finish(r).get_path()
+                    d.set_destination(self.copia)
                 except GLib.Error:  # ha dicho que no
                     d.cancel()
 
@@ -244,7 +245,22 @@ class Ventana(Gtk.ApplicationWindow):
             Gtk.FileDialog(title="Guardar la copia", initial_name=nombre).save(self, None, elegido)
             return True
 
+        def acabada(d):
+            if self.copia:
+                self.decir("Copia guardada", self.copia)
+
+        def fallida(d, error):
+            if self.copia:
+                self.decir("No se ha podido guardar la copia", error.message)
+            self.copia = None
+
+        self.copia = None
         descarga.connect("decide-destination", destino)
+        descarga.connect("failed", fallida)  # después también da «finished»
+        descarga.connect("finished", acabada)
+
+    def decir(self, titulo, detalle):
+        Gtk.AlertDialog(message=titulo, detail=detalle, buttons=["Aceptar"]).show(self)
 
 
 class Regidor(Gtk.Application):

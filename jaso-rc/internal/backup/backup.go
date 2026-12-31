@@ -22,12 +22,13 @@ const Version = 1
 // (dirección de escucha, puerto, nivel de log) y no el montaje AV: restaurarlo
 // en otra máquina la dejaría escuchando donde no debe.
 type Bundle struct {
-	Version   int                `yaml:"version"`
-	CreatedAt time.Time          `yaml:"created_at"`
-	Gateways  []config.Gateway   `yaml:"gateways"`
-	Devices   []config.Device    `yaml:"devices"`
-	Macros    []config.Macro     `yaml:"macros"`
-	Catalog   []catalog.Category `yaml:"catalog"`
+	Version   int              `yaml:"version"`
+	CreatedAt time.Time        `yaml:"created_at"`
+	Gateways  []config.Gateway `yaml:"gateways"`
+	Devices   []config.Device  `yaml:"devices"`
+	Macros    []config.Macro   `yaml:"macros"`
+	// Catalog falta si es el que trae el programa: una copia vieja no puede quitar los productos nuevos.
+	Catalog []catalog.Category `yaml:"catalog,omitempty"`
 }
 
 // Marshal serializa una copia con una cabecera que la identifica al abrirla.

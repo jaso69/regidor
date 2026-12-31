@@ -38,12 +38,13 @@ cp -a $work/raiz/. %{buildroot}/
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || :
     systemctl try-restart regidor-preparar.service regidor-control.service regidor-panel.service || :
+    ! systemctl -q is-active regidor.target || systemctl restart regidor-despierto.service || :
 fi
 
 %preun
 if [ \$1 -eq 0 ] && [ -d /run/systemd/system ]; then
     systemctl disable regidor.target || :
-    systemctl stop regidor.target regidor-control.service regidor-panel.service regidor-preparar.service || :
+    systemctl stop regidor.target regidor-despierto.service regidor-control.service regidor-panel.service regidor-preparar.service || :
 fi
 
 %files

@@ -82,6 +82,8 @@ func (a *App) rutasLocales() {
 		control := http.NewCrossOriginProtection().Handler(a.control())
 		a.mux.Handle("/ui/", control)
 		a.mux.Handle("GET /static/", control)
+		a.mux.HandleFunc("GET /api/backup", a.soloAdmin(a.guardarCopia))
+		a.mux.Handle("POST /api/backup", http.NewCrossOriginProtection().Handler(a.soloAdmin(a.recuperarCopia)))
 	}
 }
 

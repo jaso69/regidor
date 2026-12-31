@@ -20,7 +20,8 @@ ExecStart=/usr/libexec/regidor/jaso-rc \
     -devices  /var/lib/regidor-control/devices.yaml \
     -gateways /var/lib/regidor-control/gateways.yaml \
     -macros   /var/lib/regidor-control/macros.yaml \
-    -catalog  /var/lib/regidor-control/catalog.yaml
+    -catalog  /var/lib/regidor-control/catalog.yaml \
+    -catalog-base /usr/share/regidor/catalog.yaml
 # Secretos de los equipos (${VAR} en devices.yaml), si hacen falta.
 EnvironmentFile=-/etc/regidor/control.env
 StateDirectory=regidor-control

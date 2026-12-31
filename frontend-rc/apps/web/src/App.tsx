@@ -21,7 +21,7 @@ export function App() {
         <Route path="mandos/:id" element={<LayoutEditor />} />
         <Route path="tablets" element={<PanelsPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
-        <Route path="ajustes/copia" element={<ControlFrame src="/ui/system" title="Copia de los equipos" />} />
+        <Route path="ajustes/borrar" element={<ControlFrame src="/ui/system" title="Borrar los equipos" />} />
         <Route path="ajustes/servidores" element={<ServersPage />} />
         <Route path="*" element={<Navigate to="/editor" replace />} />
       </Route>

@@ -31,15 +31,16 @@ var assetsFS embed.FS
 
 // Server sirve la UI de administración.
 type Server struct {
-	reg      *core.Manager
-	runner   *core.Runner
-	cat      *catalog.Store
-	sys      config.System
-	auth     *httpsec.UIAuth
-	log      *slog.Logger
-	pages    map[string]*template.Template // cada página: layout + su "content"
-	partials *template.Template            // fragmentos HTMX (status-badge, cmd-result)
-	loginTpl *template.Template            // página de entrada, sin layout
+	reg         *core.Manager
+	runner      *core.Runner
+	cat         *catalog.Store
+	sys         config.System
+	auth        *httpsec.UIAuth
+	log         *slog.Logger
+	catalogBase *catalog.Store
+	pages       map[string]*template.Template // cada página: layout + su "content"
+	partials    *template.Template            // fragmentos HTMX (status-badge, cmd-result)
+	loginTpl    *template.Template            // página de entrada, sin layout
 }
 
 // pageFiles son las plantillas de página completas (cada una define "content").
@@ -82,6 +83,9 @@ func New(reg *core.Manager, runner *core.Runner, cat *catalog.Store, sys config.
 	return &Server{reg: reg, runner: runner, cat: cat, sys: sys, auth: auth, log: log,
 		pages: pages, partials: partials, loginTpl: loginTpl}, nil
 }
+
+// WithBaseCatalog dice cuál es el catálogo que trae el programa: mientras no se cambie, no va en las copias.
+func (s *Server) WithBaseCatalog(base *catalog.Store) { s.catalogBase = base }
 
 // Public registra las rutas que no exigen sesión: los assets (CSS y JS, que hacen
 // falta para pintar la propia página de entrada), la raíz —que solo redirige— y el
@@ -154,6 +158,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	// Sistema: configuración, copia de seguridad (descarga/restauración) y reset.
 	mux.HandleFunc("GET /ui/system", s.systemPage)
 	mux.HandleFunc("GET /ui/system/backup", s.downloadBackup)
+	mux.HandleFunc("PUT /ui/system/backup", s.putBackup)
 	mux.HandleFunc("POST /ui/system/restore", s.restoreBackup)
 	mux.HandleFunc("POST /ui/system/reset", s.resetSystem)
 }

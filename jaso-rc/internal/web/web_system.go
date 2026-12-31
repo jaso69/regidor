@@ -2,9 +2,12 @@ package web
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -51,6 +54,9 @@ func (s *Server) downloadBackup(w http.ResponseWriter, r *http.Request) {
 		Devices:   s.reg.Configs(),
 		Macros:    s.reg.Macros(),
 		Catalog:   s.cat.Categories(),
+	}
+	if s.catalogBase != nil && reflect.DeepEqual(b.Catalog, s.catalogBase.Categories()) {
+		b.Catalog = nil
 	}
 	raw, err := backup.Marshal(b)
 	if err != nil {
@@ -99,25 +105,55 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	if err := s.reg.Replace(ctx, b.Gateways, b.Devices, b.Macros); err != nil {
+	if err := s.applyBackup(ctx, b); err != nil {
 		s.log.Warn("restauración fallida", "error", err)
-		s.systemRedirect(w, r, "", "no se pudo restaurar: "+err.Error())
+		s.systemRedirect(w, r, "", err.Error())
 		return
 	}
-	// El catálogo solo se toca si la copia lo trae. Una copia sin la clave
-	// 'catalog' (editada a mano) deja el catálogo actual intacto en vez de
-	// vaciarlo; una copia con 'catalog: []' sí lo vacía, que es lo que dice.
+	s.systemRedirect(w, r, pluralized(len(b.Devices), "equipo", "equipos")+" y "+
+		pluralized(len(b.Gateways), "pasarela", "pasarelas")+" restaurados desde la copia.", "")
+}
+
+// putBackup es la restauración para el panel, que guarda los equipos junto a los mandos y las
+// tablets. Con ?probar=1 solo comprueba la copia.
+func (s *Server) putBackup(w http.ResponseWriter, r *http.Request) {
+	contestar := func(codigo int, cuerpo any) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(codigo)
+		_ = json.NewEncoder(w).Encode(cuerpo)
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBackupBytes))
+	var b backup.Bundle
+	if err == nil {
+		b, err = backup.Parse(raw)
+	}
+	if err == nil && r.URL.Query().Get("probar") == "" {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		err = s.applyBackup(ctx, b)
+	}
+	if err != nil {
+		s.log.Warn("copia rechazada", "error", err)
+		contestar(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	contestar(http.StatusOK, map[string]int{"equipos": len(b.Devices)})
+}
+
+// applyBackup pone lo que trae una copia ya validada.
+func (s *Server) applyBackup(ctx context.Context, b backup.Bundle) error {
+	if err := s.reg.Replace(ctx, b.Gateways, b.Devices, b.Macros); err != nil {
+		return fmt.Errorf("no se pudo restaurar: %w", err)
+	}
+	// Una copia sin catálogo deja el que hay.
 	if b.Catalog != nil {
 		if err := s.cat.Save(b.Catalog); err != nil {
-			s.log.Warn("restauración del catálogo fallida", "error", err)
-			s.systemRedirect(w, r, "", "equipos y pasarelas restaurados, pero el catálogo falló: "+err.Error())
-			return
+			return fmt.Errorf("equipos y pasarelas restaurados, pero el catálogo falló: %w", err)
 		}
 	}
 	s.log.Info("copia restaurada",
 		"equipos", len(b.Devices), "pasarelas", len(b.Gateways), "categorias", len(b.Catalog))
-	s.systemRedirect(w, r, pluralized(len(b.Devices), "equipo", "equipos")+" y "+
-		pluralized(len(b.Gateways), "pasarela", "pasarelas")+" restaurados desde la copia.", "")
+	return nil
 }
 
 // resetSystem borra todos los equipos, pasarelas y macros. El catálogo de

@@ -118,6 +118,7 @@ h1, h2, h3, h4 { margin: 0 0 0.5rem; }
 .page .card { max-width: none; }
 .card p { margin: 0; }
 .buttons { display: flex; gap: 0.5rem; }
+.found { display: flex; flex-direction: column; gap: 0.6rem; }
 .button {
   align-self: flex-start;
   padding: 0.5rem 0.75rem;
