@@ -32,8 +32,11 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.regex.Pattern;
 
 /**
@@ -45,6 +48,8 @@ public class Mando extends Activity {
     private static final Pattern DIRECCION = Pattern.compile("[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:[0-9]{1,5})?");
     private static final Pattern CODIGO = Pattern.compile("[A-Z0-9]{8}");
     private static final long REINTENTO_MS = 4000;
+    /** La demostración va dentro de la aplicación: este nombre no existe en ninguna red. */
+    private static final String DEMO = "demostracion.invalid";
 
     private final Handler reloj = new Handler(Looper.getMainLooper());
     private final Runnable reintento = () -> cargar(null);
@@ -54,6 +59,7 @@ public class Mando extends Activity {
     private View aviso;
     /** La carga en curso ha fallado: onPageFinished llega igual, y no hay que enseñar la página de error de Android. */
     private boolean fallo;
+    private boolean demo;
 
     @Override
     @SuppressWarnings("deprecation")
@@ -131,9 +137,32 @@ public class Mando extends Activity {
     private void cargar(String codigo) {
         reloj.removeCallbacks(reintento);
         fallo = false;
+        demo = false;
         // Solo con distinta almohadilla no recargaría, y la página de antes puede no ser la del mando.
         if (codigo != null) web.loadUrl("about:blank");
         web.loadUrl("http://" + direccion() + "/p" + (codigo == null ? "" : "#" + codigo));
+    }
+
+    private void cargarDemo() {
+        reloj.removeCallbacks(reintento);
+        fallo = false;
+        demo = true;
+        web.loadUrl("https://" + DEMO + "/index.html");
+    }
+
+    private static boolean deLaDemo(Uri u) {
+        return "https".equals(u.getScheme()) && DEMO.equals(u.getAuthority());
+    }
+
+    /** Un fichero de la demostración. Lo que no esté tampoco se busca en la red. */
+    private WebResourceResponse ficheroDemo(String ruta) {
+        String tipo = ruta.endsWith(".html") ? "text/html" : ruta.endsWith(".js") ? "text/javascript"
+                : ruta.endsWith(".css") ? "text/css" : ruta.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
+        try {
+            return new WebResourceResponse(tipo, tipo.startsWith("text/") ? "utf-8" : null, getAssets().open("demo" + ruta));
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+        }
     }
 
     private boolean deLaSala(Uri u) {
@@ -159,7 +188,16 @@ public class Mando extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (demo && deLaDemo(r.getUrl())) {
+                    if ("/salir".equals(r.getUrl().getPath())) empezar();
+                    return true;
+                }
                 return !deLaSala(r.getUrl());
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return deLaDemo(r.getUrl()) ? ficheroDemo(r.getUrl().getPath()) : null;
             }
 
             @Override
@@ -174,7 +212,8 @@ public class Mando extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
-                if (!fallo && deLaSala(Uri.parse(url))) quitarAviso();
+                Uri u = Uri.parse(url);
+                if (!fallo && (demo ? deLaDemo(u) : deLaSala(u))) quitarAviso();
             }
 
             @Override
@@ -182,7 +221,7 @@ public class Mando extends Activity {
                 raiz.removeView(web);
                 web.destroy();
                 crearWeb();
-                cargar(null);
+                empezar();
                 return true;
             }
         });
@@ -243,7 +282,7 @@ public class Mando extends Activity {
             }
             ajustes.edit().putString("direccion", d).apply();
             getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(e.getWindowToken(), 0);
-            c.setTag("cargando");
+            aviso.setTag("cargando");
             cargar(null);
         };
         e.setOnEditorActionListener((v, id, ev) -> {
@@ -252,6 +291,10 @@ public class Mando extends Activity {
         });
         c.addView(e, new LinearLayout.LayoutParams(-1, -2));
         c.addView(boton("Seguir", seguir));
+        c.addView(boton("Probar sin equipo", () -> {
+            getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(e.getWindowToken(), 0);
+            cargarDemo();
+        }));
         ponerAviso(c, "direccion");
     }
 
@@ -284,8 +327,11 @@ public class Mando extends Activity {
         return b;
     }
 
-    private void ponerAviso(View v, String cual) {
+    private void ponerAviso(View contenido, String cual) {
         quitarAviso();
+        // En un móvil apaisado, o con el teclado abierto, no cabe entero.
+        ScrollView v = new ScrollView(this);
+        v.addView(contenido);
         v.setTag(cual);
         aviso = v;
         web.setVisibility(View.INVISIBLE);
