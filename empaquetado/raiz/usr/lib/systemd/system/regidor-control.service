@@ -1,0 +1,57 @@
+# jaso-rc: habla con los equipos de la sala. Parte de deploy/jaso-rc.service.
+[Unit]
+Description=Regidor: control de equipos
+PartOf=regidor.target
+Requires=regidor-preparar.service
+Wants=network-online.target
+After=regidor-preparar.service network-online.target time-sync.target
+
+[Service]
+Type=exec
+User=regidor-control
+Group=regidor-control
+# Los equipos por RS-232.
+SupplementaryGroups=dialout
+# La configuración y la clave son de root y 0600: systemd se las presta al servicio. Así no importa
+# que la cuenta cambie de número con una versión nueva del sistema.
+LoadCredential=system.yaml:/etc/regidor/system.yaml
+LoadCredential=tls-key.pem:/etc/regidor/tls-key.pem
+ExecStart=/usr/libexec/regidor/jaso-rc \
+    -system   ${CREDENTIALS_DIRECTORY}/system.yaml \
+    -devices  /var/lib/regidor-control/devices.yaml \
+    -gateways /var/lib/regidor-control/gateways.yaml \
+    -macros   /var/lib/regidor-control/macros.yaml \
+    -catalog  /var/lib/regidor-control/catalog.yaml
+# Secretos de los equipos (${VAR} en devices.yaml), si hacen falta.
+EnvironmentFile=-/etc/regidor/control.env
+StateDirectory=regidor-control
+StateDirectoryMode=0750
+UMask=0077
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=15s
+# El puerto 443 sin ser root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# --- Aislamiento ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# AF_NETLINK: Go enumera con él las interfaces de red.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+# Sin PrivateDevices: escondería los puertos serie.

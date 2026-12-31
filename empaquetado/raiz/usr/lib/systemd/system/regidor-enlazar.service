@@ -1,0 +1,11 @@
+# Da de alta el control en el panel, y le pasa el certificado nuevo cuando se renueva.
+[Unit]
+Description=Regidor: enlazar el panel con el control
+PartOf=regidor.target
+Requires=regidor-control.service regidor-panel.service
+After=regidor-control.service regidor-panel.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/regidor/ayudante enlazar

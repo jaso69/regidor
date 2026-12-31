@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Regidor
+GenericName=Room control
+GenericName[es]=Control de sala
+Comment=Control projectors, displays, sound and lights from a tablet
+Comment[es]=Proyectores, pantallas, sonido y luces desde una tablet
+Exec=regidor
+Icon=io.github.jaso69.regidor
+Terminal=false
+Categories=AudioVideo;
+Keywords=control;room;tablet;projector;sala;proyector;mando;panel;
+StartupNotify=true
+SingleMainWindow=true

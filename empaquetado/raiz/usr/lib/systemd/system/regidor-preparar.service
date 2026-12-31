@@ -1,0 +1,11 @@
+# En cada arranque: crea lo que falte (contraseña, token, secreto, certificado), distinto en cada
+# equipo, y renueva el certificado antes de que caduque.
+[Unit]
+Description=Regidor: configuración de este equipo
+PartOf=regidor.target
+After=local-fs.target time-sync.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/regidor/ayudante preparar

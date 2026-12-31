@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.jaso69.regidor</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Regidor</name>
+  <summary>Control a room from a tablet</summary>
+  <summary xml:lang="es">Control de sala desde una tablet</summary>
+  <developer id="io.github.jaso69"><name>jaso69</name></developer>
+  <description>
+    <p>Projectors, displays, sound and lights in a single panel, drawn to suit the room and opened in a browser.</p>
+    <p xml:lang="es">Proyectores, pantallas, sonido y luces en un solo mando, que se dibuja a medida y se abre en el navegador.</p>
+  </description>
+  <launchable type="desktop-id">io.github.jaso69.regidor.desktop</launchable>
+  <url type="homepage">https://github.com/jaso69/regidor</url>
+  <provides><binary>regidor</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-31"/></releases>
+</component>

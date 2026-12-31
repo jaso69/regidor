@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+    rm -f /etc/systemd/system/multi-user.target.wants/regidor.target
+fi
+# «purge»: también la configuración, los paneles y las imágenes de este equipo.
+if [ "$1" = purge ]; then
+    rm -rf /etc/regidor /var/lib/regidor /var/lib/regidor-control /var/lib/regidor-panel
+fi
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+fi

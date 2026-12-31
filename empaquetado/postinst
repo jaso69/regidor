@@ -1,0 +1,11 @@
+#!/bin/sh
+# No enciende nada: eso lo decide quien usa el equipo, en la ventana.
+set -e
+if [ "$1" = configure ]; then
+    systemd-sysusers regidor.conf
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        # Al actualizar, si estaba en marcha, con los programas nuevos.
+        systemctl try-restart regidor-control.service regidor-panel.service || true
+    fi
+fi

@@ -1,0 +1,244 @@
+#!/usr/bin/python3 -I
+"""Lo que Regidor necesita hacer como root.
+
+  encender   la ventana: lo pone en marcha, ahora y en cada arranque
+  apagar     la ventana: lo para y no vuelve a arrancar solo
+  clave      la ventana: escribe la contraseña web
+  preparar   regidor-preparar.service: crea lo que falte y renueva el certificado
+  enlazar    regidor-enlazar.service: da de alta el control en el panel
+
+Todo se puede repetir: si se va la luz a mitad, el siguiente arranque sigue por donde iba.
+"""
+import base64, hashlib, http.cookiejar, json, os, re, secrets, shutil, socket, ssl, subprocess, sys, time
+import urllib.error, urllib.request
+
+ETC, ESTADO = "/etc/regidor", "/var/lib/regidor"
+CONTROL, PANEL = "/var/lib/regidor-control", "/var/lib/regidor-panel"
+BIN, CATALOGO = "/usr/libexec/regidor", "/usr/share/regidor/catalog.yaml"
+URL_PANEL, URL_CONTROL = "http://127.0.0.1", "https://127.0.0.1"
+CERT, CLAVE_TLS = f"{ETC}/tls-cert.pem", f"{ETC}/tls-key.pem"
+NOMBRE = "Este equipo"
+DIAS_ANTES = 180  # se renueva con este margen: hay equipos que pasan meses sin reiniciarse
+
+
+class Fallo(Exception):
+    pass
+
+
+def orden(*o, entrada=None, **p):
+    r = subprocess.run(o, input=entrada, capture_output=True, text=True, **p)
+    if r.returncode:
+        raise Fallo(f"{os.path.basename(o[0])}: {(r.stderr or r.stdout).strip()}")
+    return r.stdout
+
+
+def leer(f):
+    with open(f) as a:
+        return a.read()
+
+
+def escribir(f, texto, modo=0o600, cuenta=None):
+    """De una vez: o está entero, o no está."""
+    tmp = f + ".nuevo"
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as a:
+        a.write(texto)
+        if cuenta:
+            shutil.chown(tmp, cuenta, cuenta)
+        os.fchmod(a.fileno(), modo)
+        a.flush()
+        os.fsync(a.fileno())
+    os.replace(tmp, f)
+
+
+def guardado(f, crear):
+    if not os.path.exists(f):
+        escribir(f, crear())
+    return leer(f)
+
+
+def carpeta(d, modo, cuenta="root"):
+    os.makedirs(d, exist_ok=True)
+    shutil.chown(d, cuenta, cuenta)
+    os.chmod(d, modo)
+
+
+# --- preparar ---------------------------------------------------------------------------------
+
+
+def clave_nueva():
+    # Se dicta por teléfono y se copia de un papel: sin 0/o ni 1/l/i.
+    c = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12))
+    return f"{c[:4]}-{c[4:8]}-{c[8:]}"
+
+
+def certificado():
+    if os.path.exists(CERT) and os.path.exists(CLAVE_TLS):
+        vale = subprocess.run(["openssl", "x509", "-in", CERT, "-noout", "-checkend", str(DIAS_ANTES * 86400)],
+                              stdout=subprocess.DEVNULL).returncode == 0
+        if vale:
+            return
+    print("certificado nuevo", flush=True)
+    n = socket.gethostname()
+    cert, clave = CERT + ".nuevo", CLAVE_TLS + ".nuevo"
+    for f in (cert, clave):
+        if os.path.exists(f):
+            os.unlink(f)
+    # 127.0.0.1 lo añade él: el panel entra por ahí y comprueba el certificado.
+    orden(f"{BIN}/jaso-rc", "-gen-cert", f"{n},{n}.local", "-cert-out", cert, "-key-out", clave)
+    os.chmod(cert, 0o644)
+    os.chmod(clave, 0o600)
+    # Si se corta entre los dos, falta la clave y en el arranque siguiente se hacen otra vez.
+    if os.path.exists(CLAVE_TLS):
+        os.unlink(CLAVE_TLS)
+    os.replace(cert, CERT)
+    os.replace(clave, CLAVE_TLS)
+
+
+def preparar():
+    carpeta(ETC, 0o755)
+    carpeta(ESTADO, 0o700)
+    carpeta(CONTROL, 0o750, "regidor-control")
+    carpeta(PANEL, 0o750, "regidor-panel")
+    clave = guardado(f"{ESTADO}/clave", clave_nueva)
+    token = guardado(f"{ESTADO}/token", lambda: secrets.token_urlsafe(32))
+    certificado()
+
+    if not os.path.exists(f"{ETC}/system.yaml"):
+        m = re.search(r'password_hash: "([^"]+)"', orden(f"{BIN}/jaso-rc", "-gen-password", entrada=clave))
+        if not m:
+            raise Fallo("jaso-rc -gen-password no ha devuelto la contraseña cifrada")
+        escribir(f"{ETC}/system.yaml", f"""\
+# El control de Regidor en este equipo. Regidor no lo reescribe: tras cambiarlo,
+# systemctl restart regidor-control
+system:
+  http:
+    listen: "0.0.0.0"
+    port: 443
+    # Solo redes privadas: el equipo puede cambiar de red o de dirección, y desde internet no se entra.
+    allow_cidrs: ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"]
+    tls:
+      cert_file: "{CERT}"
+      key_file: "/run/credentials/regidor-control.service/tls-key.pem"
+  api:
+    tokens:
+      - name: "regidor-panel"
+        sha256: "{hashlib.sha256(token.encode()).hexdigest()}"
+  ui:
+    password_hash: "{m[1]}"
+  log_level: "info"
+""")
+
+    for n in ("devices", "gateways", "macros"):
+        if not os.path.exists(f"{CONTROL}/{n}.yaml"):
+            escribir(f"{CONTROL}/{n}.yaml", f"{n}: []\n", cuenta="regidor-control")
+    if not os.path.exists(f"{CONTROL}/catalog.yaml"):
+        escribir(f"{CONTROL}/catalog.yaml", leer(CATALOGO), cuenta="regidor-control")
+
+    if not os.path.exists(f"{ETC}/panel.env"):
+        secreto = orden(f"{BIN}/jaso-panel", "-gen-secret").strip()
+        # La contraseña, antes que el fichero: si se corta aquí, se repite entero.
+        orden(f"{BIN}/jaso-panel", "-gen-password", entrada=clave, user="regidor-panel", group="regidor-panel", extra_groups=[],
+              cwd="/", env={"JASO_PANEL_SECRET": secreto, "JASO_PANEL_DATA_DIR": PANEL})
+        escribir(f"{ETC}/panel.env", f"""\
+# Los paneles de Regidor en este equipo. Tras cambiarlo, systemctl restart regidor-panel
+# El secreto cifra el token del control: si se cambia, el panel deja de poder leerlo.
+JASO_PANEL_HOST=0.0.0.0
+JASO_PANEL_PORT=80
+JASO_PANEL_DATA_DIR={PANEL}
+JASO_PANEL_SECRET={secreto}
+JASO_PANEL_LOG_LEVEL=info
+""")
+
+
+# --- enlazar ----------------------------------------------------------------------------------
+
+
+def esperar(que, url, contexto=None):
+    fin = time.monotonic() + 60
+    while True:
+        try:
+            urllib.request.urlopen(url + "/health", timeout=3, context=contexto).close()
+            return
+        except OSError as e:
+            if time.monotonic() > fin:
+                raise Fallo(f"{que} no responde: {e}")
+            time.sleep(0.3)
+
+
+def enlazar():
+    cert = leer(CERT)
+    huella = hashlib.sha256(cert.encode()).hexdigest()
+    marca = f"{ESTADO}/enlazado"
+    esperar("el panel", URL_PANEL)
+    esperar("el control", URL_CONTROL, ssl.create_default_context(cadata=cert))
+    if os.path.exists(marca) and leer(marca) == huella:
+        return
+    abrir = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())).open
+
+    def api(metodo, ruta, datos=None):
+        p = urllib.request.Request(URL_PANEL + ruta, method=metodo, headers={"Content-Type": "application/json"},
+                                   data=None if datos is None else json.dumps(datos).encode())
+        try:
+            with abrir(p, timeout=15) as r:
+                return json.loads(r.read() or b"null")
+        except urllib.error.HTTPError as e:
+            raise Fallo(f"{metodo} {ruta}: {e.code} {e.read().decode(errors='replace')[:200]}")
+
+    api("POST", "/api/auth/login", {"password": leer(f"{ESTADO}/clave")})
+    ya = next((s for s in api("GET", "/api/servers")["servers"] if s["baseUrl"].rstrip("/") == URL_CONTROL), None)
+    if ya:
+        api("PATCH", f"/api/servers/{ya['id']}", {"caCert": cert})
+    else:
+        api("POST", "/api/servers", {"name": NOMBRE, "baseUrl": URL_CONTROL, "token": leer(f"{ESTADO}/token"),
+                                     "caCert": cert, "insecure": False})
+    api("POST", "/api/auth/logout")
+    escribir(marca, huella)
+
+
+# --- la ventana -------------------------------------------------------------------------------
+
+
+def activo(u):
+    return subprocess.run(["systemctl", "-q", "is-active", u]).returncode == 0
+
+
+def encender():
+    for u, puerto in (("regidor-panel", 80), ("regidor-control", 443)):
+        if activo(u):
+            continue
+        with socket.socket() as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(("0.0.0.0", puerto))
+            except OSError:
+                raise Fallo(f"Otro programa de este equipo está usando el puerto {puerto}, que Regidor necesita.")
+    servicios = ("regidor-preparar", "regidor-control", "regidor-panel", "regidor-enlazar")
+    subprocess.run(["systemctl", "reset-failed", *(f"{s}.service" for s in servicios)], capture_output=True)
+    orden("systemctl", "enable", "regidor.target")
+    orden("systemctl", "start", "regidor.target")
+    if malos := [s for s in servicios if not activo(s)]:
+        raise Fallo(f"No ha arrancado {malos[0]}. Para ver por qué: journalctl -u {malos[0]}")
+
+
+def apagar():
+    # Los servicios van con el target (PartOf=).
+    orden("systemctl", "disable", "--now", "regidor.target")
+
+
+def clave():
+    print(leer(f"{ESTADO}/clave"))
+
+
+if __name__ == "__main__":
+    ordenes = {f.__name__: f for f in (encender, apagar, clave, preparar, enlazar)}
+    if len(sys.argv) != 2 or sys.argv[1] not in ordenes:
+        sys.exit(__doc__)
+    if os.geteuid():
+        sys.exit("Hace falta ser root")
+    os.umask(0o077)
+    try:
+        ordenes[sys.argv[1]]()
+    except (Fallo, OSError) as e:
+        sys.exit(str(e))

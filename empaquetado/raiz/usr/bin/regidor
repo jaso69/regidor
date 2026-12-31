@@ -1,0 +1,228 @@
+#!/usr/bin/python3 -I
+"""La ventana de Regidor: encenderlo, qué dirección abrir en las tablets y dónde se configura."""
+import base64, hashlib, json, os, subprocess, sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+
+ID = "io.github.jaso69.regidor"
+AYUDANTE = "/usr/libexec/regidor/ayudante"
+COMO_ROOT = [AYUDANTE] if os.geteuid() == 0 else ["pkexec", AYUDANTE]
+CERT = "/etc/regidor/tls-cert.pem"
+
+# Los colores y las formas de las ventanas de StudioAV-OS.
+CSS = """
+window { background: #14171c; color: #e8ebf0; font-family: "Noto Sans"; font-size: 12pt; }
+.suave { color: #98a2b0; }
+.titulo { font-size: 21pt; font-weight: 600; color: #fff; }
+.pagina { padding: 36px 44px; }
+.caja { background: #1b1f26; border: 1px solid #2a313b; border-radius: 8px; padding: 18px 20px; }
+.fuerte-t { font-weight: 600; color: #fff; }
+.grande { font-size: 17pt; font-weight: 600; color: #fff; }
+.no { color: #ff7a6b; }
+button.b { min-height: 44px; padding: 0 22px; border-radius: 6px; background: #252b34; background-image: none; border: 1px solid #353d49;
+           color: #e8ebf0; box-shadow: none; text-shadow: none; }
+button.b:hover { background: #2d3540; }
+button.b.fuerte { background: #2a7fb8; border-color: #2a7fb8; color: #fff; font-weight: 600; }
+button.b.fuerte:hover { background: #338fcc; }
+button.b:disabled { opacity: .4; }
+"""
+
+
+def letrero(texto="", *clases, **p):
+    return Gtk.Label(label=texto, css_classes=list(clases), xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, **p)
+
+
+def caja(vertical, sep, *hijos, clases=(), **p):
+    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=sep, css_classes=list(clases), **p)
+    for h in hijos:
+        b.append(h)
+    return b
+
+
+def boton(texto, accion, *clases, **p):
+    b = Gtk.Button(label=texto, css_classes=["b", *clases], valign=Gtk.Align.CENTER, **p)
+    b.connect("clicked", lambda b: accion())
+    return b
+
+
+def direcciones():
+    """Las de este equipo en la red, primero la de salida. Sin las de contenedores y máquinas virtuales."""
+    try:
+        salida = subprocess.run(["ip", "-j", "-4", "addr", "show", "up", "scope", "global"], capture_output=True, text=True).stdout
+        ruta = subprocess.run(["ip", "-j", "-4", "route", "show", "default"], capture_output=True, text=True).stdout
+        principal = [r.get("dev") for r in json.loads(ruta or "[]")]
+        r = [(i["ifname"] not in principal, a["local"]) for i in json.loads(salida or "[]")
+             if i and not i["ifname"].startswith(("docker", "br-", "veth", "virbr", "podman"))
+             for a in i.get("addr_info", []) if a.get("local")]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [ip for _, ip in sorted(r, key=lambda x: x[0])]
+
+
+def huella_de_la_clave():
+    """La de la clave pública del certificado, como la pide Chromium."""
+    pub = subprocess.run(["openssl", "x509", "-in", CERT, "-noout", "-pubkey"], capture_output=True, text=True).stdout
+    der = base64.b64decode("".join(pub.splitlines()[1:-1]))
+    return base64.b64encode(hashlib.sha256(der).digest()).decode() if der else ""
+
+
+def navegar(url):
+    """Con Chromium, en una ventana propia que acepta el certificado de este equipo y ninguno más. Sin él, el navegador que haya."""
+    for n in ("chromium", "google-chrome"):
+        f = GLib.find_program_in_path(n)
+        # El de Ubuntu es un snap: no puede escribir en esta carpeta.
+        if not f or "snap" in os.path.realpath(f):
+            continue
+        orden = [f, f"--app={url}", f"--user-data-dir={GLib.get_user_data_dir()}/regidor/navegador",
+                 "--no-first-run", "--no-default-browser-check", "--password-store=basic"]
+        if url.startswith("https:") and (h := huella_de_la_clave()):
+            orden.append(f"--ignore-certificate-errors-spki-list={h}")
+        subprocess.Popen(orden, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    Gtk.UriLauncher(uri=url).launch(None, None, None)
+
+
+class Ventana(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Regidor", default_width=780, default_height=640, icon_name=ID)
+        self.ocupada, self.clave, self.visto = False, "", None
+        self.cuerpo = Gtk.Stack(vexpand=True, hexpand=True)
+        self.error = letrero("", "no", visible=False, selectable=True)
+        for nombre, hijos in (("apagado", self.hacer_apagado()), ("encendido", self.hacer_encendido())):
+            self.cuerpo.add_named(caja(True, 18, *hijos), nombre)
+        v = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        v.set_child(caja(True, 18, self.error, self.cuerpo, clases=["pagina"]))
+        self.set_child(v)
+        self.mirar()
+        GLib.timeout_add_seconds(3, self.mirar)
+
+    # --- Las páginas --------------------------------------------------------------------------
+
+    def hacer_apagado(self):
+        self.b_encender = boton("Encender Regidor", self.encender, "fuerte", halign=Gtk.Align.START)
+        return (letrero("Regidor está apagado", "titulo"),
+                letrero("Maneja los proyectores, las pantallas, el sonido y las luces de la sala desde una tablet."),
+                letrero("Al encenderlo, las tablets de la red podrán conectarse a este equipo, y arrancará siempre con él.", "suave"),
+                self.b_encender)
+
+    def hacer_encendido(self):
+        self.t_red = letrero("", "grande", hexpand=True)
+        self.d_red = letrero("", "suave")
+        self.b_red = boton("Copiar", lambda: self.copiar(self.t_red.get_label()))
+        self.t_clave = letrero("", "grande", hexpand=True)
+        self.b_copiar = boton("Copiar", lambda: self.copiar(self.clave), visible=False)
+        self.b_clave = boton("Mostrar", self.mostrar_clave)
+        self.b_apagar = boton("Apagar Regidor", self.apagar, halign=Gtk.Align.START)
+        paso = lambda titulo, detalle, b: caja(False, 16, caja(True, 2, letrero(titulo, "fuerte-t"), letrero(detalle, "suave"), hexpand=True), b, clases=["caja"])
+        return (letrero("Regidor está en marcha", "titulo"),
+                caja(True, 6, letrero("En el navegador de la tablet", "fuerte-t"), caja(False, 16, self.t_red, self.b_red), self.d_red, clases=["caja"]),
+                caja(True, 6, letrero("Contraseña para configurar", "fuerte-t"), caja(False, 16, self.t_clave, self.b_copiar, self.b_clave), clases=["caja"]),
+                paso("1. Los equipos de la sala", "Da de alta los proyectores, las pantallas, el sonido y las luces.",
+                     boton("Equipos", lambda: navegar("https://127.0.0.1/"))),
+                paso("2. Los paneles", "Dibuja el mando y conecta cada tablet con su código.",
+                     boton("Paneles", lambda: navegar("http://127.0.0.1/editor"))),
+                self.b_apagar)
+
+    # --- El estado ----------------------------------------------------------------------------
+
+    def mirar(self):
+        if self.ocupada:
+            return True
+        # Los servicios y no el target: si uno se cae del todo, el target sigue en marcha.
+        r = subprocess.run(["systemctl", "is-active", "regidor.target", "regidor-panel.service", "regidor-control.service"],
+                           capture_output=True, text=True).stdout.split()
+        self.cuerpo.set_visible_child_name("encendido" if r[:1] == ["active"] else "apagado")
+        if r != self.visto:
+            self.visto = r
+            caido = r[:1] == ["active"] and any(x != "active" for x in r[1:])
+            self.avisar("Una parte de Regidor no está funcionando. Prueba a apagarlo y encenderlo." if caido else "")
+        ips = direcciones()
+        self.t_red.set_label(f"http://{ips[0]}/p" if ips else "Este equipo no está conectado a la red")
+        self.b_red.set_visible(bool(ips))
+        self.d_red.set_label("En las otras redes de este equipo: " + ", ".join(f"http://{i}/p" for i in ips[1:]))
+        self.d_red.set_visible(len(ips) > 1)
+        self.poner_clave()
+        return True
+
+    def poner_clave(self):
+        self.t_clave.set_label(self.clave or "••••-••••-••••")
+        self.b_clave.set_label("Ocultar" if self.clave else "Mostrar")
+        self.b_copiar.set_visible(bool(self.clave))
+
+    def avisar(self, texto):
+        self.error.set_label(texto)
+        self.error.set_visible(bool(texto))
+
+    def copiar(self, texto):
+        self.get_clipboard().set(texto)
+
+    # --- Lo que pide permiso ------------------------------------------------------------------
+
+    def pedir(self, orden, bien):
+        self.ocupada = True
+        self.avisar("")
+        for b in (self.b_encender, self.b_apagar, self.b_clave):
+            b.set_sensitive(False)
+        p = Gio.Subprocess.new([*COMO_ROOT, orden], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
+
+        def listo(p, r):
+            _, salida, error = p.communicate_utf8_finish(r)
+            self.ocupada = False
+            for b in (self.b_encender, self.b_apagar, self.b_clave):
+                b.set_sensitive(True)
+            self.b_encender.set_label("Encender Regidor")
+            codigo = p.get_exit_status() if p.get_if_exited() else 1
+            if codigo == 0:
+                bien(salida)
+            self.visto = None
+            self.mirar()
+            # 126: ha cerrado la ventana de la contraseña.
+            if codigo not in (0, 126):
+                self.avisar(error.strip() or "No se ha podido completar.")
+
+        p.communicate_utf8_async(None, None, listo)
+
+    def encender(self):
+        self.b_encender.set_label("Encendiendo…")
+        self.pedir("encender", lambda s: None)
+
+    def apagar(self):
+        d = Gtk.AlertDialog(message="¿Apagar Regidor?", detail="Las tablets dejarán de manejar la sala. La configuración se conserva.",
+                            buttons=["Cancelar", "Apagar"], cancel_button=0, default_button=0)
+
+        def elegido(d, r):
+            try:
+                if d.choose_finish(r) == 1:
+                    self.clave = ""
+                    self.pedir("apagar", lambda s: None)
+            except GLib.Error:
+                pass
+
+        d.choose(self, None, elegido)
+
+    def mostrar_clave(self):
+        if self.clave:
+            self.clave = ""
+            return self.poner_clave()
+        self.pedir("clave", lambda s: setattr(self, "clave", s.strip()))
+
+
+class Regidor(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=ID)
+
+    def do_activate(self):
+        if not self.get_active_window():
+            estilo = Gtk.CssProvider()
+            estilo.load_from_string(CSS)
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), estilo, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+            Ventana(self)
+        self.get_active_window().present()
+
+
+sys.exit(Regidor().run())

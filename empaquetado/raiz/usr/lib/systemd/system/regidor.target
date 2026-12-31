@@ -1,0 +1,8 @@
+# Todo Regidor. Viene apagado: lo enciende la ventana (regidor-ayudante encender), y desde entonces
+# arranca con el equipo.
+[Unit]
+Description=Regidor, control de sala desde una tablet
+Wants=regidor-control.service regidor-panel.service regidor-enlazar.service
+
+[Install]
+WantedBy=multi-user.target
