@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "../api/client.js";
-import { executeWidget, fetchSession, forgetCredential, readCredential } from "../api/panel.js";
+import { executeWidget, fetchSession, forgetCredential, readCredential, takeCodeFromUrl } from "../api/panel.js";
 import type { PanelSession } from "../api/types.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon } from "../icons/av.js";
@@ -26,6 +26,25 @@ import { usePressGesture, type GestureHandlers } from "./usePressGesture.js";
 
 export function Runtime() {
   const [credential, setCredential] = useState(readCredential);
+  const [code, setCode] = useState(takeCodeFromUrl);
+  const [rejected, setRejected] = useState(false);
+
+  // Escanear con la página ya abierta puede cambiar solo la almohadilla, sin recargar.
+  useEffect(() => {
+    const onHash = () => {
+      const next = takeCodeFromUrl();
+      if (next === null) return;
+      setRejected(false);
+      setCode(next);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const onPaired = useCallback((next: string) => {
+    setCode(null);
+    setCredential(next);
+  }, []);
 
   const session = useQuery({
     queryKey: ["panel", credential],
@@ -33,7 +52,8 @@ export function Runtime() {
     enabled: credential !== null,
     retry: false,
     // El registro de jaso-rc cambia en caliente: un equipo nuevo debe aparecer solo.
-    refetchInterval: 60_000,
+    // Y si el equipo se está reiniciando, volver en cuanto conteste.
+    refetchInterval: (query) => (query.state.status === "error" ? 5_000 : 60_000),
   });
 
   const desemparejar = useCallback(() => {
@@ -41,16 +61,20 @@ export function Runtime() {
     setCredential(null);
   }, []);
 
-  if (credential === null) return <PairScreen onPaired={setCredential} />;
+  // Un QR nuevo manda sobre la conexión que hubiera (se le cambia el mando a la tablet), pero si no
+  // vale no la estropea.
+  if (credential === null || (code !== null && !rejected)) {
+    return <PairScreen key={code} initialCode={code} onPaired={onPaired} onRejected={() => setRejected(true)} />;
+  }
 
   // Credencial revocada desde el editor, o panel borrado. La tablet vuelve a pedir código.
   if (session.error instanceof ApiError && session.error.status === 401) {
     forgetCredential();
-    return <PairScreen onPaired={setCredential} message="Este panel ya no está emparejado." />;
+    return <PairScreen onPaired={onPaired} message="Esta tablet ya no está conectada." />;
   }
 
-  if (session.isLoading) return <p className="centered muted">Cargando el panel…</p>;
-  if (session.error) return <p className="centered error">No se puede contactar con el servidor.</p>;
+  if (session.isLoading) return <p className="centered muted">Cargando el mando…</p>;
+  if (session.error) return <p className="centered error">El equipo de la sala no responde. Se volverá a conectar solo.</p>;
 
   return <PanelView session={session.data!} credential={credential} onUnauthorized={desemparejar} />;
 }

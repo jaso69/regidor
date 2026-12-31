@@ -164,8 +164,10 @@ def abrir():
 
 
 def apagar():
-    # Los servicios van con el target (PartOf=).
-    orden("systemctl", "disable", "--now", "regidor.target")
+    # Los servicios irían con el target (PartOf=), pero systemctl solo espera a los que se nombran:
+    # al volver a abrir enseguida se encontraría con los de antes, a medio parar.
+    orden("systemctl", "disable", "regidor.target")
+    orden("systemctl", "stop", "regidor.target", *(f"{s}.service" for s in SERVICIOS))
 
 
 if __name__ == "__main__":

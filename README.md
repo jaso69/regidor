@@ -14,7 +14,7 @@ delante. Tiene tres pestañas:
 
 1. **Equipos:** da de alta los de la sala, por catálogo o con sus comandos.
 2. **Mandos:** dibuja lo que se verá en las tablets.
-3. **Tablets:** añade cada una, elige su mando y escribe en ella el código. Se conecta una sola vez.
+3. **Tablets:** añade cada una y apunta con su cámara al código QR que sale. Se conecta una sola vez, y después entra sola.
 
 Para configurarlo desde otro ordenador hace falta una contraseña, que se pone en **Ajustes**. Para apagarlo, botón derecho
 en su icono, «Apagar Regidor».
@@ -23,6 +23,8 @@ en su icono, «Apagar Regidor».
 
 - Va por HTTP, sin cifrar, también la contraseña si se configura desde otro ordenador: es para la red de la sala, no para
   internet.
+- Las tablets guardan la dirección del equipo de la sala: conviene que sea fija (se reserva en el router). Si cambia, hay
+  que volver a conectarlas.
 - Cualquiera con una sesión abierta en el equipo de la sala puede configurarlo.
 
 ## Piezas

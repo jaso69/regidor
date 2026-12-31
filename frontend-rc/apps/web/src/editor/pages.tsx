@@ -5,7 +5,8 @@ import { ApiError } from "../api/client.js";
 import { auth, layouts, panels, servers } from "../api/editor.js";
 import type { Diagnostics } from "../api/types.js";
 import { emptyLayout } from "./LayoutEditor.js";
-import { baseUrlOf, useSystem } from "./system.js";
+import { ConnectTablet, type Pairing } from "./ConnectTablet.js";
+import type { PanelView } from "../api/types.js";
 
 export function Login() {
   const [password, setPassword] = useState("");
@@ -183,87 +184,110 @@ export function LayoutsPage() {
 
 export function PanelsPage() {
   const queryClient = useQueryClient();
-  const list = useQuery({ queryKey: ["panels"], queryFn: panels.list });
+  // La tablet que se está conectando. `pairedAt` es el de antes: cuando cambie, es que ya ha entrado.
+  const [pairing, setPairing] = useState<Pairing | null>(null);
+  const list = useQuery({
+    queryKey: ["panels"],
+    queryFn: panels.list,
+    refetchInterval: pairing ? 1_500 : 15_000,
+  });
   const layoutList = useQuery({ queryKey: ["layouts"], queryFn: layouts.list });
-  const info = useSystem();
   const [form, setForm] = useState({ name: "", layoutId: "" });
-  const [code, setCode] = useState<{ panelId: string; code: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["panels"] });
+  const act = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "El equipo no responde.");
+    }
+    refresh();
+  };
+  const connect = async (panel: PanelView) => {
+    const created = await panels.pairingCode(panel.id);
+    setPairing({ panelId: panel.id, pairedAt: panel.pairedAt, ...created });
+  };
+
+  const available = layoutList.data ?? [];
+  // Con un solo mando no hay nada que elegir.
+  const layoutId = form.layoutId || (available.length === 1 ? available[0]!.id : "");
 
   return (
     <section className="page">
       <h2>Tablets</h2>
       <p className="muted small">
-        Cada tablet se conecta una vez con un código. Después arranca sola, también tras un corte de luz.
+        Cada tablet se conecta una sola vez, apuntando con su cámara a un código. Después entra sola, también tras un corte de luz.
       </p>
+      {error && <p className="error">{error}</p>}
 
-      {list.data?.map((panel) => (
-        <article key={panel.id} className="row">
-          <div>
-            <strong>{panel.name}</strong>
-            <div className="muted small">
-              {panel.paired ? "conectada" : "sin conectar"}
-              {panel.lastSeenAt && ` · vista ${new Date(panel.lastSeenAt).toLocaleString()}`}
+      {list.data?.map((panel) => {
+        const layoutName = available.find((l) => l.id === panel.layoutId)?.name;
+        const current = pairing?.panelId === panel.id ? pairing : null;
+        return (
+          <article key={panel.id} className="row">
+            <div>
+              <strong>{panel.name}</strong>
+              <div className="muted small">
+                {layoutName && `Mando «${layoutName}» · `}
+                {panel.paired ? "conectada" : "sin conectar"}
+                {panel.lastSeenAt && ` · vista ${new Date(panel.lastSeenAt).toLocaleString()}`}
+              </div>
             </div>
-          </div>
-          <button
-            onClick={async () => {
-              const created = await panels.pairingCode(panel.id);
-              setCode({ panelId: panel.id, code: created.code });
-              refresh();
-            }}
-          >
-            Generar código
-          </button>
-          {panel.paired && (
+            <span className="spacer" />
+            {!current && (
+              <button onClick={() => void act(() => connect(panel))}>{panel.paired ? "Conectar otra vez" : "Conectar"}</button>
+            )}
+            {panel.paired && !current && <button onClick={() => void act(() => panels.revoke(panel.id))}>Desconectar</button>}
             <button
-              onClick={async () => {
-                await panels.revoke(panel.id);
-                refresh();
+              onClick={() => {
+                if (current) setPairing(null);
+                void act(() => panels.remove(panel.id));
               }}
             >
-              Desconectar
+              Borrar
             </button>
-          )}
-          <button
-            onClick={async () => {
-              await panels.remove(panel.id);
-              refresh();
-            }}
-          >
-            Borrar
-          </button>
-          {code?.panelId === panel.id && (
-            <div className="code-callout">
-              {/* Se muestra una sola vez, como el token de `jaso-rc -gen-token`. */}
-              <span className="code">{code.code}</span>
-              <span className="muted small">Válido 10 minutos, un solo uso.
-                {info.data?.addresses[0] && <> Escríbelo en la tablet, en <strong>{baseUrlOf(info.data.addresses[0], info.data.port)}/p</strong></>}
-              </span>
-            </div>
-          )}
-        </article>
-      ))}
+            {current && (
+              <ConnectTablet
+                key={current.code}
+                pairing={current}
+                connected={panel.paired && panel.pairedAt !== current.pairedAt}
+                onRenew={() => void act(() => connect(panel))}
+                onClose={() => setPairing(null)}
+              />
+            )}
+          </article>
+        );
+      })}
 
-      <form
-        className="card"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          await panels.create(form.name, form.layoutId);
-          setForm({ name: "", layoutId: "" });
-          refresh();
-        }}
-      >
-        <input placeholder="Nombre de la tablet (p. ej. Aula 3)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <select value={form.layoutId} onChange={(e) => setForm({ ...form, layoutId: e.target.value })}>
-          <option value="">Elige un mando…</option>
-          {layoutList.data?.map((l) => (
-            <option key={l.id} value={l.id}>{l.name}</option>
-          ))}
-        </select>
-        <button type="submit" disabled={!form.name || !form.layoutId}>Añadir tablet</button>
-      </form>
+      {layoutList.data && available.length === 0 ? (
+        <p>
+          Primero hace falta un mando: <Link to="/editor/mandos">crear un mando</Link>.
+        </p>
+      ) : (
+        <form
+          className="card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(async () => {
+              const created = await panels.create(form.name, layoutId);
+              setForm({ name: "", layoutId: "" });
+              await connect(created);
+            });
+          }}
+        >
+          <h3>Añadir una tablet</h3>
+          <input placeholder="Nombre de la tablet (p. ej. Aula 3)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <select aria-label="Mando" value={layoutId} onChange={(e) => setForm({ ...form, layoutId: e.target.value })}>
+            <option value="">Elige un mando…</option>
+            {available.map((l) => (
+              <option key={l.id} value={l.id}>{l.name}</option>
+            ))}
+          </select>
+          <button type="submit" disabled={!form.name.trim() || !layoutId}>Añadir y conectar</button>
+        </form>
+      )}
     </section>
   );
 }

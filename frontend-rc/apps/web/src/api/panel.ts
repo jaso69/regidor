@@ -21,6 +21,18 @@ export function forgetCredential(): void {
   localStorage.removeItem(CREDENTIAL_KEY);
 }
 
+/**
+ * El código que trae el QR (`/p#CÓDIGO`). Va tras la almohadilla para que no salga del navegador:
+ * ni llega al servidor al abrir la página ni queda en sus registros. Se quita de la dirección en
+ * cuanto se lee: al recargar, o si se guarda como favorito, ya no pinta nada ahí.
+ */
+export function takeCodeFromUrl(): string | null {
+  const code = window.location.hash.slice(1).toUpperCase();
+  if (code === "") return null;
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  return /^[A-Z0-9]{8}$/.test(code) ? code : null;
+}
+
 export async function pair(code: string): Promise<string> {
   const { credential } = await api<{ credential: string }>("/api/panel/pair", {
     method: "POST",

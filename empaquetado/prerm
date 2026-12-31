@@ -1,5 +1,6 @@
 #!/bin/sh
 set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
-    systemctl disable --now regidor.target || true
+    systemctl disable regidor.target || true
+    systemctl stop regidor.target regidor-control.service regidor-panel.service regidor-preparar.service || true
 fi

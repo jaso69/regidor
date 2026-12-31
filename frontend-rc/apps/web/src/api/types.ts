@@ -27,6 +27,7 @@ export interface PanelView {
   name: string;
   layoutId: string;
   paired: boolean;
+  pairedAt: number | null;
   lastSeenAt: number | null;
 }
 
