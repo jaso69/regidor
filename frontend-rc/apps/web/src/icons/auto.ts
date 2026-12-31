@@ -24,6 +24,15 @@ const BY_NAME: [RegExp, string][] = [
 ];
 
 const BY_COMMAND: [RegExp, string][] = [
+  [/^ptz_up$/, "up"],
+  [/^ptz_down$/, "down"],
+  [/^ptz_left$/, "left"],
+  [/^ptz_right$/, "right"],
+  [/^ptz_home$/, "center"],
+  [/^zoom_in$/, "zoomin"],
+  [/^zoom_out$/, "zoomout"],
+  [/^focus_/, "focus"],
+  [/^tracking_/, "👤"],
   [/^(power_)?(on|off)$/, "power"],
   [/mute.*_off$/, "volume"],
   [/mute.*_on$/, "mute"],
@@ -37,7 +46,7 @@ const BY_COMMAND: [RegExp, string][] = [
 const BY_DRIVER: Record<string, string> = {
   pjlink: "projector", "philips-sicp": "monitor", "samsung-mdc": "monitor", "lg-signage": "monitor", "novastar-vx": "monitor",
   "extron-sis": "matrix", "kramer-matriz": "matrix", "midas-x32": "speaker", "biamp-tesira": "speaker", "qsys-core": "speaker",
-  "casambi-lithernet": "light", "dali-lunatone": "light", "dali-load": "light",
+  "canon-xc": "camera", "aver-visca": "camera", "casambi-lithernet": "light", "dali-lunatone": "light", "dali-load": "light",
 };
 
 const find = (list: [RegExp, string][], text: string) => list.find(([re]) => re.test(text))?.[1];

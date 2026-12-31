@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { ApiError } from "../api/client.js";
 import { executeWidget, fetchSession, forgetCredential, readCredential, takeCodeFromUrl } from "../api/panel.js";
 import type { PanelSession } from "../api/types.js";
+import { iconOnly } from "../pad.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon } from "../icons/av.js";
 import { adaptPage, type Box } from "./adapt.js";
@@ -479,7 +480,8 @@ export function WidgetCell({
   //
   // Con el dedo puesto en un gesto no se deshabilita: un botón deshabilitado no recibe el
   // `pointerup`, y el «soltar» que para la cámara no llegaría nunca.
-  const inFlight = (pending || busy) && !gesture.active;
+  // Una flecha se pulsa a toques seguidos: ni se apaga ni parpadea entre uno y otro.
+  const inFlight = (pending || busy) && !gesture.active && !momentary;
   const disabled = inFlight || brokenReason !== undefined || readonly;
   const title = brokenReason ?? (readonly && explainReadonly ? "Este servidor es de solo lectura" : undefined);
 
@@ -532,7 +534,7 @@ export function WidgetCell({
           })}
         >
           {widget.icon && <AvIcon id={widget.icon} className="with-text" />}
-          <span>{inFlight ? "…" : widget.label}</span>
+          <span className={iconOnly(widget) ? "sr-only" : undefined}>{inFlight ? "…" : widget.label}</span>
         </PressButton>
         {noticeView}
         {/* El equipo caído **no** deshabilita el botón: el estado tiene hasta cinco segundos

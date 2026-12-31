@@ -521,3 +521,239 @@ categories:
               port: 5000
               transport: tcp
               commands: {}
+
+  - id: camara
+    label: Cámara
+    brands:
+      - id: canon
+        label: Canon
+        models:
+          - id: cr-n100
+            label: CR-N100
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: &canon_ptz
+                ptz_up: "tilt up"
+                ptz_down: "tilt down"
+                ptz_left: "pan left"
+                ptz_right: "pan right"
+                ptz_stop: "pt stop"
+                ptz_home: "home"
+                zoom_in: "zoom in"
+                zoom_out: "zoom out"
+                zoom_stop: "zoom stop"
+                preset_1: "preset 1"
+                preset_1_save: "save 1"
+                preset_2: "preset 2"
+                preset_2_save: "save 2"
+                preset_3: "preset 3"
+                preset_3_save: "save 3"
+                preset_4: "preset 4"
+                preset_4_save: "save 4"
+                power_on: "power on"
+                power_off: "power off"
+          - id: cr-n300
+            label: CR-N300
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_ptz
+          - id: cr-n350
+            label: CR-N350
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_ptz
+          - id: cr-n400
+            label: CR-N400
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_ptz
+          - id: cr-n500
+            label: CR-N500
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_ptz
+          - id: cr-n700
+            label: CR-N700
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_ptz
+          - id: cr-x300
+            label: CR-X300
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_ptz
+          - id: canon-xf605
+            label: XF605 (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: &canon_fija
+                zoom_in: "zoom in"
+                zoom_out: "zoom out"
+                zoom_stop: "zoom stop"
+                preset_1: "preset 1"
+                preset_1_save: "save 1"
+                preset_2: "preset 2"
+                preset_2_save: "save 2"
+                preset_3: "preset 3"
+                preset_3_save: "save 3"
+                preset_4: "preset 4"
+                preset_4_save: "save 4"
+                power_on: "power on"
+                power_off: "power off"
+          - id: canon-c50
+            label: EOS C50 (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_fija
+          - id: canon-c70
+            label: EOS C70 (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_fija
+          - id: canon-c80
+            label: EOS C80 (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_fija
+          - id: canon-c300-mk3
+            label: EOS C300 Mark III (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_fija
+          - id: canon-c400
+            label: EOS C400 (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_fija
+          - id: canon-c500-mk2
+            label: EOS C500 Mark II (sin movimiento)
+            driver: canon-xc
+            defaults:
+              port: 80
+              transport: tcp
+              commands: *canon_fija
+      - id: aver
+        label: AVer
+        models:
+          - id: aver-ptz310
+            label: PTZ310 / PTZ330
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: &aver_ptz
+                ptz_up: "tilt up"
+                ptz_down: "tilt down"
+                ptz_left: "pan left"
+                ptz_right: "pan right"
+                ptz_stop: "pt stop"
+                ptz_home: "home"
+                zoom_in: "zoom in"
+                zoom_out: "zoom out"
+                zoom_stop: "zoom stop"
+                preset_1: "preset 1"
+                preset_1_save: "save 1"
+                preset_2: "preset 2"
+                preset_2_save: "save 2"
+                preset_3: "preset 3"
+                preset_3_save: "save 3"
+                preset_4: "preset 4"
+                preset_4_save: "save 4"
+                power_on: "power on"
+                power_off: "power off"
+          - id: aver-ptz211
+            label: PTZ211 / PTZ231
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-tr310
+            label: TR310 / TR311 / TR313
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-tr331
+            label: TR331 / TR333
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-tr322
+            label: TR322 / TR323
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-tr315
+            label: TR315 / TR325 / TR335
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-tr211
+            label: TR211 / TR615
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-tr320
+            label: TR320 / TR530 / TR535
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-ptc310
+            label: PTC310 / PTC320 / PTC330
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-ptc115
+            label: PTC115 / PTC500
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz
+          - id: aver-visca
+            label: Otra con VISCA sobre IP
+            driver: aver-visca
+            defaults:
+              port: 52381
+              transport: udp
+              commands: *aver_ptz

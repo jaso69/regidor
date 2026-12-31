@@ -1,5 +1,6 @@
 import { LAYOUT_SCHEMA_VERSION, type DeviceControl, type DeviceView, type Layout, type MacroStep, type Page, type Widget } from "@jaso-panel/shared";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
+import { padBoxes, padOf } from "../pad.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 
 /** Un equipo y el servidor que lo lleva. */
@@ -14,6 +15,8 @@ const BUTTON_H = 72;
 const SLIDER_H = 104;
 const INNER = 12;
 const TITLE_H = 44;
+const PAD_H = 240;
+const NOTE_H = 20;
 const TOP = 128;
 /** Lo que cabe en un bloque del lienzo. Un equipo con más, como una mesa, ocupa varios. */
 const MAX_PER_BLOCK = 16;
@@ -37,7 +40,12 @@ export function controlWidget(
 ): Widget {
   const base = { id: newId(), label: control.label, ref: { serverId, deviceId: device.id }, command: control.command, ...box };
   const icon = buttonIcon(control.label, control.command);
-  if (control.kind === "button") return { ...base, kind: "button", ...(icon ? { icon } : {}), ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
+  const action = (command: string) => ({ ref: { serverId, deviceId: device.id }, command });
+  const gestures = {
+    ...(control.release ? { release: action(control.release) } : {}),
+    ...(control.hold ? { hold: { message: `${control.label} guardado`, action: action(control.hold) } } : {}),
+  };
+  if (control.kind === "button") return { ...base, kind: "button", ...gestures, ...(icon ? { icon } : {}), ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
   return {
     ...base,
     kind: "slider",
@@ -71,7 +79,14 @@ export function deviceChunks(device: DeviceView): Chunk[] {
   const outputs = [...groups].map(([name, controls]) => ({ title: /^Salida \d+$/.test(name) ? `${title} · ${name}` : name, controls }));
   const all = every.filter((c) => !c.group);
   if (all.length === 0 && outputs.length > 0) return outputs;
-  const own = split(all).map((controls, i) => ({ title: `${title}${i > 0 ? ` · ${i + 1}` : ""}`, controls }));
+  // En una cámara, con la cruceta va lo que quepa debajo: los presets, que son lo que más se usa.
+  const pad = padOf(all);
+  const rest = all.filter((c) => !pad.includes(c));
+  let room = pad.length > 0 ? 9 : 0;
+  const beside = rest.filter((c) => (room -= c.kind === "slider" ? 2 : 1) >= 0);
+  const chunks = split(rest.filter((c) => !beside.includes(c)));
+  if (pad.length > 0) chunks.unshift([...pad, ...beside]);
+  const own = chunks.filter((c) => c.length > 0).map((controls, i) => ({ title: `${title}${i > 0 ? ` · ${i + 1}` : ""}`, controls }));
   return [...outputs, ...own];
 }
 
@@ -88,11 +103,14 @@ function split(all: DeviceControl[]): DeviceControl[][] {
 
 /** Un bloque: el nombre del equipo, sus botones de dos en dos y sus niveles, desde `(0, 0)`. */
 export function deviceBlock(entry: RoomDevice, width: number, controls = controlsOf(entry.device), title = deviceTitle(entry.device.id)): { widgets: Widget[]; height: number } {
-  const halves = controls.filter((c) => c.kind === "button" || c.mute);
+  const pad = padOf(controls);
+  const halves = controls.filter((c) => !pad.includes(c)).filter((c) => c.kind === "button" || c.mute);
   const sliders = controls.filter((c) => c.kind === "slider" && !c.mute);
   // Con muchos se estrechan para que quepan en el lienzo; en la tablet se vuelven a repartir.
   const rows = Math.ceil(halves.length / 2);
-  const room = DEFAULT_CANVAS.h - TOP - MARGIN - TITLE_H - INNER - sliders.length * (SLIDER_H + INNER);
+  const saves = halves.some((c) => c.hold);
+  const above = TITLE_H + INNER + (pad.length > 0 ? PAD_H + INNER : 0) + (saves ? NOTE_H + INNER : 0);
+  const room = DEFAULT_CANVAS.h - TOP - MARGIN - above - sliders.length * (SLIDER_H + INNER);
   const buttonH = Math.min(BUTTON_H, Math.floor(room / Math.max(1, rows)) - INNER);
   const half = Math.floor((width - INNER) / 2);
 
@@ -103,7 +121,14 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
       style: { fontSize: 22, fontWeight: "bold", align: "left" },
     },
   ];
-  let y = TITLE_H + INNER;
+  padBoxes(pad.map((c) => c.command), { x: 0, y: TITLE_H + INNER, w: width, h: PAD_H }, INNER).forEach((box, i) => widgets.push(controlWidget(entry, pad[i]!, box)));
+  if (saves) {
+    widgets.push({
+      id: newId(), kind: "label", text: "Presets: toca para ir, mantén 2 s para guardar", x: 0, y: above - NOTE_H - INNER, w: width, h: NOTE_H,
+      style: { fontSize: 14, color: "#98a2b0", align: "left" },
+    });
+  }
+  let y = above;
   halves.forEach((control, i) => {
     const alone = i % 2 === 0 && i === halves.length - 1;
     widgets.push(controlWidget(entry, control, { x: i % 2 === 0 ? 0 : half + INNER, y, w: alone ? width : half, h: buttonH }));

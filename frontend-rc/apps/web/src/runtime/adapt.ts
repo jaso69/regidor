@@ -1,4 +1,5 @@
 import type { DeviceRef, Page, Widget } from "@jaso-panel/shared";
+import { iconOnly, padBoxes, padOf } from "../pad.js";
 import { refKey, refsOfWidget } from "@jaso-panel/shared";
 
 /**
@@ -40,7 +41,9 @@ const STRIP_UNITS = 3.8;
 const STRIP_MIN_BLOCK = 560;
 const STRIP_MIN = 3;
 
-type Line = { title: Widget } | { cells: Widget[]; units: number; strips?: number };
+type Line = { title: Widget; h: number } | { pad: Button[]; units: number } | { cells: Widget[]; units: number; strips?: number };
+
+type Button = Extract<Widget, { kind: "button" }>;
 
 /** Cuántos botones por fila y cuántos faders de pie (0 = tumbados). */
 interface Fit {
@@ -74,8 +77,8 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
   const fit: Fit = best;
   const blockW = (inner.w - (columns - 1) * blockGap) / columns;
   // Un botón bajo lleva el icono al lado, y le quita sitio al texto.
-  const beside = unit < 84 && widgets.some((w) => w.kind === "button" && w.icon) ? 26 : 0;
-  const cellFont = fontFor(unit, (blockW - (perRow - 1) * gap) / perRow - beside, best.longest);
+  const beside = unit < 84 && widgets.some((w) => w.kind === "button" && w.icon && !iconOnly(w));
+  const cellFont = fontFor(unit, (blockW - (perRow - 1) * gap) / perRow, best.longest, beside);
   const titleFont = Math.round(Math.max(17, Math.min(26, cellFont * 1.15)));
 
   // Si sobra alto, no se queda todo pegado arriba.
@@ -94,13 +97,20 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
       const card = { x: x0 - edge, y: y - edge, w: blockW + 2 * edge, h: 0 };
       for (const line of linesOf(block, fit)) {
         if ("title" in line) {
-          const box = { x: x0, y, w: blockW, h: TITLE, font: titleFont };
+          const box = { x: x0, y, w: blockW, h: line.h, font: line.h === TITLE ? titleFont : 14 };
           boxes.set(line.title.id, box);
           if (line.title === block.title && block.refs.length > 0) titles.push({ box, card, refs: block.refs, widgets: block.widgets.map((w) => w.id) });
-          y += TITLE + gap;
+          y += line.h + gap;
           continue;
         }
         const h = line.units * unit;
+        if ("pad" in line) {
+          // Muy ancha no se maneja con un pulgar.
+          const w = Math.min(blockW, h * 1.9);
+          padBoxes(line.pad.map((b) => b.command), { x: x0 + (blockW - w) / 2, y, w, h }, gap).forEach((box, i) => boxes.set(line.pad[i]!.id, { ...box, font: Math.min(cellFont, 17) }));
+          y += h + gap;
+          continue;
+        }
         if (line.strips) {
           const w = Math.min(STRIP_MAX_W, (blockW - (line.strips - 1) * gap) / line.strips);
           line.cells.forEach((cell, i) => boxes.set(cell.id, { x: x0 + i * (w + gap), y, w, h, font: 15, vertical: true }));
@@ -122,6 +132,8 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
 }
 
 const TITLE = 34;
+const NOTE = 20;
+const PAD_UNITS = 3.2;
 
 function placeHeader(block: Block, inner: { x: number; w: number }, top: number, height: number, boxes: Map<string, Box>): number {
   const texts = block.widgets.filter(isText);
@@ -165,7 +177,7 @@ interface Shape {
 
 /** Prueba cuántos equipos al lado y cuántos botones por fila, y se queda con los botones más cómodos. */
 function chooseShape(blocks: Block[], width: number, height: number): Shape {
-  const longest = Math.max(4, ...blocks.flatMap((b) => b.widgets.map((w) => ("label" in w && w.kind !== "slider" ? longestWord(w.label ?? "") : 0))));
+  const longest = Math.max(4, ...blocks.flatMap((b) => b.widgets.map((w) => ("label" in w && w.kind !== "slider" && !iconOnly(w) ? longestWord(w.label ?? "") : 0))));
   const gap = Math.max(8, Math.min(14, Math.round(Math.min(width, height) * 0.02)));
   const blockGap = gap * 3;
   let best: Shape | undefined;
@@ -214,7 +226,7 @@ const columnUnits = (blocks: Block[], fit: Fit) =>
 function columnHeight(blocks: Block[], fit: Fit, unit: number, gap: number, blockGap: number): number {
   return blocks.reduce((sum, block, i) => {
     const lines = linesOf(block, fit);
-    return sum + (i > 0 ? blockGap : 0) + (lines.length - 1) * gap + lines.reduce((s, l) => s + ("title" in l ? TITLE : l.units * unit), 0);
+    return sum + (i > 0 ? blockGap : 0) + (lines.length - 1) * gap + lines.reduce((s, l) => s + ("title" in l ? l.h : l.units * unit), 0);
   }, 0);
 }
 
@@ -222,15 +234,23 @@ function linesOf(block: Block, { perRow, strips }: Fit): Line[] {
   const lines: Line[] = [];
   const all = block.widgets.filter(isStrip);
   const standing = strips > 0 && all.length >= STRIP_MIN;
+  // De una cámara, las flechas y el zoom van en cruz, donde esté el primero.
+  const pads = padsOf(block.widgets);
   let row: Widget[] = [];
   const flush = () => {
     if (row.length > 0) lines.push({ cells: row, units: 1 });
     row = [];
   };
   for (const w of block.widgets) {
-    if (isText(w)) {
+    const pad = pads.find((p) => p.includes(w as Button));
+    if (pad) {
+      if (w !== pad[0]) continue;
       flush();
-      lines.push({ title: w });
+      lines.push({ pad, units: PAD_UNITS });
+    } else if (isText(w)) {
+      flush();
+      // Dibujado en pequeño es una nota, no un título.
+      lines.push({ title: w, h: w.kind === "label" && (w.style?.fontSize ?? 99) <= 16 ? NOTE : TITLE });
     } else if (standing && isStrip(w)) {
       // Todos juntos, donde esté el primero, y las filas parejas: 9 y 8, no 12 y 5.
       if (w !== all[0]) continue;
@@ -249,13 +269,19 @@ function linesOf(block: Block, { perRow, strips }: Fit): Line[] {
   return lines;
 }
 
+function padsOf(widgets: Widget[]): Button[][] {
+  const byDevice = new Map<string, Button[]>();
+  for (const w of widgets) if (w.kind === "button") byDevice.set(refKey(w.ref), [...(byDevice.get(refKey(w.ref)) ?? []), w]);
+  return [...byDevice.values()].map(padOf).filter((p) => p.length > 0 && new Set(p.map((w) => w.command)).size === p.length);
+}
+
 const isText = (w: Widget) => w.kind === "text" || (w.kind === "label" && refsOfWidget(w).length === 0);
 const isStrip = (w: Widget) => w.kind === "slider" && w.mute !== undefined;
 const isWide = (w: Widget) => w.kind === "slider" || w.kind === "status";
 const longestWord = (text: string) => Math.max(0, ...text.split(/\s+/).map((word) => word.length));
 
-function fontFor(unit: number, cell: number, longest: number): number {
-  return Math.round(Math.max(14, Math.min(26, unit * 0.26, (cell - 16) / (longest * 0.62))));
+function fontFor(unit: number, cell: number, longest: number, icon: boolean): number {
+  return Math.round(Math.max(14, Math.min(26, unit * 0.26, (cell - 16) / (longest * 0.62 + (icon ? 2.1 : 0)))));
 }
 
 /** Junta lo que está cerca. El orden es el de lectura: por filas y, dentro, de izquierda a derecha. */

@@ -172,6 +172,38 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     label: "Parar",
     body: <rect x="6" y="6" width="12" height="12" rx="1" />,
   },
+  up: {
+    label: "Arriba",
+    body: <path d="M5 15l7-7 7 7" />,
+  },
+  down: {
+    label: "Abajo",
+    body: <path d="M5 9l7 7 7-7" />,
+  },
+  left: {
+    label: "Izquierda",
+    body: <path d="M15 5l-7 7 7 7" />,
+  },
+  right: {
+    label: "Derecha",
+    body: <path d="M9 5l7 7-7 7" />,
+  },
+  center: {
+    label: "Centro",
+    body: <><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></>,
+  },
+  zoomin: {
+    label: "Acercar",
+    body: <><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6M7 10h6M10 7v6" /></>,
+  },
+  zoomout: {
+    label: "Alejar",
+    body: <><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6M7 10h6" /></>,
+  },
+  focus: {
+    label: "Enfocar",
+    body: <><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" /><circle cx="12" cy="12" r="3" /></>,
+  },
 };
 
 /** Los demás son dibujos de la fuente «Regidor Iconos», y su id es el propio símbolo: «🎬». */

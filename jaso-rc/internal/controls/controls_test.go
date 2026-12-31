@@ -6,6 +6,7 @@ import (
 
 	"jaso-rc/internal/catalog"
 	"jaso-rc/internal/drivers"
+	_ "jaso-rc/internal/drivers/camaras"
 	_ "jaso-rc/internal/drivers/casambi"
 	_ "jaso-rc/internal/drivers/daliluces"
 	_ "jaso-rc/internal/drivers/extron"
@@ -145,5 +146,25 @@ func TestMesa(t *testing.T) {
 	}
 	if cmds["ch10_fader"] != "/ch/10/mix/fader f:%v" || cmds["ch2_mute_on"] != "/ch/02/mix/on i:0" || cmds["scene_7"] != "/load s:scene i:7" {
 		t.Errorf("direcciones: %v", cmds)
+	}
+}
+
+func TestCamara(t *testing.T) {
+	todo := map[string]string{}
+	for _, g := range drivers.Points("aver-visca") {
+		for _, p := range g.List()[:min(4, len(g.List()))] {
+			for n, v := range p.Commands {
+				todo[n] = v
+			}
+		}
+	}
+	l := Of("aver-visca", todo, map[string]string{"preset_2": "Pizarra"})
+	quiero := []string{"Arriba", "Izquierda", "Centro", "Derecha", "Abajo", "Zoom +", "Zoom −", "Preset 1", "Pizarra", "Preset 3", "Preset 4",
+		"Velocidad", "Enfocar", "Seguir", "No seguir", "Encender", "Apagar"}
+	if !slices.Equal(nombres(l), quiero) {
+		t.Errorf("controles = %q", nombres(l))
+	}
+	if l[0].Release != "ptz_stop" || l[5].Release != "zoom_stop" || l[8].Hold != "preset_2_save" || l[8].StatusKey != "preset_2" || l[11].Min != 1 {
+		t.Errorf("gestos: %+v", l)
 	}
 }

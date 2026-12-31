@@ -30,6 +30,9 @@ export interface DeviceControl {
   mute?: { on: string; off: string; statusKey: string; light?: boolean };
   /** La salida de una matriz a la que lleva este botón: va en un bloque con los de la misma. */
   group?: string;
+  /** Lo que se manda al soltar (parar la cámara) y al mantener pulsado (guardar el preset). */
+  release?: string;
+  hold?: string;
 }
 
 /**

@@ -30,6 +30,7 @@ import (
 	"jaso-rc/internal/web"
 
 	// Registro de drivers disponibles (import por efecto init()).
+	_ "jaso-rc/internal/drivers/camaras" // cámaras Canon (XC) y AVer (VISCA sobre IP)
 	_ "jaso-rc/internal/drivers/casambi"
 	_ "jaso-rc/internal/drivers/daliluces"
 	_ "jaso-rc/internal/drivers/extron"

@@ -1,6 +1,7 @@
 import { layoutSchema, type DeviceControl, type Widget } from "@jaso-panel/shared";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CANVAS } from "./canvas.js";
+import { adaptPage } from "../runtime/adapt.js";
 import { deviceTitle, generateLayout, type RoomDevice } from "./generate.js";
 
 const button = (command: string, label = command): DeviceControl => ({ command, label, kind: "button" });
@@ -59,5 +60,34 @@ describe("mando generado", () => {
 
   it("el nombre del equipo se lee como un nombre", () => {
     expect(deviceTitle("proyector-aula_3")).toBe("Proyector aula 3");
+  });
+});
+
+describe("una cámara", () => {
+  const arrow = (command: string, release: string): DeviceControl => ({ command, label: command, kind: "button", release });
+  const camera = device("camara", [
+    ...["ptz_up", "ptz_left", "ptz_right", "ptz_down"].map((c) => arrow(c, "ptz_stop")), button("ptz_home", "Centro"),
+    arrow("zoom_in", "zoom_stop"), arrow("zoom_out", "zoom_stop"),
+    ...Array.from({ length: 8 }, (_, i): DeviceControl => ({ command: `preset_${i + 1}`, label: `Preset ${i + 1}`, kind: "button", hold: `preset_${i + 1}_save` })),
+    { command: "ptz_speed", label: "Velocidad", kind: "slider", min: 1, max: 10, step: 1 }, ...power,
+  ]);
+
+  it("lleva sus flechas en cruz, que paran al soltar, y los presets se guardan al mantener", () => {
+    const page = layoutSchema.parse(generateLayout("A", [camera, device("tv", power)])).pages[0]!;
+    page.widgets.forEach((w, i) => page.widgets.slice(i + 1).forEach((o) => expect(overlap(w, o), `${JSON.stringify(w)} ${JSON.stringify(o)}`).toBe(false)));
+    for (const [w, h] of [[1280, 800], [800, 1280], [390, 844], [844, 380]] as const) {
+      const { boxes } = adaptPage(page, w, h)!;
+      const at = (command: string) => boxes.get(page.widgets.find((x) => x.kind === "button" && x.command === command)!.id)!;
+      expect(at("ptz_left").x).toBeLessThan(at("ptz_up").x);
+      expect(at("ptz_right").x).toBeGreaterThan(at("ptz_up").x);
+      expect(at("ptz_up").y).toBeLessThan(at("ptz_left").y);
+      expect(at("ptz_down").y).toBeGreaterThan(at("ptz_left").y);
+      expect(at("zoom_in").x).toBeGreaterThan(at("ptz_right").x);
+      for (const c of ["ptz_up", "ptz_left", "zoom_in"]) expect(Math.min(at(c).w, at(c).h)).toBeGreaterThanOrEqual(44);
+      const all = [...boxes.values()];
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => expect(a.x + 1 < b.x + b.w && b.x + 1 < a.x + a.w && a.y + 1 < b.y + b.h && b.y + 1 < a.y + a.h).toBe(false)));
+    }
+    expect(page.widgets.find((w) => w.kind === "button" && w.command === "ptz_up")).toMatchObject({ icon: "up", release: { command: "ptz_stop" } });
+    expect(page.widgets.find((w) => w.kind === "button" && w.command === "preset_2")).toMatchObject({ hold: { message: "Preset 2 guardado", action: { command: "preset_2_save" } } });
   });
 });

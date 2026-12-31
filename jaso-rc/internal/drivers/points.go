@@ -83,9 +83,9 @@ type Crosser interface {
 
 // Level es el recorrido de un comando que recibe un valor.
 type Level struct {
-	Max, Step float64
-	Display   string // "db", o vacío: tanto por ciento
-	Reported  bool   // el estado dice en qué posición está, con el nombre del comando
+	Min, Max, Step float64
+	Display        string // "db", o vacío: tanto por ciento
+	Reported       bool   // el estado dice en qué posición está, con el nombre del comando
 }
 
 // Leveler dice qué comandos de un driver son un nivel.

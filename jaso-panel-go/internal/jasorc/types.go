@@ -30,6 +30,8 @@ type Control struct {
 	Display   string  `json:"display,omitempty"`
 	Mute      *Mute   `json:"mute,omitempty"`
 	Group     string  `json:"group,omitempty"`
+	Release   string  `json:"release,omitempty"`
+	Hold      string  `json:"hold,omitempty"`
 }
 
 // Mute es el silencio que acompaña a un fader.

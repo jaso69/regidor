@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"jaso-rc/internal/drivers"
+	_ "jaso-rc/internal/drivers/camaras"
 	_ "jaso-rc/internal/drivers/casambi"
 	_ "jaso-rc/internal/drivers/daliluces"
 	_ "jaso-rc/internal/drivers/extron"

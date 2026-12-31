@@ -37,6 +37,9 @@ type Control struct {
 	StatusKey string `json:"statusKey,omitempty"`
 	// Group es la salida de una matriz a la que lleva este botón: va con los de la misma.
 	Group string `json:"group,omitempty"`
+	// Release es lo que se manda al soltar (la cámara se para) y Hold, al mantener pulsado (guarda el preset).
+	Release string `json:"release,omitempty"`
+	Hold    string `json:"hold,omitempty"`
 }
 
 // Mute son los comandos de silenciar y volver a oír, y la clave del estado que dice si está callado.
@@ -69,6 +72,9 @@ var exactos = map[string]string{
 	"preset_recall": "Cargar preset", "scene_recall": "Cargar escena", "snapshot_load": "Cargar ajuste",
 	"start_audio": "Activar audio", "factory_reset": "Restablecer de fábrica", "reset": "Reiniciar",
 	"brightness": "Brillo", "freeze_on": "Congelar la imagen", "freeze_off": "Descongelar",
+	"ptz_up": "Arriba", "ptz_down": "Abajo", "ptz_left": "Izquierda", "ptz_right": "Derecha", "ptz_home": "Centro",
+	"zoom_in": "Zoom +", "zoom_out": "Zoom −", "ptz_speed": "Velocidad", "focus_once": "Enfocar",
+	"tracking_on": "Seguir", "tracking_off": "No seguir",
 	"input_ops": "OPS", "input_magicinfo": "MagicInfo", "input_mosaico": "Mosaico",
 	"input_dp": "DisplayPort", "input_vga": "VGA", "input_mediaplayer": "Reproductor", "input_browser": "Navegador",
 }
@@ -151,7 +157,7 @@ func nivel(driver, command, value string) (Control, bool) {
 	if !ok {
 		return Control{}, false
 	}
-	c := Control{Max: l.Max, Step: l.Step, Display: l.Display}
+	c := Control{Min: l.Min, Max: l.Max, Step: l.Step, Display: l.Display}
 	if l.Reported {
 		c.StatusKey = command
 	}
@@ -191,6 +197,38 @@ func Of(driver string, commands, labels map[string]string) []Control {
 		return cmp.Or(cmp.Compare(puesto(a.Command), puesto(b.Command)), cmp.Compare(sinPar(a.Command), sinPar(b.Command)),
 			cmp.Compare(b.Command, a.Command)) // «on» antes que «off»
 	})
+	return gestos(lista, commands)
+}
+
+// gestos junta con su botón lo que se manda al soltarlo o al mantenerlo. En una cámara, primero moverla.
+func gestos(lista []Control, commands map[string]string) []Control {
+	camara := false
+	lista = slices.DeleteFunc(lista, func(c Control) bool {
+		base, guarda := strings.CutSuffix(c.Command, "_save")
+		return c.Command == "ptz_stop" || c.Command == "zoom_stop" || guarda && commands[base] != ""
+	})
+	for i, c := range lista {
+		parar := ""
+		switch c.Command {
+		case "ptz_up", "ptz_down", "ptz_left", "ptz_right":
+			parar = "ptz_stop"
+		case "zoom_in", "zoom_out":
+			parar = "zoom_stop"
+		}
+		if commands[parar] != "" {
+			lista[i].Release, camara = parar, true
+		}
+		if commands[c.Command+"_save"] != "" {
+			lista[i].Hold, camara = c.Command+"_save", true
+		}
+	}
+	if camara {
+		orden := func(c Control) int {
+			return slices.IndexFunc([]string{"ptz_up", "ptz_left", "ptz_home", "ptz_right", "ptz_down", "zoom_", "preset_", "ptz_speed", "focus_", "tracking_", ""},
+				func(p string) bool { return strings.HasPrefix(c.Command, p) })
+		}
+		slices.SortStableFunc(lista, func(a, b Control) int { return cmp.Compare(orden(a), orden(b)) })
+	}
 	return lista
 }
 

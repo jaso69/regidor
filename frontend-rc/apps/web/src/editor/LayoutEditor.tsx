@@ -11,6 +11,7 @@ import { useParams } from "react-router-dom";
 import { assets, layouts, servers } from "../api/editor.js";
 import type { DeviceView } from "../api/types.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
+import { iconOnly } from "../pad.js";
 import { AvIcon } from "../icons/av.js";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { IconPicker } from "../icons/IconPicker.js";
@@ -291,7 +292,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
       return <img className="el-media" src={assetUrl(widget.assetId)} alt="" style={{ objectFit: widget.fit }} />;
     case "button":
     case "macro":
-      return <span className="el-control action-look">{widget.icon && <AvIcon id={widget.icon} className="with-text" />}{widget.label}</span>;
+      return <span className="el-control action-look">{widget.icon && <AvIcon id={widget.icon} className="with-text" />}{!iconOnly(widget) && widget.label}</span>;
     case "slider":
       return <span className="el-control">{widget.label}</span>;
     case "status":
@@ -375,6 +376,12 @@ function Inspector({
         </fieldset>
       )}
 
+      {"hold" in widget && widget.hold && (
+        <p className="small">
+          Mantener pulsado guarda el preset.{" "}
+          <button className="link" onClick={() => onUpdate((w) => ("hold" in w ? { ...w, hold: undefined } : w))}>quitar</button>
+        </p>
+      )}
       {hasIcon(widget) && (
         <fieldset>
           <legend>Icono</legend>

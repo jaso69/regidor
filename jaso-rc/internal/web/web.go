@@ -288,6 +288,9 @@ func (s *Server) statusBadge(w http.ResponseWriter, r *http.Request) {
 }
 
 // runCommand ejecuta un comando y devuelve un partial HTML con el resultado.
+// toque es lo que se mueve una cámara al probarla.
+const toque = 400 * time.Millisecond
+
 func (s *Server) runCommand(w http.ResponseWriter, r *http.Request) {
 	id, cmd := r.PathValue("id"), r.PathValue("cmd")
 	d, ok := s.reg.Get(id)
@@ -298,6 +301,15 @@ func (s *Server) runCommand(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	res, err := d.Conn.Do(ctx, cmd, nil)
+	for _, c := range controls.Of(d.Cfg.Driver, d.Cfg.Commands, d.Cfg.Labels) {
+		if c.Command == cmd && c.Release != "" {
+			// Aquí no hay dedo que se levante: la cámara da un toque y se para.
+			time.Sleep(toque)
+			if _, parar := d.Conn.Do(ctx, c.Release, nil); err == nil {
+				err = parar
+			}
+		}
+	}
 	data := map[string]any{"Command": cmd, "OK": err == nil}
 	if err != nil {
 		data["Error"] = err.Error()

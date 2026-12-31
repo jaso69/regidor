@@ -15,7 +15,7 @@ delante. Tiene tres pestañas:
 1. **Equipos:** da de alta los de la sala, por catálogo o con sus comandos. De cada uno se marca lo que se va a manejar
    —entradas, salidas, canales, grupos de luces— y se le pone nombre. «Leer del equipo» trae lo que hay y sus nombres en
    las mesas Midas M32 y Behringer X32, las matrices Extron y Kramer, los DSP Biamp Tesira y Q-SYS, la pasarela DALI de
-   Lunatone y los proyectores PJLink.
+   Lunatone, los proyectores PJLink y los presets de las cámaras Canon.
 2. **Mandos:** pon un nombre y sale ya hecho, con los botones de esos equipos. Después se cambia lo que haga falta.
 3. **Tablets:** añade cada una y apunta con su cámara al código QR que sale. Se conecta una sola vez, y después entra sola.
    En las que son Android se instala ahí mismo la aplicación, para ver el mando a pantalla completa; en las demás, el navegador.
