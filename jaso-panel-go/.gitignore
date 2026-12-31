@@ -1,0 +1,21 @@
+# Datos de ejecución (SQLite, assets, sesiones)
+data/
+
+# Binario compilado
+bin/
+/jaso-panel
+
+# Entorno local (secretos)
+.env
+
+# Sistema
+*.log
+
+# Cachés y andamiaje de desarrollo (no son parte del proyecto)
+.gopath/
+.gocache/
+.gotmp/
+.build/
+.verif/
+.vitest_tmp/
+_vitest_tmp/
