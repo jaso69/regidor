@@ -25,6 +25,11 @@ cd apps/web && npx vite build --outDir ../../../jaso-panel-go/internal/web/dist 
 | `JASO_PANEL_POLL_SECONDS` | `5` | Ciclo de sondeo por equipo vigilado. **Suelo: 5 s**, que es el timeout de `status` de jaso-rc |
 | `JASO_PANEL_EDITOR` | `true` | `false` deja el aparato en modo solo-runtime: sin interfaz de editor ni rutas de administración |
 | `JASO_PANEL_LOG_LEVEL` | `info` | `debug` · `info` · `warn` · `error` |
+| `JASO_PANEL_CONTROL_URL` y `JASO_PANEL_CONTROL_TOKEN` | — | El jaso-rc del mismo equipo: se da de alta solo y su interfaz se sirve en `/ui/`, con la sesión del editor. El token, con `admin: true`, y jaso-rc con `ui.integrated: true` |
+| `JASO_PANEL_LOCAL_TOKEN` | — | Con él, `POST /api/auth/pase` da un pase de un solo uso para entrar sin contraseña por `/entrar?pase=…` (el icono de Regidor) |
+
+Solo en este servidor, y no en el de referencia en TypeScript: lo de esas tres variables, `GET /api/system` y
+`PUT /api/auth/password` (`internal/api/local.go`).
 
 También acepta `-host`, `-port`, `-data-dir`, `-editor` y `-version` como flags; se aplican
 sobre el entorno (la semántica sigue viviendo en un solo sitio).

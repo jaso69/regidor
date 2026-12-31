@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"jaso-rc/internal/config"
 	"jaso-rc/internal/core"
 	"jaso-rc/internal/drivers"
+	"jaso-rc/internal/drivers/genericserial"
 	"jaso-rc/internal/httpsec"
 )
 
@@ -105,6 +107,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/devices/{id}/status", s.statusBadge)
 	mux.HandleFunc("POST /ui/devices/{id}/commands/{cmd}", s.runCommand)
 	mux.HandleFunc("GET /ui/driver-catalog", s.driverCatalog)
+	mux.HandleFunc("GET /ui/serial-ports", serialPorts)
 	mux.HandleFunc("GET /ui/catalog/brands", s.catalogBrands)
 	mux.HandleFunc("GET /ui/catalog/models", s.catalogModels)
 	mux.HandleFunc("GET /ui/catalog/apply", s.catalogApply)
@@ -150,6 +153,21 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/system/reset", s.resetSystem)
 }
 
+// serialPorts lista los puertos serie para el formulario. Es lo mismo que /api/serial-ports, que
+// pide un token: el navegador de quien administra no lo tiene.
+func serialPorts(w http.ResponseWriter, _ *http.Request) {
+	ports, err := genericserial.ListPorts()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if ports == nil {
+		ports = []string{}
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ports": ports})
+}
+
 // render ejecuta la página pre-compilada (layout + su "content").
 func (s *Server) render(w http.ResponseWriter, page string, data map[string]any) {
 	t, ok := s.pages[page]
@@ -161,6 +179,7 @@ func (s *Server) render(w http.ResponseWriter, page string, data map[string]any)
 	// El layout enseña el botón de salir solo si la UI pide contraseña; si no, no
 	// hay sesión que cerrar.
 	data["LoginEnabled"] = s.auth.Enabled()
+	data["Integrated"] = s.sys.UI.Integrated
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := t.ExecuteTemplate(w, "layout", data); err != nil {
 		s.log.Error("execute", "error", err)

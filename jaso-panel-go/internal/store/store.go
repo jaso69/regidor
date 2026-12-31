@@ -214,3 +214,11 @@ func (s *Store) SetSetting(key, value string) error {
 		key, value)
 	return err
 }
+
+// DeleteSetting borra un ajuste. Que no exista no es un error.
+func (s *Store) DeleteSetting(key string) error {
+	if _, err := s.db.Exec("DELETE FROM settings WHERE key = ?", key); err != nil {
+		return fmt.Errorf("no se pudo borrar el ajuste %s: %w", key, err)
+	}
+	return nil
+}

@@ -9,6 +9,7 @@ package config
 import (
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -54,6 +55,16 @@ type Config struct {
 	// que el valor cero —una Config construida a mano— deje el editor ENCENDIDO:
 	// olvidarse de un campo nunca debe abrir ni cerrar puertas por sorpresa.
 	SinEditor bool
+
+	// ControlURL y ControlToken unen este panel con el jaso-rc del mismo equipo: se da de alta
+	// solo, y su interfaz de administración se sirve desde aquí, con la sesión del editor.
+	// Vacíos, el panel funciona suelto y los servidores se dan de alta a mano.
+	ControlURL   *url.URL
+	ControlToken string
+
+	// LocalToken lo comparten este servidor y el icono de Regidor en el escritorio: quien está
+	// delante del equipo entra con él, sin contraseña (ver api/local.go).
+	LocalToken string
 }
 
 // FromOS carga la configuración del entorno real del proceso.
@@ -82,7 +93,15 @@ func Load(getenv Getenv) (Config, error) {
 		return Config{}, err
 	}
 
+	control, tokenControl, err := readControl(getenv("JASO_PANEL_CONTROL_URL"), getenv("JASO_PANEL_CONTROL_TOKEN"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
+		ControlURL:         control,
+		ControlToken:       tokenControl,
+		LocalToken:         strings.TrimSpace(getenv("JASO_PANEL_LOCAL_TOKEN")),
 		Host:               host,
 		Port:               port,
 		DataDir:            dataDir,
@@ -102,6 +121,22 @@ func LogLevel(getenv Getenv) string {
 		return "info"
 	}
 	return level
+}
+
+// readControl exige las dos cosas o ninguna: con una sola, el equipo no aparecería y no se sabría por qué.
+func readControl(direccion, token string) (*url.URL, string, error) {
+	direccion, token = strings.TrimSpace(direccion), strings.TrimSpace(token)
+	if direccion == "" && token == "" {
+		return nil, "", nil
+	}
+	if direccion == "" || token == "" {
+		return nil, "", fmt.Errorf("JASO_PANEL_CONTROL_URL y JASO_PANEL_CONTROL_TOKEN van juntas")
+	}
+	u, err := url.Parse(direccion)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, "", fmt.Errorf("JASO_PANEL_CONTROL_URL no es una dirección http:// o https://: %q", direccion)
+	}
+	return u, token, nil
 }
 
 // ensureDataDir resuelve la ruta y la crea con permisos de dueño (0700): dentro van

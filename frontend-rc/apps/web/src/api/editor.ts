@@ -15,7 +15,20 @@ export const auth = {
   login: (password: string) => api<{ ok: true }>("/api/auth/login", { method: "POST", body: { password } }),
   logout: () => api<{ ok: true }>("/api/auth/logout", { method: "POST" }),
   me: () => api<{ authenticated: true }>("/api/auth/me"),
+  /** Vacía, la quita: solo se podrá entrar desde el propio equipo. */
+  setPassword: (password: string) => api<{ hasPassword: boolean }>("/api/auth/password", { method: "PUT", body: { password } }),
 };
+
+export interface SystemInfo {
+  /** Hay un jaso-rc en este mismo equipo, y su interfaz se sirve en `/ui`. */
+  integrated: boolean;
+  hasPassword: boolean;
+  version: string;
+  port: number;
+  addresses: string[];
+}
+
+export const system = { get: () => api<SystemInfo>("/api/system") };
 
 export const servers = {
   list: () => api<{ servers: ServerView[] }>("/api/servers").then((r) => r.servers),

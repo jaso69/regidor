@@ -18,7 +18,7 @@ export function PairScreen({ onPaired, message }: { onPaired: (credential: strin
     try {
       onPaired(await pair(code));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudo emparejar.");
+      setError(err instanceof ApiError ? err.message : "No se pudo conectar.");
     } finally {
       setPending(false);
     }
@@ -26,9 +26,9 @@ export function PairScreen({ onPaired, message }: { onPaired: (credential: strin
 
   return (
     <form className="centered card" onSubmit={submit}>
-      <h1>Emparejar panel</h1>
+      <h1>Conectar esta tablet</h1>
       {message && <p className="muted">{message}</p>}
-      <p className="muted">Introduce el código que muestra el editor.</p>
+      <p className="muted">Introduce el código que sale en Regidor, en la pestaña Tablets.</p>
 
       <input
         // El alfabeto del código no tiene minúsculas ni 0/O/1/I: alguien lo teclea de un papel.
@@ -44,7 +44,7 @@ export function PairScreen({ onPaired, message }: { onPaired: (credential: strin
       />
 
       <button type="submit" disabled={pending || code.length < 8}>
-        {pending ? "Emparejando…" : "Emparejar"}
+        {pending ? "Conectando…" : "Conectar"}
       </button>
       {error && <p className="error">{error}</p>}
     </form>

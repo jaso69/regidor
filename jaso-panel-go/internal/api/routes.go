@@ -67,15 +67,24 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.throttle.Succeed(ip)
+	if !a.abrirSesion(w) {
+		return
+	}
+	a.deps.Log.Info("login correcto", "ip", ip)
+	escribirJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// abrirSesion crea la sesión del editor y deja su cookie. Si falla, ya ha respondido.
+func (a *App) abrirSesion(w http.ResponseWriter) bool {
 	if _, err := auth.PurgeExpiredSessions(a.deps.Store.DB(), time.Now()); err != nil {
 		a.errorInterno(w, err)
-		return
+		return false
 	}
 
 	id, err := auth.CreateSession(a.deps.Store.DB(), a.deps.Config.SessionTTL, time.Now())
 	if err != nil {
 		a.errorInterno(w, err)
-		return
+		return false
 	}
 
 	http.SetCookie(w, &http.Cookie{
@@ -87,8 +96,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		Secure:   a.deps.Config.SecureCookies,
 		MaxAge:   int(a.deps.Config.SessionTTL / time.Second),
 	})
-	a.deps.Log.Info("login correcto", "ip", ip)
-	escribirJSON(w, http.StatusOK, map[string]any{"ok": true})
+	return true
 }
 
 func (a *App) demasiadosIntentos(w http.ResponseWriter, espera time.Duration) {

@@ -9,16 +9,18 @@
   <script src="/static/confirm.js" defer></script>
   <script src="/static/catalog.js" defer></script>
 </head>
-<body>
+<body{{if .Integrated}} class="integrated"{{end}}>
   <header class="topbar">
-    <div class="brand">jaso-rc</div>
+    {{if not .Integrated}}<div class="brand">jaso-rc</div>{{end}}
     <nav>
       <a href="/ui/devices" class="{{if eq .Nav "devices"}}active{{end}}">Equipos</a>
       <a href="/ui/macros" class="{{if eq .Nav "macros"}}active{{end}}">Macros</a>
       <a href="/ui/gateways" class="{{if eq .Nav "gateways"}}active{{end}}">Pasarelas</a>
       <a href="/ui/catalog" class="{{if eq .Nav "catalog"}}active{{end}}">Catálogo</a>
+      {{if not .Integrated}}
       <a href="/ui/endpoints" class="{{if eq .Nav "endpoints"}}active{{end}}">Endpoints</a>
       <a href="/ui/system" class="{{if eq .Nav "system"}}active{{end}}">Sistema</a>
+      {{end}}
     </nav>
     {{if .LoginEnabled}}
     <form method="post" action="/logout" class="logout">

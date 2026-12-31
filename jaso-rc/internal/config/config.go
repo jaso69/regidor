@@ -72,6 +72,10 @@ type UI struct {
 	// como cadena porque yaml.v3 no sabe decodificar una duración; usa
 	// SessionDuration() para leerla ya validada. Vacío = 12h.
 	SessionTTL string `yaml:"session_ttl"`
+	// Integrated sirve la UI dentro de otro programa (los paneles de Regidor), que ya ha
+	// identificado a la persona: en vez de contraseña exige un token con Admin, y las páginas
+	// salen sin la cabecera propia.
+	Integrated bool `yaml:"integrated,omitempty"`
 }
 
 // defaultSessionTTL es lo que dura una sesión de la UI si no se configura otra cosa.
@@ -101,6 +105,8 @@ type Token struct {
 	// ReadOnly limita el token a consultar equipos y estado: no puede ejecutar
 	// comandos. Para paneles que solo muestran información.
 	ReadOnly bool `yaml:"readonly,omitempty"`
+	// Admin da acceso también a la interfaz de administración, si es UI.Integrated.
+	Admin bool `yaml:"admin,omitempty"`
 }
 
 // SlogLevel traduce el log_level de la configuración al nivel de slog. Asume que
@@ -295,7 +301,9 @@ func ValidateSystem(s System) error {
 		}
 	}
 	seen := map[string]bool{}
+	admin := false
 	for i, t := range s.API.Tokens {
+		admin = admin || t.Admin
 		switch {
 		case t.Name == "":
 			return fmt.Errorf("system.api.tokens #%d: falta 'name'", i+1)
@@ -307,6 +315,9 @@ func ValidateSystem(s System) error {
 			return fmt.Errorf("system.api.tokens %q: 'sha256' debe ser un SHA-256 en hexadecimal de 64 caracteres (genéralo con: jaso-rc -gen-token)", t.Name)
 		}
 		seen[t.Name] = true
+	}
+	if s.UI.Integrated && !admin {
+		return fmt.Errorf("system.ui.integrated necesita un token con 'admin: true': sin él no entraría nadie")
 	}
 	// cert_file y key_file van siempre juntos: tener solo uno es un despiste, y
 	// arrancar en claro por ello sería justo lo contrario de lo que se pedía. Que

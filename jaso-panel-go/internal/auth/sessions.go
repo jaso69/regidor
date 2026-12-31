@@ -71,3 +71,12 @@ func PurgeExpiredSessions(db *sql.DB, now time.Time) (int64, error) {
 	}
 	return res.RowsAffected()
 }
+
+// DestroyOtherSessions cierra todas menos la dada. Al cambiar la contraseña, quien hubiera
+// entrado con la anterior tiene que volver a entrar.
+func DestroyOtherSessions(db *sql.DB, id string) error {
+	if _, err := db.Exec("DELETE FROM sessions WHERE id_sha256 <> ?", fingerprint(id)); err != nil {
+		return fmt.Errorf("no se pudieron cerrar las otras sesiones: %w", err)
+	}
+	return nil
+}

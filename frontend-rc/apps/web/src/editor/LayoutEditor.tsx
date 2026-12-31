@@ -15,6 +15,18 @@ import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon, avIconIds } from "../icons/av.js";
 import { DEFAULT_CANVAS, centeredBox, convertPageToCanvas, elementSummary, newId } from "./canvas.js";
 
+const KIND_NAMES: Record<Widget["kind"], string> = {
+  button: "Botón",
+  slider: "Nivel",
+  status: "Estado",
+  macro: "Macro",
+  text: "Texto",
+  spacer: "Hueco",
+  label: "Etiqueta",
+  image: "Imagen",
+  icon: "Icono",
+};
+
 type Geometry = Partial<Pick<Widget, "x" | "y" | "w" | "h" | "z">>;
 
 export function LayoutEditor() {
@@ -39,7 +51,7 @@ export function LayoutEditor() {
   });
 
   if (record.isLoading || serverList.isLoading) return <p className="muted">Cargando…</p>;
-  if (record.error) return <p className="error">No se pudo cargar el layout.</p>;
+  if (record.error) return <p className="error">No se pudo cargar el mando.</p>;
 
   const layout = draft ?? record.data!.layout;
   const page = layout.pages[pageIndex] ?? layout.pages[0]!;
@@ -317,7 +329,7 @@ function Inspector({
   return (
     <div className="inspector">
       <div className="inspector-head">
-        <strong>{widget.kind}</strong>
+        <strong>{KIND_NAMES[widget.kind]}</strong>
         <span className="spacer" />
         <button className="link" onClick={onDeselect}>cerrar</button>
         <button className="danger" onClick={onRemove}>Eliminar</button>
@@ -676,9 +688,9 @@ function AddPalette({
       )}
 
       <h3>Equipos</h3>
-      {serverList.length === 0 && <p className="muted small">Da de alta un servidor jaso-rc primero.</p>}
+      {serverList.length === 0 && <p className="muted small">Añade primero los equipos de la sala, en la pestaña Equipos.</p>}
       {serverList.map((server) => (
-        <DevicePalette key={server.id} serverId={server.id} serverName={server.name} place={place} onAdd={onAdd} />
+        <DevicePalette key={server.id} serverId={server.id} serverName={serverList.length > 1 ? server.name : ""} place={place} onAdd={onAdd} />
       ))}
     </div>
   );
@@ -701,13 +713,13 @@ function DevicePalette({
 }) {
   const devices = useQuery({ queryKey: ["devices", serverId], queryFn: () => servers2devices(serverId) });
 
-  if (devices.isLoading) return <p className="muted small">{serverName}: cargando…</p>;
-  if (devices.error) return <p className="error small">{serverName}: no responde</p>;
-  if (devices.data!.length === 0) return <p className="muted small">{serverName}: sin equipos dados de alta</p>;
+  if (devices.isLoading) return <p className="muted small">{serverName || "Equipos"}: cargando…</p>;
+  if (devices.error) return <p className="error small">{serverName || "El control de los equipos"}: no responde</p>;
+  if (devices.data!.length === 0) return <p className="muted small">{serverName && `${serverName}: `}Todavía no hay equipos. Se añaden en la pestaña Equipos.</p>;
 
   return (
     <div className="server-block">
-      <h4>{serverName}</h4>
+      {serverName && <h4>{serverName}</h4>}
       {devices.data!.map((device) => (
         <div key={device.id} className="device">
           <strong>{device.id}</strong>
@@ -764,7 +776,7 @@ function describeAddress(device: DeviceView): string {
 
 // ---------- utilidades ----------
 
-const servers2devices = (serverId: string) => servers.devices(serverId);
+const servers2devices = (serverId: string) => servers.devices(serverId, true);
 
 /** Mide su elemento con un `ResizeObserver`, para escalar el lienzo al espacio disponible. */
 function useElementSize<T extends HTMLElement>() {

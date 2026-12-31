@@ -5,6 +5,7 @@ import { ApiError } from "../api/client.js";
 import { auth, layouts, panels, servers } from "../api/editor.js";
 import type { Diagnostics } from "../api/types.js";
 import { emptyLayout } from "./LayoutEditor.js";
+import { baseUrlOf, useSystem } from "./system.js";
 
 export function Login() {
   const [password, setPassword] = useState("");
@@ -19,13 +20,20 @@ export function Login() {
         setError(null);
         try {
           await auth.login(password);
-          navigate("/editor/servers");
+          navigate("/editor");
         } catch (err) {
-          setError(err instanceof ApiError ? err.message : "No se pudo entrar.");
+          setError(
+            err instanceof ApiError
+              ? err.status === 409
+                ? "Todavía no hay contraseña. Se pone en el equipo de la sala, en Ajustes."
+                : err.message
+              : "No se pudo entrar.",
+          );
         }
       }}
     >
-      <h1>jaso-panel</h1>
+      <h1>Regidor</h1>
+      <p className="muted small">Si estás en el equipo de la sala, abre Regidor desde su icono: no pide contraseña.</p>
       <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña" autoFocus />
       <button type="submit">Entrar</button>
       {error && <p className="error">{error}</p>}
@@ -47,7 +55,7 @@ export function ServersPage() {
   });
 
   return (
-    <section>
+    <section className="page">
       <h2>Servidores jaso-rc</h2>
 
       {list.data?.map((server) => (
@@ -131,11 +139,12 @@ export function LayoutsPage() {
   const navigate = useNavigate();
 
   return (
-    <section>
-      <h2>Layouts</h2>
+    <section className="page">
+      <h2>Mandos</h2>
+      <p className="muted small">Lo que se verá en las tablets: botones, niveles y estados de los equipos de la sala.</p>
       {list.data?.map((layout) => (
         <article key={layout.id} className="row">
-          <Link to={`/editor/layouts/${layout.id}`}>{layout.name}</Link>
+          <Link to={`/editor/mandos/${layout.id}`}>{layout.name}</Link>
           <button
             onClick={async () => {
               try {
@@ -159,14 +168,14 @@ export function LayoutsPage() {
           // de la propia página) dejaba el botón «sin hacer nada»: ni mensaje ni pista.
           try {
             const created = await layouts.create(emptyLayout(name));
-            navigate(`/editor/layouts/${created.id}`);
+            navigate(`/editor/mandos/${created.id}`);
           } catch (err) {
-            alert(err instanceof ApiError ? err.message : "No se pudo crear el layout.");
+            alert(err instanceof ApiError ? err.message : "No se pudo crear el mando.");
           }
         }}
       >
-        <input placeholder="Nombre del layout" value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" disabled={name.trim() === ""}>Crear</button>
+        <input placeholder="Nombre del mando (p. ej. Aula 3)" value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" disabled={name.trim() === ""}>Crear mando</button>
       </form>
     </section>
   );
@@ -176,16 +185,17 @@ export function PanelsPage() {
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: ["panels"], queryFn: panels.list });
   const layoutList = useQuery({ queryKey: ["layouts"], queryFn: layouts.list });
+  const info = useSystem();
   const [form, setForm] = useState({ name: "", layoutId: "" });
   const [code, setCode] = useState<{ panelId: string; code: string } | null>(null);
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["panels"] });
 
   return (
-    <section>
-      <h2>Paneles</h2>
+    <section className="page">
+      <h2>Tablets</h2>
       <p className="muted small">
-        Cada tablet se empareja una vez con un código. Después arranca sola tras un corte de luz.
+        Cada tablet se conecta una vez con un código. Después arranca sola, también tras un corte de luz.
       </p>
 
       {list.data?.map((panel) => (
@@ -193,8 +203,8 @@ export function PanelsPage() {
           <div>
             <strong>{panel.name}</strong>
             <div className="muted small">
-              {panel.paired ? "emparejado" : "sin emparejar"}
-              {panel.lastSeenAt && ` · visto ${new Date(panel.lastSeenAt).toLocaleString()}`}
+              {panel.paired ? "conectada" : "sin conectar"}
+              {panel.lastSeenAt && ` · vista ${new Date(panel.lastSeenAt).toLocaleString()}`}
             </div>
           </div>
           <button
@@ -213,7 +223,7 @@ export function PanelsPage() {
                 refresh();
               }}
             >
-              Revocar
+              Desconectar
             </button>
           )}
           <button
@@ -228,7 +238,9 @@ export function PanelsPage() {
             <div className="code-callout">
               {/* Se muestra una sola vez, como el token de `jaso-rc -gen-token`. */}
               <span className="code">{code.code}</span>
-              <span className="muted small">Válido 10 minutos, un solo uso.</span>
+              <span className="muted small">Válido 10 minutos, un solo uso.
+                {info.data?.addresses[0] && <> Escríbelo en la tablet, en <strong>{baseUrlOf(info.data.addresses[0], info.data.port)}/p</strong></>}
+              </span>
             </div>
           )}
         </article>
@@ -243,14 +255,14 @@ export function PanelsPage() {
           refresh();
         }}
       >
-        <input placeholder="Nombre (p. ej. tablet-aula-3)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input placeholder="Nombre de la tablet (p. ej. Aula 3)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <select value={form.layoutId} onChange={(e) => setForm({ ...form, layoutId: e.target.value })}>
-          <option value="">Elige un layout…</option>
+          <option value="">Elige un mando…</option>
           {layoutList.data?.map((l) => (
             <option key={l.id} value={l.id}>{l.name}</option>
           ))}
         </select>
-        <button type="submit" disabled={!form.name || !form.layoutId}>Crear panel</button>
+        <button type="submit" disabled={!form.name || !form.layoutId}>Añadir tablet</button>
       </form>
     </section>
   );

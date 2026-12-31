@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -124,13 +125,13 @@ func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, 
 	}
 	tokens := make([]httpsec.Token, 0, len(sysCfg.API.Tokens))
 	for _, t := range sysCfg.API.Tokens {
-		tokens = append(tokens, httpsec.Token{Name: t.Name, SHA256: t.SHA256, ReadOnly: t.ReadOnly})
+		tokens = append(tokens, httpsec.Token{Name: t.Name, SHA256: t.SHA256, ReadOnly: t.ReadOnly, Admin: t.Admin})
 	}
 	auth, err := httpsec.NewAuthenticator(tokens, log)
 	if err != nil {
 		return err
 	}
-	if len(nets) == 0 {
+	if len(nets) == 0 && !loopback(sysCfg.HTTP.Listen) {
 		log.Warn("system.http.allow_cidrs está vacío: se aceptan peticiones desde cualquier equipo que alcance el puerto")
 	}
 	if len(tokens) == 0 {
@@ -140,7 +141,7 @@ func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, 
 	if err != nil {
 		return err
 	}
-	if !uiAuth.Enabled() {
+	if !uiAuth.Enabled() && !sysCfg.UI.Integrated {
 		log.Warn("system.ui.password_hash está vacío: la UI no pide contraseña (genérala con: jaso-rc -gen-password)")
 	}
 
@@ -165,7 +166,11 @@ func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, 
 	apiSrv.Public(mux)
 	webSrv.Public(mux)
 	mux.Handle("/api/", auth.Require(apiMux))
-	mux.Handle("/ui/", uiAuth.Require(uiMux))
+	if sysCfg.UI.Integrated {
+		mux.Handle("/ui/", auth.RequireAdmin(uiMux))
+	} else {
+		mux.Handle("/ui/", uiAuth.Require(uiMux))
+	}
 
 	tlsCfg := sysCfg.HTTP.TLS
 	if tlsCfg.Enabled() {
@@ -174,7 +179,7 @@ func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, 
 		if err := readable(tlsCfg.CertFile, tlsCfg.KeyFile); err != nil {
 			return err
 		}
-	} else {
+	} else if !loopback(sysCfg.HTTP.Listen) {
 		log.Warn("system.http.tls no está configurado: el tráfico viaja en claro, incluidos los tokens y la cookie de sesión (genera un certificado con: jaso-rc -gen-cert)")
 	}
 
@@ -228,6 +233,12 @@ func run(systemPath, devicesPath, catalogPath, gatewaysPath, macrosPath string, 
 		defer cancel()
 		return httpSrv.Shutdown(ctx)
 	}
+}
+
+// loopback indica si solo se escucha dentro de la propia máquina: ahí no hay red que cifrar.
+func loopback(listen string) bool {
+	ip := net.ParseIP(listen)
+	return listen == "localhost" || (ip != nil && ip.IsLoopback())
 }
 
 // statusRecorder envuelve un ResponseWriter para capturar el código de estado

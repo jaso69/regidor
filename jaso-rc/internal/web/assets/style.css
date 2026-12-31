@@ -9,6 +9,8 @@
   --bad: #e74c3c;
 }
 * { box-sizing: border-box; }
+/* Un campo oculto lo está aunque su clase le ponga display. */
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -247,3 +249,12 @@ tr:hover .row-actions,
 /* Fallos de una ejecución de macro: van bajo el badge, en la misma celda. */
 .run-errors { margin: 0.3rem 0 0; padding-left: 1rem; color: var(--bad); font-size: 0.8rem; }
 .run-errors li { margin: 0.1rem 0; }
+
+/* Dentro de los paneles de Regidor (system.ui.integrated): sus colores, y el menú como segundo nivel. */
+.integrated {
+  --bg: #14161a; --panel: #1d2026; --border: #2c313a; --muted: #949aa5; --accent: #4a9eff; --ok: #3fb950; --bad: #f85149;
+  color-scheme: dark;
+}
+.integrated .topbar { background: transparent; border-bottom: 0; padding: 1rem 1.5rem 0; max-width: 1000px; margin: 0 auto; }
+/* La copia de seguridad se abre desde Ajustes: ahí el menú de los equipos no pinta nada. */
+.integrated .topbar:not(:has(.active)) { display: none; }

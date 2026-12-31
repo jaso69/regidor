@@ -11,4 +11,9 @@ Terminal=false
 Categories=AudioVideo;
 Keywords=control;room;tablet;projector;sala;proyector;mando;panel;
 StartupNotify=true
-SingleMainWindow=true
+Actions=apagar;
+
+[Desktop Action apagar]
+Name=Turn off Regidor
+Name[es]=Apagar Regidor
+Exec=regidor --apagar

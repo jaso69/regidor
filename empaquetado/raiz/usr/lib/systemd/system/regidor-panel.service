@@ -12,7 +12,7 @@ Type=exec
 User=regidor-panel
 Group=regidor-panel
 ExecStart=/usr/libexec/regidor/jaso-panel
-# De root y 0600: lleva el secreto que cifra el token del control.
+# De root y 0600: lleva los tokens y el secreto.
 EnvironmentFile=/etc/regidor/panel.env
 StateDirectory=regidor-panel
 StateDirectoryMode=0750
@@ -43,4 +43,5 @@ MemoryDenyWriteExecute=yes
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
 PrivateDevices=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK: para saber qué dirección abrir en las tablets.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK

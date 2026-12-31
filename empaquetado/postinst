@@ -1,5 +1,5 @@
 #!/bin/sh
-# No enciende nada: eso lo decide quien usa el equipo, en la ventana.
+# No enciende nada: eso lo decide quien usa el equipo, al abrirlo.
 set -e
 if [ "$1" = configure ]; then
     systemd-sysusers regidor.conf

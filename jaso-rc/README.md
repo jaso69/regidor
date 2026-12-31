@@ -98,6 +98,7 @@ system:
   ui:
     password_hash: "$2a$12$…"    # contraseña de administrador; genérala con -gen-password
     session_ttl: "12h"           # lo que dura la sesión desde el login
+    # integrated: true           # la UI va dentro de jaso-panel: pide un token con 'admin: true', no contraseña
   log_level: "info"              # debug | info | warn | error
 ```
 

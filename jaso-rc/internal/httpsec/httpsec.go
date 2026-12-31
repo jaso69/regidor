@@ -107,6 +107,8 @@ type Token struct {
 	Name     string
 	SHA256   string
 	ReadOnly bool
+	// Admin abre también la interfaz de administración integrada (ver RequireAdmin).
+	Admin bool
 }
 
 // token es la forma interna, con el hash ya decodificado.
@@ -114,6 +116,7 @@ type token struct {
 	name     string
 	sum      [32]byte
 	readOnly bool
+	admin    bool
 }
 
 // Authenticator valida los tokens de la API.
@@ -133,7 +136,7 @@ func NewAuthenticator(tokens []Token, log *slog.Logger) (*Authenticator, error) 
 		if err != nil || len(raw) != sha256.Size {
 			return nil, fmt.Errorf("token %q: 'sha256' debe ser un SHA-256 en hexadecimal (64 caracteres)", t.Name)
 		}
-		tk := token{name: t.Name, readOnly: t.ReadOnly}
+		tk := token{name: t.Name, readOnly: t.ReadOnly, admin: t.Admin}
 		copy(tk.sum[:], raw)
 		out = append(out, tk)
 	}
@@ -206,6 +209,20 @@ func (a *Authenticator) Require(next http.Handler) http.Handler {
 		}
 		ctx := context.WithValue(r.Context(), ctxKey{}, tk)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// RequireAdmin exige un token con Admin. Es lo que envuelve /ui cuando la interfaz va integrada en
+// otro programa. Solo vale por cabecera, que un navegador no manda por su cuenta: una dirección con
+// el token acabaría en un historial.
+func (a *Authenticator) RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if tk, hay := a.lookup(strings.TrimSpace(raw)); !ok || !hay || !tk.admin {
+			a.deny(w, r, "la interfaz integrada pide un token de administración")
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

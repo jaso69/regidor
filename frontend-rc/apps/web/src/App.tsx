@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, Outlet, Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { ApiError } from "./api/client.js";
 import { auth } from "./api/editor.js";
 import { LayoutEditor } from "./editor/LayoutEditor.js";
 import { LayoutsPage, Login, PanelsPage, ServersPage } from "./editor/pages.js";
+import { ControlFrame, DevicesPage, SettingsPage } from "./editor/system.js";
 import { Runtime } from "./runtime/Runtime.js";
 
 export function App() {
@@ -14,11 +15,15 @@ export function App() {
 
       <Route path="/login" element={<Login />} />
       <Route path="/editor" element={<RequireAdmin />}>
-        <Route index element={<Navigate to="servers" replace />} />
-        <Route path="servers" element={<ServersPage />} />
-        <Route path="layouts" element={<LayoutsPage />} />
-        <Route path="layouts/:id" element={<LayoutEditor />} />
-        <Route path="panels" element={<PanelsPage />} />
+        <Route index element={<Navigate to="equipos" replace />} />
+        <Route path="equipos" element={<DevicesPage />} />
+        <Route path="mandos" element={<LayoutsPage />} />
+        <Route path="mandos/:id" element={<LayoutEditor />} />
+        <Route path="tablets" element={<PanelsPage />} />
+        <Route path="ajustes" element={<SettingsPage />} />
+        <Route path="ajustes/copia" element={<ControlFrame src="/ui/system" title="Copia de los equipos" />} />
+        <Route path="ajustes/servidores" element={<ServersPage />} />
+        <Route path="*" element={<Navigate to="/editor" replace />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/editor" replace />} />
@@ -27,7 +32,6 @@ export function App() {
 }
 
 function RequireAdmin() {
-  const navigate = useNavigate();
   const session = useQuery({ queryKey: ["me"], queryFn: auth.me, retry: false });
 
   if (session.isLoading) return <p className="centered muted">Cargando…</p>;
@@ -35,20 +39,13 @@ function RequireAdmin() {
 
   return (
     <div className="shell">
-      <nav className="sidebar">
-        <h1>jaso-panel</h1>
-        <Link to="/editor/servers">Servidores</Link>
-        <Link to="/editor/layouts">Layouts</Link>
-        <Link to="/editor/panels">Paneles</Link>
+      <nav className="topnav" aria-label="Principal">
+        <strong className="brand">Regidor</strong>
+        <NavLink to="/editor/equipos">Equipos</NavLink>
+        <NavLink to="/editor/mandos">Mandos</NavLink>
+        <NavLink to="/editor/tablets">Tablets</NavLink>
         <span className="spacer" />
-        <button
-          onClick={async () => {
-            await auth.logout();
-            navigate("/login");
-          }}
-        >
-          Salir
-        </button>
+        <NavLink to="/editor/ajustes">Ajustes</NavLink>
       </nav>
       <main className="content">
         <Outlet />

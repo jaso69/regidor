@@ -3,6 +3,9 @@
   <h1>Equipos</h1>
   <a href="/ui/devices/new" class="btn-link">+ Nuevo equipo</a>
 </div>
+{{if not .Devices}}
+<p class="muted">Todavía no hay ninguno. Añade el proyector, las pantallas, el sonido o las luces de la sala.</p>
+{{else}}
 <p class="muted">{{len .Devices}} equipo(s) configurado(s).</p>
 
 <table class="grid">
@@ -25,4 +28,5 @@
     {{end}}
   </tbody>
 </table>
+{{end}}
 {{end}}

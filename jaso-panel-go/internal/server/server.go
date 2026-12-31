@@ -77,6 +77,11 @@ func Componer(api, interfaz http.Handler) http.Handler {
 	// una ruta de API desconocida llega al mux de la API, que responde JSON.
 	raiz.Handle("/api/", api)
 	raiz.Handle("/health", api)
+	// La entrada desde el escritorio y la interfaz de jaso-rc (api/local.go). Sin ellas
+	// configuradas, la API responde 404.
+	raiz.Handle("/entrar", api)
+	raiz.Handle("/ui/", api)
+	raiz.Handle("/static/", api)
 	raiz.Handle("/", interfaz)
 	return raiz
 }

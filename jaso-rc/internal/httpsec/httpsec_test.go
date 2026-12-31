@@ -242,3 +242,32 @@ func TestAyudantesSinContexto(t *testing.T) {
 		t.Error("ReadOnly debería ser false")
 	}
 }
+
+func TestRequireAdmin(t *testing.T) {
+	a, err := NewAuthenticator([]Token{{Name: "panel", SHA256: Sum("panel")}, {Name: "regidor", SHA256: Sum("regidor"), Admin: true}},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := a.RequireAdmin(okHandlerSimple())
+	for _, c := range []struct {
+		ruta, cabecera string
+		codigo         int
+	}{
+		{"/ui/devices", "Bearer regidor", 200},
+		{"/ui/devices", "Bearer panel", 401},
+		{"/ui/devices", "regidor", 401},
+		{"/ui/devices", "", 401},
+		{"/ui/devices?token=regidor", "", 401},
+	} {
+		r := httptest.NewRequest("GET", c.ruta, nil)
+		if c.cabecera != "" {
+			r.Header.Set("Authorization", c.cabecera)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != c.codigo {
+			t.Errorf("%s con %q = %d, se esperaba %d", c.ruta, c.cabecera, w.Code, c.codigo)
+		}
+	}
+}

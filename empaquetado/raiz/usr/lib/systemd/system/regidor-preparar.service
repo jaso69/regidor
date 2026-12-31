@@ -1,5 +1,4 @@
-# En cada arranque: crea lo que falte (contraseña, token, secreto, certificado), distinto en cada
-# equipo, y renueva el certificado antes de que caduque.
+# En cada arranque: crea lo que falte (configuración, tokens y secreto), distinto en cada equipo.
 [Unit]
 Description=Regidor: configuración de este equipo
 PartOf=regidor.target

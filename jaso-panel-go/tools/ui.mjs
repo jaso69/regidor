@@ -107,7 +107,7 @@ comprobar("se ve el formulario de entrada", login.includes("Entrar") && hayCampo
 await ir("/p");
 await dormir(800);
 const runtime = await texto();
-comprobar("el runtime pide emparejarse", runtime.includes("Emparejar panel"), JSON.stringify(runtime));
+comprobar("el runtime pide emparejarse", runtime.includes("Conectar esta tablet"), JSON.stringify(runtime));
 
 // --- 3. login de verdad, con la cookie same-origin ---
 const entrar = await evaluarJSON(`
@@ -119,11 +119,11 @@ const entrar = await evaluarJSON(`
 `);
 comprobar("el login responde 200", entrar.status === 200, JSON.stringify(entrar));
 
-await ir("/editor/servers");
+await ir("/editor/ajustes/servidores");
 await dormir(1500);
 const servidores = await texto();
 comprobar("la sesión abre el editor", servidores.includes("Servidores jaso-rc"), JSON.stringify(servidores));
-comprobar("el editor lista el menú", servidores.includes("Layouts") && servidores.includes("Paneles"));
+comprobar("el editor lista el menú", servidores.includes("Mandos") && servidores.includes("Tablets"));
 
 // --- 4. un servidor creado desde la propia página aparece en la lista ---
 const nombre = `sala-${Date.now()}`;
@@ -136,7 +136,7 @@ const creado = await evaluarJSON(`
 `);
 comprobar("crear servidor responde 201", creado.status === 201, JSON.stringify(creado));
 
-await ir("/editor/servers");
+await ir("/editor/ajustes/servidores");
 await dormir(1500);
 const conServidor = await texto();
 comprobar("la interfaz pinta el servidor nuevo", conServidor.includes(nombre), JSON.stringify(conServidor));
@@ -164,7 +164,7 @@ const layoutCreado = await evaluarJSON(`
 comprobar("crear layout responde 201", layoutCreado.status === 201, JSON.stringify(layoutCreado).slice(0, 200));
 comprobar("el registro trae el documento en `layout`", !!layoutCreado.cuerpo.layout, Object.keys(layoutCreado.cuerpo).join(","));
 
-await ir(`/editor/layouts/${layoutCreado.cuerpo.id}`);
+await ir(`/editor/mandos/${layoutCreado.cuerpo.id}`);
 await dormir(1800);
 const editor = await texto();
 // El nombre del layout vive en un <input> (su valor no está en innerText), así que se
@@ -179,7 +179,7 @@ comprobar("el editor avisa de los servidores sin verificar", editor.includes("no
 // --- 6. el runtime también sigue en pie tras todo esto ---
 await ir("/p");
 await dormir(800);
-comprobar("el runtime sigue pidiendo emparejarse", (await texto()).includes("Emparejar panel"));
+comprobar("el runtime sigue pidiendo emparejarse", (await texto()).includes("Conectar esta tablet"));
 
 console.log(fallos.length === 0 ? "\nTODO OK" : `\n${fallos.length} FALLOS`);
 ws.close();

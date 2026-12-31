@@ -9,26 +9,29 @@ abre en el navegador. Forma parte de [StudioAV-OS](https://studioav-os.com).
 
 ## Cómo se usa
 
-1. Abre **Regidor** y pulsa «Encender Regidor». Desde entonces arranca con el equipo.
-2. **Equipos:** da de alta los de la sala, por catálogo o con sus comandos.
-3. **Paneles:** dibuja el mando y publícalo.
-4. En la tablet, abre la dirección que enseña la ventana y escribe el código del panel.
+Abre **Regidor**. La primera vez se pone en marcha, y desde entonces arranca con el equipo. No pide contraseña a quien está
+delante. Tiene tres pestañas:
 
-La contraseña de «Equipos» y «Paneles» es distinta en cada equipo y se ve en la ventana.
+1. **Equipos:** da de alta los de la sala, por catálogo o con sus comandos.
+2. **Mandos:** dibuja lo que se verá en las tablets.
+3. **Tablets:** añade cada una, elige su mando y escribe en ella el código. Se conecta una sola vez.
+
+Para configurarlo desde otro ordenador hace falta una contraseña, que se pone en **Ajustes**. Para apagarlo, botón derecho
+en su icono, «Apagar Regidor».
 
 ## Límites
 
-- La tablet y los paneles van por HTTP, sin cifrar: es para la red de la sala, no para internet.
-- Desde otro ordenador, «Equipos» se abre con `https://` y la dirección de este equipo. El navegador avisa la primera vez,
-  porque el certificado lo hace el propio equipo.
+- Va por HTTP, sin cifrar, también la contraseña si se configura desde otro ordenador: es para la red de la sala, no para
+  internet.
+- Cualquiera con una sesión abierta en el equipo de la sala puede configurarlo.
 
 ## Piezas
 
 | Pieza | Qué hace |
 |---|---|
-| `regidor-control` ([jaso-rc](jaso-rc)) | Habla con los equipos. Puerto 443 |
-| `regidor-panel` ([jaso-panel-go](jaso-panel-go), con la interfaz de [frontend-rc](frontend-rc)) | El editor y los paneles. Puerto 80 |
-| `regidor-preparar`, `regidor-enlazar` | La configuración propia de cada equipo, su certificado y la unión entre los dos |
+| `regidor-control` ([jaso-rc](jaso-rc)) | Habla con los equipos. Solo escucha dentro del equipo (puerto 8480) |
+| `regidor-panel` ([jaso-panel-go](jaso-panel-go), con la interfaz de [frontend-rc](frontend-rc)) | Lo que se ve, en el equipo y en las tablets. Puerto 80 |
+| `regidor-preparar` | La configuración propia de cada equipo |
 
 La configuración está en `/etc/regidor`; los equipos y los paneles, en `/var/lib/regidor*`. El paquete se construye con
 `scripts/deb.sh`, que necesita Go, npm y dpkg-deb.

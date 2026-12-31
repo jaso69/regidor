@@ -47,6 +47,7 @@ type App struct {
 	deps     Deps
 	mux      *http.ServeMux
 	throttle *auth.LoginThrottle
+	pases    pases
 
 	mu      sync.Mutex
 	flujos  map[*status.Flujo]bool
@@ -126,6 +127,8 @@ func (a *App) rutasDeEditor() {
 	a.mux.HandleFunc("POST /api/auth/logout", a.logout)
 	a.mux.HandleFunc("GET /api/auth/me", a.soloAdmin(a.sesionActual))
 
+	a.rutasLocales()
+
 	// Administración.
 	a.mux.HandleFunc("GET /api/servers", a.soloAdmin(a.listarServidores))
 	a.mux.HandleFunc("POST /api/servers", a.soloAdmin(a.crearServidor))
@@ -157,16 +160,20 @@ func (a *App) rutasDeEditor() {
 
 // --- middlewares ---
 
+// conSesion indica si la petición trae la cookie del editor, válida y sin caducar.
+func (a *App) conSesion(r *http.Request) bool {
+	galleta, err := r.Cookie(auth.SessionCookie)
+	if err != nil || galleta.Value == "" {
+		return false
+	}
+	valida, err := auth.IsSessionValid(a.deps.Store.DB(), galleta.Value, time.Now())
+	return err == nil && valida
+}
+
 // soloAdmin exige la cookie de sesión del editor, válida y no caducada.
 func (a *App) soloAdmin(fn http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		galleta, err := r.Cookie(auth.SessionCookie)
-		if err != nil || galleta.Value == "" {
-			escribirError(w, http.StatusUnauthorized, "sesión no válida o caducada")
-			return
-		}
-		valida, err := auth.IsSessionValid(a.deps.Store.DB(), galleta.Value, time.Now())
-		if err != nil || !valida {
+		if !a.conSesion(r) {
 			escribirError(w, http.StatusUnauthorized, "sesión no válida o caducada")
 			return
 		}

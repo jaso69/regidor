@@ -51,7 +51,7 @@ Version: $version
 Architecture: amd64
 Maintainer: jaso69 <47602096+jaso69@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: systemd, python3, python3-gi, gir1.2-gtk-4.0 (>= 4.12), openssl, iproute2, pkexec
+Depends: systemd, python3, python3-gi, gir1.2-gtk-4.0 (>= 4.12), pkexec
 Recommends: chromium | google-chrome-stable | www-browser
 Section: misc
 Priority: optional
@@ -59,7 +59,7 @@ Homepage: https://github.com/jaso69/regidor
 Description: control de sala desde una tablet
  Regidor maneja los proyectores, las pantallas, el sonido y las luces de una sala
  desde un mando que se dibuja a medida y se abre en el navegador de una tablet.
- Se instala apagado: se enciende desde su ventana.
+ Se instala apagado: se enciende al abrirlo por primera vez.
 EOF
 (cd "$root" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$root/DEBIAN/md5sums"
 chmod -R u=rwX,go=rX "$root"

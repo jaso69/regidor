@@ -47,7 +47,7 @@ func TestSirveElIndiceYSeRevalida(t *testing.T) {
 
 	// Una ruta del editor no es un fichero: la resuelve el router de React, así que
 	// tiene que llegar el índice y no un 404.
-	for _, ruta := range []string{"/", "/editor/servers", "/editor/layouts/abc", "/login", "/p"} {
+	for _, ruta := range []string{"/", "/editor/equipos", "/editor/mandos/abc", "/login", "/p"} {
 		respuesta := pedir(t, m, http.MethodGet, ruta, nil)
 
 		if respuesta.Code != http.StatusOK {
@@ -224,7 +224,7 @@ func TestSinEditorSoloQuedaElRuntime(t *testing.T) {
 	}
 
 	// El editor deja de existir también en el servidor, no solo en el menú.
-	for _, ruta := range []string{"/editor", "/editor/servers", "/login", "/index.html/x"} {
+	for _, ruta := range []string{"/editor", "/editor/equipos", "/login", "/index.html/x"} {
 		respuesta := pedir(t, m, http.MethodGet, ruta, nil)
 		if respuesta.Code != http.StatusNotFound {
 			t.Errorf("GET %s sin editor = %d, se esperaba 404", ruta, respuesta.Code)

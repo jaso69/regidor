@@ -156,7 +156,7 @@
     if (portsLoaded) return;
     portsLoaded = true;
     var portSel = document.getElementById('serial_port');
-    fetch('/api/serial-ports').then(function (r) { return r.json(); }).then(function (d) {
+    fetch('/ui/serial-ports').then(function (r) { return r.json(); }).then(function (d) {
       var current = portSel.getAttribute('data-current') || '';
       (d.ports || []).forEach(function (p) {
         if (p === current) return; // ya está como opción preseleccionada

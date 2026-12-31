@@ -1,9 +1,10 @@
 {{define "content"}}
-<h1>Sistema</h1>
+<h1>{{if .Integrated}}Copia de los equipos{{else}}Sistema{{end}}</h1>
 
 {{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
 {{if .OK}}<div class="banner banner-ok">{{.OK}}</div>{{end}}
 
+{{if not .Integrated}}
 <div class="cards">
   <section class="card">
     <h2>HTTP</h2>
@@ -21,13 +22,14 @@
   </section>
 </div>
 <p class="muted">Configuración del sistema en modo lectura (se edita en <code>system.yaml</code>).</p>
+{{end}}
 
 <section class="card">
   <h2>Copia de seguridad</h2>
   <p class="muted">
     La copia incluye <strong>pasarelas, equipos y catálogo de productos</strong>: todo lo que
-    se administra desde esta UI. No incluye <code>system.yaml</code>, que describe esta máquina
-    (escucha, puerto, log) y no el montaje.
+    {{if .Integrated}}hay en la pestaña Equipos. Los mandos y las tablets no van en ella.{{else}}se administra desde esta UI. No incluye <code>system.yaml</code>, que describe esta máquina
+    (escucha, puerto, log) y no el montaje.{{end}}
   </p>
   <div class="btns">
     <a href="/ui/system/backup" class="btn-link">Descargar copia</a>

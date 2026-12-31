@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"golang.org/x/term"
 
@@ -99,7 +100,7 @@ func run() error {
 
 	if _, hay, err := almacen.Setting(store.AdminPasswordHash); err != nil {
 		return err
-	} else if !hay {
+	} else if !hay && cfg.LocalToken == "" {
 		log.Warn("sin contraseña de administrador: el editor no aceptará ningún login")
 		log.Warn("configúrala con: jaso-panel -gen-password")
 	}
@@ -109,6 +110,11 @@ func run() error {
 
 	// Todas las piezas del panel, montadas aquí y compartidas por la API.
 	servidores := servers.NewRepo(almacen.DB(), cfg.Secret)
+	if cfg.ControlURL != nil {
+		if err := servidores.AsegurarPropio(cfg.ControlURL.String(), cfg.ControlToken, time.Now().UnixMilli()); err != nil {
+			return err
+		}
+	}
 	registro := servers.NewRegistry(servidores)
 	motor := status.NewEngine(status.NewRegistrySource(registro), status.Options{
 		Interval: cfg.StatusPollInterval,
