@@ -226,6 +226,8 @@ export const spacerWidgetSchema = widgetBase.extend({
 export const labelWidgetSchema = widgetBase.extend({
   kind: z.literal("label"),
   text: z.string(),
+  /** Un icono delante del texto. */
+  icon: z.string().optional(),
   style: elementStyleSchema.optional(),
   action: actionSchema.optional(),
   ...gestures,

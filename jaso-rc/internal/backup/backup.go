@@ -71,5 +71,5 @@ func Parse(raw []byte) (Bundle, error) {
 // Filename propone el nombre del fichero de descarga, con marca de tiempo para
 // que varias copias no se pisen en la carpeta de descargas.
 func Filename(t time.Time) string {
-	return "jaso-rc-backup-" + t.Format("20060102-150405") + ".yaml"
+	return "regidor-copia-" + t.Format("20060102-150405") + ".yaml"
 }

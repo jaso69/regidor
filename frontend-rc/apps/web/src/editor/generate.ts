@@ -1,4 +1,5 @@
 import { LAYOUT_SCHEMA_VERSION, type DeviceControl, type DeviceView, type Layout, type MacroStep, type Page, type Widget } from "@jaso-panel/shared";
+import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 
 /** Un equipo y el servidor que lo lleva. */
@@ -35,7 +36,8 @@ export function controlWidget(
   box: { x: number; y: number; w: number; h: number },
 ): Widget {
   const base = { id: newId(), label: control.label, ref: { serverId, deviceId: device.id }, command: control.command, ...box };
-  if (control.kind === "button") return { ...base, kind: "button", ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
+  const icon = buttonIcon(control.label, control.command);
+  if (control.kind === "button") return { ...base, kind: "button", ...(icon ? { icon } : {}), ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
   return {
     ...base,
     kind: "slider",
@@ -94,9 +96,10 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
   const buttonH = Math.min(BUTTON_H, Math.floor(room / Math.max(1, rows)) - INNER);
   const half = Math.floor((width - INNER) / 2);
 
+  const icon = titleIcon(title, entry.device.driver);
   const widgets: Widget[] = [
     {
-      id: newId(), kind: "label", text: title, x: 0, y: 0, w: width, h: TITLE_H,
+      id: newId(), kind: "label", text: title, ...(icon ? { icon } : {}), x: 0, y: 0, w: width, h: TITLE_H,
       style: { fontSize: 22, fontWeight: "bold", align: "left" },
     },
   ];
@@ -166,5 +169,5 @@ function allOf(devices: RoomDevice[], names: string[], label: string): Omit<Extr
     return command ? [{ ref: { serverId, deviceId: device.id }, command }] : [];
   });
   if (steps.length < 2) return null;
-  return { id: newId(), kind: "macro", label, steps, ...(label === "Apagar todo" ? { confirm: "¿Apagar todos los equipos de la sala?" } : {}) };
+  return { id: newId(), kind: "macro", label, icon: "power", steps, ...(label === "Apagar todo" ? { confirm: "¿Apagar todos los equipos de la sala?" } : {}) };
 }

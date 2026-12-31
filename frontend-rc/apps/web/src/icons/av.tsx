@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { ICON_THEMES } from "./iconos.js";
 
 /**
  * Biblioteca de iconos audiovisuales incrustada. No son assets subidos: viven en el bundle y
@@ -173,13 +174,16 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
   },
 };
 
-/** Los `iconId` disponibles, para la paleta del editor. */
+/** Los demás son dibujos de la fuente «Regidor Iconos», y su id es el propio símbolo: «🎬». */
+const GLYPHS = new Map(ICON_THEMES.flatMap(([, icons]) => icons).map((icon, i) => [icon, String.fromCodePoint(0xe000 + i)]));
+
+/** Los `iconId` audiovisuales, para la paleta del editor. */
 export function avIconIds(): string[] {
   return Object.keys(AV_ICONS);
 }
 
 export function hasAvIcon(id: string): boolean {
-  return id in AV_ICONS;
+  return id in AV_ICONS || GLYPHS.has(id);
 }
 
 interface AvIconProps {
@@ -196,6 +200,15 @@ interface AvIconProps {
  * retirado), pinta un marcador neutro en vez de nada: el hueco del elemento se sigue viendo.
  */
 export function AvIcon({ id, size = "1em", className, title }: AvIconProps): ReactElement {
+  const glyph = GLYPHS.get(id);
+  if (glyph) {
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" role={title ? "img" : undefined} aria-hidden={title ? undefined : true}>
+        {title && <title>{title}</title>}
+        <text x="12" y="21.12" textAnchor="middle" style={{ font: '24px "Regidor Iconos"' }}>{glyph}</text>
+      </svg>
+    );
+  }
   const icon = AV_ICONS[id];
   return (
     <svg

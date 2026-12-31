@@ -1,3 +1,5 @@
+@font-face { font-family: "Regidor Iconos"; src: url("./icons/iconos.woff2") format("woff2"); font-display: block; }
+
 :root {
   --bg: #14161a;
   --panel: #1d2026;
@@ -618,3 +620,29 @@ input[type="range"] { width: 100%; }
 
 /* Lo que está puesto: la entrada activa, el equipo encendido. */
 .action.active { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 28%, var(--button)); }
+
+/* Un icono junto a un texto. */
+svg.with-text { display: inline-block; width: 1.6em; height: 1.6em; flex: none; vertical-align: -0.3em; }
+.element-label .with-text, .el-label .with-text { margin-right: 0.5em; color: #b9d6ff; }
+.el .el-label:has(.with-text) { display: flex; flex-direction: row; align-items: center; }
+.el .el-control { display: flex; align-items: center; justify-content: center; gap: 0.5em; }
+.action.wide, .action.tall { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; }
+.action.tall { flex-direction: column; gap: 0.35em; }
+.action.tall .with-text { width: 1.9em; height: 1.9em; }
+.icon-picker { display: flex; flex-direction: column; gap: 0.4rem; }
+.icon-picker-head { display: flex; gap: 0.5rem; align-items: center; }
+.icon-picker-head select { flex: 1; min-width: 0; }
+.icon-picker .icon-grid { max-height: 15rem; overflow-y: auto; }
+.icon-picker .icon-btn { font-size: 1.35rem; }
+
+/* La tarjeta de cada equipo. */
+.runtime.canvas-mode { background: linear-gradient(150deg, #131c2b, #10131a 70%); }
+.block-card { position: absolute; border-radius: 16px; background: linear-gradient(150deg, #222c3b, #1a202a); box-shadow: inset 0 0 0 1px #ffffff0a; }
+
+/* En la ventana de Regidor las pestañas las pone ella. */
+.ventana .topnav { display: none; }
+
+/* Los desplegables, iguales en todas partes: cada sistema los pinta a su manera. */
+select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+input[type="number"] { appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button { display: none; }

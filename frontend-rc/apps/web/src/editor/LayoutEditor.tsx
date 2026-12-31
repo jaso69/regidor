@@ -11,7 +11,9 @@ import { useParams } from "react-router-dom";
 import { assets, layouts, servers } from "../api/editor.js";
 import type { DeviceView } from "../api/types.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
-import { AvIcon, avIconIds } from "../icons/av.js";
+import { AvIcon } from "../icons/av.js";
+import { buttonIcon, titleIcon } from "../icons/auto.js";
+import { IconPicker } from "../icons/IconPicker.js";
 import { controlWidget, controlsOf, deviceBlock, deviceChunks, deviceTitle } from "./generate.js";
 import { DEFAULT_CANVAS, centeredBox, convertPageToCanvas, elementSummary, newId } from "./canvas.js";
 
@@ -279,6 +281,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
       // controles): se pinta como tal, sin el rótulo de relleno.
       return (
         <span className="el-label" style={elementStyleToCss(widget.style)}>
+          {widget.icon && <AvIcon id={widget.icon} className="with-text" />}
           {widget.text || (widget.style?.background ? "" : "Etiqueta")}
         </span>
       );
@@ -288,7 +291,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
       return <img className="el-media" src={assetUrl(widget.assetId)} alt="" style={{ objectFit: widget.fit }} />;
     case "button":
     case "macro":
-      return <span className="el-control action-look">{widget.label}</span>;
+      return <span className="el-control action-look">{widget.icon && <AvIcon id={widget.icon} className="with-text" />}{widget.label}</span>;
     case "slider":
       return <span className="el-control">{widget.label}</span>;
     case "status":
@@ -301,6 +304,11 @@ function ElementPreview({ widget }: { widget: Widget }) {
 }
 
 // ---------- inspector del elemento seleccionado ----------
+
+/** Los que llevan un icono junto al texto. */
+function hasIcon(w: Widget): w is Extract<Widget, { kind: "button" | "macro" | "label" }> {
+  return w.kind === "button" || w.kind === "macro" || w.kind === "label";
+}
 
 const PRESENTATIONAL = ["label", "image", "icon"] as const;
 function isPresentational(w: Widget): w is Extract<Widget, { kind: "label" | "image" | "icon" }> {
@@ -367,6 +375,16 @@ function Inspector({
         </fieldset>
       )}
 
+      {hasIcon(widget) && (
+        <fieldset>
+          <legend>Icono</legend>
+          <IconPicker
+            value={widget.icon}
+            onPick={(icon) => onUpdate((w) => (hasIcon(w) ? { ...w, icon } : w))}
+            onClear={() => onUpdate((w) => (hasIcon(w) ? { ...w, icon: undefined } : w))}
+          />
+        </fieldset>
+      )}
       {widget.kind === "icon" && <IconField widget={widget} onUpdate={onUpdate} />}
       {widget.kind === "image" && <ImageField widget={widget} onUpdate={onUpdate} />}
 
@@ -386,18 +404,7 @@ function IconField({
   return (
     <fieldset>
       <legend>Icono</legend>
-      <div className="icon-grid">
-        {avIconIds().map((iconId) => (
-          <button
-            key={iconId}
-            title={iconId}
-            className={iconId === widget.iconId ? "icon-btn active" : "icon-btn"}
-            onClick={() => onUpdate((w) => (w.kind === "icon" ? { ...w, iconId } : w))}
-          >
-            <AvIcon id={iconId} />
-          </button>
-        ))}
-      </div>
+      <IconPicker value={widget.iconId} onPick={(iconId) => onUpdate((w) => (w.kind === "icon" ? { ...w, iconId } : w))} />
     </fieldset>
   );
 }
@@ -615,20 +622,13 @@ function AddPalette({
       <h3>Adornos</h3>
       <button onClick={() => onAdd({ id: newId(), kind: "label", text: "Etiqueta", ...place(200, 60) })}>+ Etiqueta</button>
 
+      {page.widgets.some((w) => autoIcon(w) !== undefined) && (
+        <button onClick={() => onPage((p) => ({ ...p, widgets: p.widgets.map((w) => ({ ...w, ...autoIcon(w) })) }))}>Poner iconos a los botones</button>
+      )}
+
       <details>
-        <summary>Iconos AV</summary>
-        <div className="icon-grid">
-          {avIconIds().map((iconId) => (
-            <button
-              key={iconId}
-              title={iconId}
-              className="icon-btn"
-              onClick={() => onAdd({ id: newId(), kind: "icon", iconId, ...place(96, 96) })}
-            >
-              <AvIcon id={iconId} />
-            </button>
-          ))}
-        </div>
+        <summary>Iconos</summary>
+        <IconPicker onPick={(iconId) => onAdd({ id: newId(), kind: "icon", iconId, ...place(96, 96) })} />
       </details>
 
       <details>
@@ -711,6 +711,13 @@ function AddPalette({
       )}
     </div>
   );
+}
+
+/** El icono que le tocaría a un elemento que no lo tiene. */
+function autoIcon(w: Widget): { icon: string } | undefined {
+  if (!hasIcon(w) || w.icon) return undefined;
+  const icon = w.kind === "button" ? buttonIcon(w.label, w.command) : titleIcon(w.kind === "label" ? w.text : w.label);
+  return icon ? { icon } : undefined;
 }
 
 /**

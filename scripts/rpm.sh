@@ -24,7 +24,7 @@ Release: 1
 Summary: Control de sala desde una tablet
 License: GPL-3.0-or-later
 URL: https://github.com/jaso69/regidor
-Requires: systemd, python3, python3-gobject, gtk4 >= 4.12, polkit
+Requires: systemd, python3, python3-gobject, gtk4 >= 4.12, webkitgtk6.0, polkit
 
 %description
 Regidor maneja los proyectores, las pantallas, el sonido y las luces de una sala

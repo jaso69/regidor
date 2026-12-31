@@ -20,8 +20,8 @@ export interface Box {
 
 export interface Adapted {
   boxes: Map<string, Box>;
-  /** Los bloques con título: ahí se dice, una vez, si su equipo no responde. */
-  titles: { box: Box; refs: DeviceRef[]; widgets: string[] }[];
+  /** Los bloques con título, cada uno en su tarjeta: ahí se dice, una vez, si su equipo no responde. */
+  titles: { box: Box; card: Omit<Box, "font">; refs: DeviceRef[]; widgets: string[] }[];
   /** Más que la pantalla: hay que desplazarse. */
   height: number;
 }
@@ -73,7 +73,9 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
   const { columns, perRow, unit, gap, blockGap } = best;
   const fit: Fit = best;
   const blockW = (inner.w - (columns - 1) * blockGap) / columns;
-  const cellFont = fontFor(unit, (blockW - (perRow - 1) * gap) / perRow, best.longest);
+  // Un botón bajo lleva el icono al lado, y le quita sitio al texto.
+  const beside = unit < 84 && widgets.some((w) => w.kind === "button" && w.icon) ? 26 : 0;
+  const cellFont = fontFor(unit, (blockW - (perRow - 1) * gap) / perRow - beside, best.longest);
   const titleFont = Math.round(Math.max(17, Math.min(26, cellFont * 1.15)));
 
   // Si sobra alto, no se queda todo pegado arriba.
@@ -81,17 +83,20 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
   const spare = height - top - pad - used;
   if (spare > 0) top += Math.min(spare / 3, height * 0.05);
 
+  // Lo que sobresale la tarjeta de un bloque: entre dos queda un hueco.
+  const edge = Math.min(gap, pad - 4);
   const titles: Adapted["titles"] = [];
   let bottom = top;
   best.packed.forEach((column, c) => {
     let y = top;
     const x0 = inner.x + c * (blockW + blockGap);
     for (const block of column) {
+      const card = { x: x0 - edge, y: y - edge, w: blockW + 2 * edge, h: 0 };
       for (const line of linesOf(block, fit)) {
         if ("title" in line) {
           const box = { x: x0, y, w: blockW, h: TITLE, font: titleFont };
           boxes.set(line.title.id, box);
-          if (line.title === block.title && block.refs.length > 0) titles.push({ box, refs: block.refs, widgets: block.widgets.map((w) => w.id) });
+          if (line.title === block.title && block.refs.length > 0) titles.push({ box, card, refs: block.refs, widgets: block.widgets.map((w) => w.id) });
           y += TITLE + gap;
           continue;
         }
@@ -109,6 +114,7 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
         y += h + gap;
       }
       bottom = Math.max(bottom, y - gap);
+      card.h = y - gap + edge - card.y;
       y += blockGap - gap;
     }
   });
@@ -161,7 +167,7 @@ interface Shape {
 function chooseShape(blocks: Block[], width: number, height: number): Shape {
   const longest = Math.max(4, ...blocks.flatMap((b) => b.widgets.map((w) => ("label" in w && w.kind !== "slider" ? longestWord(w.label ?? "") : 0))));
   const gap = Math.max(8, Math.min(14, Math.round(Math.min(width, height) * 0.02)));
-  const blockGap = gap * 2 + 4;
+  const blockGap = gap * 3;
   let best: Shape | undefined;
   for (let columns = 1; columns <= Math.min(4, blocks.length); columns++) {
     // Más estrecho no cabe el nombre de un equipo: mejor uno debajo de otro.

@@ -54,8 +54,7 @@ Version: $version
 Architecture: amd64
 Maintainer: jaso69 <47602096+jaso69@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: systemd, python3, python3-gi, gir1.2-gtk-4.0 (>= 4.12), pkexec
-Recommends: chromium | google-chrome-stable | www-browser
+Depends: systemd, python3, python3-gi, gir1.2-gtk-4.0 (>= 4.12), gir1.2-webkit-6.0, pkexec
 Section: misc
 Priority: optional
 Homepage: https://github.com/jaso69/regidor

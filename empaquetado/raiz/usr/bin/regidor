@@ -1,34 +1,43 @@
 #!/usr/bin/python3 -I
-"""El icono de Regidor: lo pone en marcha si hace falta y lo abre, sin contraseña para quien está delante.
+"""Regidor: lo pone en marcha si hace falta y lo enseña en su ventana, sin contraseña para quien está delante.
 
   regidor            abrirlo
   regidor --apagar   pararlo; las tablets dejan de manejar la sala
 """
-import os, subprocess, sys
+import os, sys, time
+
+if os.path.exists("/proc/driver/nvidia/version"):
+    # Con el controlador de NVIDIA la página puede salir en blanco.
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+gi.require_version("WebKit", "6.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, WebKit
 
 ID = "io.github.jaso69.regidor"
 AYUDANTE = "/usr/libexec/regidor/ayudante"
 COMO_ROOT = [AYUDANTE] if os.geteuid() == 0 else ["pkexec", AYUDANTE]
+CASA = "http://127.0.0.1/"
+PESTANAS = [("equipos", "Equipos"), ("mandos", "Mandos"), ("tablets", "Tablets"), ("ajustes", "Ajustes")]
 
 # Los colores y las formas de las ventanas de StudioAV-OS.
 CSS = """
-window { background: #14171c; color: #e8ebf0; font-family: "Noto Sans"; font-size: 12pt; }
+window { background: #14161a; color: #e8ebf0; font-family: "Noto Sans"; font-size: 12pt; }
+headerbar { background: #1d2026; border-bottom: 1px solid #2c313a; box-shadow: none; min-height: 48px; }
 .suave { color: #98a2b0; }
 .titulo { font-size: 17pt; font-weight: 600; color: #fff; }
 .pagina { padding: 36px 44px; }
-.no { color: #ff7a6b; }
 button.b { min-height: 44px; padding: 0 22px; border-radius: 6px; background: #252b34; background-image: none; border: 1px solid #353d49;
            color: #e8ebf0; box-shadow: none; text-shadow: none; }
 button.b:hover { background: #2d3540; }
 button.b.fuerte { background: #2a7fb8; border-color: #2a7fb8; color: #fff; font-weight: 600; }
 button.b.fuerte:hover { background: #338fcc; }
-button.b:disabled { opacity: .4; }
+button.p { min-height: 34px; padding: 0 18px; border-radius: 8px; background: none; border: none; box-shadow: none; color: #98a2b0; }
+button.p:hover { background: #262b34; color: #e8ebf0; }
+button.p:checked { background: #2f3b50; color: #fff; }
 """
 
 
@@ -42,34 +51,17 @@ def boton(texto, accion, *clases, **p):
     return b
 
 
-def navegar(url):
-    """Con Chromium, en una ventana propia y sin barras. Sin él, el navegador que haya."""
-    for n in ("chromium", "google-chrome"):
-        f = GLib.find_program_in_path(n)
-        # El de Ubuntu es un snap: no puede escribir en esta carpeta.
-        if not f or "snap" in os.path.realpath(f):
-            continue
-        subprocess.Popen([f, f"--app={url}", f"--user-data-dir={GLib.get_user_data_dir()}/regidor/navegador",
-                          "--no-first-run", "--no-default-browser-check", "--password-store=basic"],
-                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return
-    Gtk.UriLauncher(uri=url).launch(None, None, None)
+class Aviso(Gtk.Box):
+    """Lo que se ve mientras arranca, o si algo ha ido mal."""
 
-
-class Ventana(Gtk.ApplicationWindow):
-    """Se ve un momento, mientras arranca; o se queda, si algo ha ido mal."""
-
-    def __init__(self, app, apagando):
-        super().__init__(application=app, title="Regidor", default_width=460, default_height=230, resizable=False, icon_name=ID)
+    def __init__(self, **p):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["pagina"], **p)
         self.titulo = letrero("", "titulo")
         self.detalle = letrero("", "suave", max_width_chars=44)
         self.gira = Gtk.Spinner(halign=Gtk.Align.START, width_request=28, height_request=28)
         self.fila = Gtk.Box(spacing=12, halign=Gtk.Align.END, valign=Gtk.Align.END, vexpand=True)
-        c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["pagina"])
         for h in (self.titulo, self.detalle, self.gira, self.fila):
-            c.append(h)
-        self.set_child(c)
-        self.preguntar() if apagando else self.abrir()
+            self.append(h)
 
     def poner(self, titulo, detalle="", *botones, espera=False):
         self.titulo.set_label(titulo)
@@ -82,26 +74,7 @@ class Ventana(Gtk.ApplicationWindow):
         for b in botones:
             self.fila.append(b)
 
-    def abrir(self):
-        self.poner("Abriendo Regidor…", espera=True)
-
-        def bien(url):
-            navegar(url)
-            # Hasta que se vea la del navegador.
-            GLib.timeout_add(1500, self.close)
-
-        self.pedir("abrir", bien, "No se ha podido abrir Regidor", self.abrir)
-
-    def preguntar(self):
-        self.poner("¿Apagar Regidor?", "Las tablets dejarán de manejar la sala. La configuración se conserva.",
-                   boton("Cancelar", self.close), boton("Apagar", self.apagar, "fuerte"))
-
-    def apagar(self):
-        self.poner("Apagando…", espera=True)
-        self.pedir("apagar", lambda _: self.poner("Regidor está apagado", "Para volver a encenderlo, ábrelo.", boton("Cerrar", self.close)),
-                   "No se ha podido apagar Regidor", self.apagar)
-
-    def pedir(self, orden, bien, mal, repetir):
+    def pedir(self, orden, bien, mal, repetir, cerrar):
         p = Gio.Subprocess.new([*COMO_ROOT, orden], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
 
         def listo(p, r):
@@ -110,11 +83,161 @@ class Ventana(Gtk.ApplicationWindow):
             if codigo == 0:
                 bien(salida.strip())
             elif codigo == 126:  # ha cerrado la ventana de la contraseña
-                self.close()
+                cerrar()
             else:
-                self.poner(mal, error.strip(), boton("Cerrar", self.close), boton("Volver a probar", repetir, "fuerte"))
+                self.poner(mal, error.strip(), boton("Cerrar", cerrar), boton("Volver a probar", repetir, "fuerte"))
 
         p.communicate_utf8_async(None, None, listo)
+
+
+class Apagar(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Regidor", default_width=460, default_height=230, resizable=False, icon_name=ID)
+        self.aviso = Aviso()
+        self.set_child(self.aviso)
+        self.aviso.poner("¿Apagar Regidor?", "Las tablets dejarán de manejar la sala. La configuración se conserva.",
+                         boton("Cancelar", self.close), boton("Apagar", self.apagar, "fuerte"))
+
+    def apagar(self):
+        self.aviso.poner("Apagando…", espera=True)
+        self.aviso.pedir("apagar", lambda _: self.aviso.poner("Regidor está apagado", "Para volver a encenderlo, ábrelo.", boton("Cerrar", self.close)),
+                         "No se ha podido apagar Regidor", self.apagar, self.close)
+
+
+class Ventana(Gtk.ApplicationWindow):
+    """La ventana de Regidor. Lo de dentro lo sirve el propio Regidor en este equipo, y no sale de ahí."""
+
+    def __init__(self, app):
+        super().__init__(application=app, title="Regidor", default_width=1320, default_height=860, icon_name=ID)
+        self.entrada = 0.0
+        cabecera = Gtk.HeaderBar()
+        self.pestanas = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+        self.botones, primero = {}, None
+        for clave, nombre in PESTANAS:
+            b = Gtk.ToggleButton(label=nombre, css_classes=["p"], group=primero)
+            primero = primero or b
+            b.connect("clicked", lambda b, c=clave: self.ir(c))
+            self.botones[clave] = b
+            self.pestanas.append(b)
+        cabecera.set_title_widget(self.pestanas)
+        self.set_titlebar(cabecera)
+
+        # Nada se guarda en el disco: cada vez se entra con un pase nuevo.
+        self.sesion = WebKit.NetworkSession.new_ephemeral()
+        self.sesion.connect("download-started", self.descargar)
+        contenido = WebKit.UserContentManager()
+        contenido.add_script(WebKit.UserScript.new("document.documentElement.classList.add('ventana')", WebKit.UserContentInjectedFrames.TOP_FRAME,
+                                                   WebKit.UserScriptInjectionTime.START, None, None))
+        self.web = WebKit.WebView(network_session=self.sesion, user_content_manager=contenido, vexpand=True, hexpand=True)
+        fondo = Gdk.RGBA()
+        fondo.parse("#14161a")
+        self.web.set_background_color(fondo)
+        self.web.connect("context-menu", lambda *a: True)
+        self.web.connect("decide-policy", self.decidir)
+        self.web.connect("load-changed", self.cargando)
+        self.web.connect("load-failed", self.sin_pagina)
+        self.web.connect("web-process-terminated", lambda *a: self.mal("La ventana de Regidor se ha cerrado sola"))
+        self.web.connect("notify::uri", self.donde)
+
+        self.aviso = Aviso(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, width_request=460)
+        self.hojas = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
+        self.hojas.add_named(self.aviso, "aviso")
+        self.hojas.add_named(self.web, "web")
+        self.set_child(self.hojas)
+        self.fallos = 0
+        reloj = GLib.timeout_add_seconds(4, self.vigilar)
+        self.connect("destroy", lambda _: GLib.source_remove(reloj))
+        self.abrir()
+
+    def abrir(self):
+        self.entrada = time.monotonic()
+        self.avisar("Abriendo Regidor…", espera=True)
+        self.aviso.pedir("abrir", self.web.load_uri, "No se ha podido abrir Regidor", self.abrir, self.close)
+
+    def vigilar(self):
+        """Si alguien apaga Regidor con la ventana abierta, hay que decirlo: la página no se entera."""
+        if self.hojas.get_visible_child_name() != "web":
+            return True
+
+        def visto(cliente, r):
+            try:
+                cliente.connect_to_host_finish(r).close()
+                self.fallos = 0
+            except GLib.Error:
+                self.fallos += 1  # a la primera puede estar reiniciándose
+                if self.fallos == 2 and self.hojas.get_visible_child_name() == "web":
+                    self.fallos = 0
+                    self.mal("Regidor está apagado", "Las tablets no pueden manejar la sala hasta que se vuelva a abrir.")
+
+        Gio.SocketClient(timeout=3).connect_to_host_async("127.0.0.1", 80, None, visto)
+        return True
+
+    def avisar(self, *a, **p):
+        self.pestanas.set_sensitive(False)
+        self.aviso.poner(*a, **p)
+        self.hojas.set_visible_child_name("aviso")
+
+    def mal(self, titulo, detalle="Las tablets siguen funcionando."):
+        self.avisar(titulo, detalle, boton("Cerrar", self.close), boton("Volver a abrir", self.abrir, "fuerte"))
+
+    def cargando(self, web, momento):
+        if momento == WebKit.LoadEvent.FINISHED and (web.get_uri() or "").startswith(CASA + "editor"):
+            self.pestanas.set_sensitive(True)
+            self.hojas.set_visible_child_name("web")
+            web.grab_focus()
+
+    def sin_pagina(self, web, momento, uri, error):
+        # Cancelar una carga para empezar otra, o convertirla en descarga, no es un fallo.
+        if error.matches(WebKit.NetworkError.quark(), WebKit.NetworkError.CANCELLED) or error.domain == "WebKitPolicyError":
+            return False
+        self.mal("Regidor no contesta", "Puede que lo hayan apagado.")
+        return True
+
+    def donde(self, web, _):
+        ruta = (web.get_uri() or "").removeprefix(CASA)
+        if ruta.startswith("login"):
+            # La sesión ha caducado: otro pase. Una vez, no sin parar.
+            if time.monotonic() - self.entrada > 10:
+                self.abrir()
+            else:
+                self.mal("No se ha podido entrar en Regidor", "")
+            return
+        for clave, b in self.botones.items():
+            if ruta.startswith("editor/" + clave):
+                b.set_active(True)
+
+    def ir(self, clave):
+        # Por el enlace de la página, que no la vuelve a cargar.
+        self.web.evaluate_javascript(f"document.querySelector('.topnav a[href=\"/editor/{clave}\"]')?.click()", -1, None, None, None, None)
+
+    def decidir(self, web, decision, tipo):
+        if tipo == WebKit.PolicyDecisionType.RESPONSE:
+            cabeceras = decision.get_response().get_http_headers()
+            if cabeceras and (cabeceras.get_one("Content-Disposition") or "").startswith("attachment"):
+                decision.download()
+                return True
+            return False
+        uri = decision.get_navigation_action().get_request().get_uri()
+        if uri.startswith(CASA) and tipo == WebKit.PolicyDecisionType.NAVIGATION_ACTION or uri.startswith("about:"):
+            return False
+        decision.ignore()
+        return True
+
+    def descargar(self, sesion, descarga):
+        """La copia de seguridad: se pregunta dónde."""
+
+        def destino(d, nombre):
+            def elegido(dialogo, r):
+                try:
+                    d.set_destination(dialogo.save_finish(r).get_path())
+                except GLib.Error:  # ha dicho que no
+                    d.cancel()
+
+            d.set_allow_overwrite(True)  # el diálogo ya lo ha preguntado
+            Gtk.FileDialog(title="Guardar la copia", initial_name=nombre).save(self, None, elegido)
+            return True
+
+        descarga.connect("decide-destination", destino)
 
 
 class Regidor(Gtk.Application):
@@ -129,7 +252,7 @@ class Regidor(Gtk.Application):
             estilo.load_from_string(CSS)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), estilo, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
-            Ventana(self, self.apagando)
+            (Apagar if self.apagando else Ventana)(self)
         self.get_active_window().present()
 
 

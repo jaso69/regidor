@@ -217,6 +217,9 @@ function PageSurface({
     return (
       <div className="canvas-stage adapted" ref={ref} style={bg}>
         <div className="canvas-surface" style={{ height: adapted.height }}>
+          {adapted.titles.map(({ card }) => (
+            <div key={`${card.x} ${card.y}`} className="block-card" style={{ left: card.x, top: card.y, width: card.w, height: card.h }} />
+          ))}
           {page.widgets.map((w) => {
             const box = adapted.boxes.get(w.id);
             if (!box) return null;
@@ -514,11 +517,13 @@ export function WidgetCell({
   if (widget.kind === "button" || widget.kind === "macro") {
     // El equipo dice si es lo que está puesto: la entrada activa, encendido.
     const flag = widget.kind === "button" && widget.statusKey ? snapshot?.status?.[widget.statusKey] : undefined;
+    // Con sitio, el icono va encima del texto.
+    const tall = typeof style.height === "number" && style.height >= 84;
     const active = typeof flag === "boolean" ? flag : undefined;
     return (
       <div className="cell control" style={style} title={title}>
         <PressButton
-          base={active ? "action active" : "action"}
+          base={["action", active && "active", widget.icon && (tall ? "tall" : "wide")].filter(Boolean).join(" ")}
           pressed={active}
           disabled={disabled}
           {...pressProps(() => {
@@ -526,7 +531,8 @@ export function WidgetCell({
             void run();
           })}
         >
-          {inFlight ? "…" : widget.label}
+          {widget.icon && <AvIcon id={widget.icon} className="with-text" />}
+          <span>{inFlight ? "…" : widget.label}</span>
         </PressButton>
         {noticeView}
         {/* El equipo caído **no** deshabilita el botón: el estado tiene hasta cinco segundos
@@ -559,7 +565,10 @@ export function WidgetCell({
     ) : widget.kind === "icon" ? (
       <AvIcon id={widget.iconId} className="element-media" size="100%" />
     ) : (
-      <span className="element-label">{widget.text}</span>
+      <span className="element-label">
+        {widget.icon && <AvIcon id={widget.icon} className="with-text" />}
+        {widget.text}
+      </span>
     );
 
   if (!action && !usesGestures) {

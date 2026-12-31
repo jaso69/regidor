@@ -36,6 +36,10 @@ htmx = re.search(r'version:"([0-9.]+)"', (rc / "internal/web/assets/htmx.min.js"
 propia = pathlib.Path(__file__).parent.parent / f"empaquetado/licencias/htmx.org-{htmx}.txt"
 lista.add(f"htmx.org {htmx}")
 textos.setdefault(propia.read_text().strip(), []).append(f"htmx.org {htmx}")
+# Las dos fuentes de donde sale la de los iconos de los mandos (frontend-rc/iconos).
+for fuente, fichero in (("Noto Emoji", "NotoEmoji-OFL.txt"), ("Emoji Icon Font", "emoji-icon-font-MIT.txt")):
+    lista.add(f"{fuente} (iconos)")
+    textos.setdefault((propia.parent / fichero).read_text().strip(), []).append(fuente)
 goroot = subprocess.check_output(["go", "env", "GOROOT"], text=True).strip()
 version = subprocess.check_output(["go", "env", "GOVERSION"], text=True).split()[0]
 for c in (goroot, "/usr/share/licenses/golang", "/usr/share/doc/golang"):

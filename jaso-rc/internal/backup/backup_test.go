@@ -136,7 +136,7 @@ func TestParseAcceptsEmptySystem(t *testing.T) {
 
 func TestFilename(t *testing.T) {
 	got := Filename(time.Date(2026, 7, 9, 15, 4, 5, 0, time.UTC))
-	if want := "jaso-rc-backup-20260709-150405.yaml"; got != want {
+	if want := "regidor-copia-20260709-150405.yaml"; got != want {
 		t.Fatalf("Filename = %q, esperaba %q", got, want)
 	}
 }

@@ -1,7 +1,7 @@
 # Regidor
 
 Control de sala desde una tablet: proyectores, pantallas, sonido y luces en un solo mando, que se dibuja a medida y se
-abre en el navegador. Forma parte de [StudioAV-OS](https://studioav-os.com).
+abre en su propia ventana. Forma parte de [StudioAV-OS](https://studioav-os.com).
 
 ![Mando de una sala de reuniones en una tablet](docs/regidor.webp)
 
