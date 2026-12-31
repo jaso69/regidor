@@ -24,6 +24,7 @@ cd apps/web && npx vite build --outDir ../../../jaso-panel-go/internal/web/dist 
 | `JASO_PANEL_SECURE_COOKIES` | `false` | Marca la cookie como `Secure` (actívalo tras TLS) |
 | `JASO_PANEL_POLL_SECONDS` | `5` | Ciclo de sondeo por equipo vigilado. **Suelo: 5 s**, que es el timeout de `status` de jaso-rc |
 | `JASO_PANEL_EDITOR` | `true` | `false` deja el aparato en modo solo-runtime: sin interfaz de editor ni rutas de administración |
+| `JASO_PANEL_APP` | — | La aplicación de Android que se da a las tablets en `/regidor.apk` (`scripts/apk.sh`). Sin ella no se ofrece |
 | `JASO_PANEL_LOG_LEVEL` | `info` | `debug` · `info` · `warn` · `error` |
 | `JASO_PANEL_CONTROL_URL` y `JASO_PANEL_CONTROL_TOKEN` | — | El jaso-rc del mismo equipo: se da de alta solo y su interfaz se sirve en `/ui/`, con la sesión del editor. El token, con `admin: true`, y jaso-rc con `ui.integrated: true` |
 | `JASO_PANEL_LOCAL_TOKEN` | — | Con él, `POST /api/auth/pase` da un pase de un solo uso para entrar sin contraseña por `/entrar?pase=…` (el icono de Regidor) |

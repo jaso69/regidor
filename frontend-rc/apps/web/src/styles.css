@@ -5,6 +5,8 @@
   --text: #e6e8ec;
   --muted: #949aa5;
   --accent: #4a9eff;
+  --button: #2a3140;
+  --button-line: #3d475a;
   --ok: #3fb950;
   --bad: #f85149;
   --warn: #d29922;
@@ -218,6 +220,12 @@ h1, h2, h3, h4 { margin: 0 0 0.5rem; }
   margin-top: 0.35rem;
 }
 .chip { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
+.checks { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.checks legend { padding: 0; margin-bottom: 0.5rem; }
+.checks label { display: flex; align-items: center; gap: 0.4rem; }
+.palette label.check { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
+.palette label.check input { width: auto; flex: none; }
+.chip.all { background: var(--accent); color: #06121f; border-color: var(--accent); }
 .chip.slider { border-color: var(--accent); }
 
 .cell {
@@ -286,13 +294,17 @@ h1, h2, h3, h4 { margin: 0 0 0.5rem; }
 .el-label { width: 100%; height: 100%; display: grid; align-content: center; padding: 0 0.25rem; box-sizing: border-box; }
 .el-control {
   width: 100%;
+  height: 100%;
+  display: grid;
+  place-content: center;
+  font-weight: 600;
   padding: 0.5rem;
   text-align: center;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
 }
-.el-control.action-look { background: var(--accent); color: #06121f; border-color: var(--accent); }
+.el-control.action-look { background: var(--button); border-color: var(--button-line); }
 .el-resize {
   position: absolute;
   right: -6px;
@@ -376,6 +388,44 @@ h1, h2, h3, h4 { margin: 0 0 0.5rem; }
 .runtime.canvas-mode header { margin-bottom: 0; }
 .runtime.canvas-mode .canvas-stage { flex: 1; height: auto; min-height: 0; }
 
+.runtime.canvas-mode {
+  padding: max(0.25rem, env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.runtime.canvas-mode header { padding: 0 0.75rem; }
+
+/* Recolocado para esta pantalla (adapt.ts): sin escala, y se desplaza si no cabe. */
+.canvas-stage.adapted { overflow: hidden auto; }
+.adapted .canvas-surface { position: relative; inset: 0; }
+.adapted .action { font-size: inherit; line-height: 1.15; border-radius: 12px; touch-action: manipulation; }
+.adapted .cell { padding: 0.5rem 0.9rem; }
+.adapted .cell.control { padding: 0; }
+.adapted .element-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adapted .cell.slider { display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0 0.75rem; padding: 0.25rem 0.9rem; }
+.adapted .cell.slider label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: min(1em, 1.1rem); }
+.adapted .cell.slider > .small { grid-area: 1 / 2; align-self: center; }
+.adapted .cell.slider > .failed { grid-area: auto; }
+.adapted .cell.slider input { grid-column: 1 / -1; height: 2rem; margin: 0; padding: 0; }
+.canvas-surface .cell .dot { display: var(--dot, inline-block); }
+.canvas-surface .cell.control .dot { position: absolute; top: 8px; right: 8px; }
+.block-down { position: absolute; display: flex; align-items: center; justify-content: flex-end; color: var(--bad); font-size: 0.9rem; pointer-events: none; }
+/* El fallo de un botón no cabe en el botón: sale abajo, un momento. */
+.adapted .failed {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.75rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid var(--bad);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 1rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -445,11 +495,11 @@ h1, h2, h3, h4 { margin: 0 0 0.5rem; }
   width: 100%;
   min-height: 3.5rem;
   font-size: 1.05rem;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #06121f;
+  background: var(--button);
+  border-color: var(--button-line);
   font-weight: 600;
 }
+.action:active:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #06121f; }
 .action:disabled {
   background: var(--panel);
   color: var(--muted);
@@ -532,3 +582,39 @@ input[type="range"] { width: 100%; }
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+.offer { width: min(26rem, calc(100vw - 2rem)); }
+.offer p { margin: 0.4rem 0 0; }
+.big { display: block; padding: 0.9rem; border-radius: 10px; border: 1px solid var(--button-line); background: var(--button); color: var(--text); text-align: center; text-decoration: none; font-weight: 600; font-size: 1.05rem; }
+.big.primary { background: var(--accent); border-color: var(--accent); color: #06121f; }
+.offer .link { margin: 0.8rem 0 0; padding: 0.4rem; }
+
+/* Un canal de mesa. Tumbado: nombre y nivel, pista, y el silencio a la derecha. De pie, como en la mesa. */
+.cell.strip-cell { padding: 0; }
+.strip { display: grid; height: 100%; min-height: 0; grid-template: auto auto / 1fr auto auto; align-content: center; gap: 0 0.75rem; padding: 0.2rem 0.6rem 0.2rem 0.9rem; font-size: 1rem; }
+.strip-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.strip-value { color: var(--muted); font-size: 0.85rem; align-self: center; font-variant-numeric: tabular-nums; }
+.strip-track { position: relative; grid-column: 1 / 3; height: 2rem; touch-action: none; cursor: grab; }
+.strip-track::before { content: ""; position: absolute; background: #0c0e11; border: 1px solid var(--line); border-radius: 4px; inset: calc(50% - 4px) 0; }
+.strip-fill { position: absolute; left: 0; top: calc(50% - 3px); height: 6px; border-radius: 3px; background: var(--accent); }
+.strip-knob { position: absolute; width: 26px; height: 26px; top: calc(50% - 13px); margin-left: -13px; border-radius: 6px; background: #dfe4ec; box-shadow: 0 1px 4px #000a; }
+.strip-knob::after { content: ""; position: absolute; left: 12px; top: 4px; bottom: 4px; width: 2px; background: #14161a; }
+.strip-zero { position: absolute; width: 1px; top: 0; bottom: 0; background: var(--muted); }
+.strip-mute { grid-area: 1 / 3 / 3 / 4; align-self: center; min-width: 6.4rem; min-height: 2.6rem; padding: 0 0.4rem; font-weight: 600; font-size: 0.85rem; background: var(--button); border-color: var(--button-line); touch-action: manipulation; }
+.strip.muted-on .strip-mute { background: var(--bad); border-color: var(--bad); color: #fff; }
+.strip.muted-on .strip-fill { background: var(--muted); }
+.strip.light.muted-on .strip-mute { background: var(--button); border-color: var(--button-line); color: inherit; }
+.strip.vertical { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.3rem; padding: 0.5rem 0.35rem; text-align: center; align-content: stretch; }
+.vertical .strip-value { justify-self: center; }
+.vertical .strip-track { grid-column: 1; height: auto; width: min(100%, 4.5rem); justify-self: center; }
+.vertical .strip-track::before { inset: 0 calc(50% - 4px); }
+.vertical .strip-fill { left: calc(50% - 3px); top: auto; bottom: 0; width: 6px; height: auto; }
+.vertical .strip-knob { width: 46px; left: calc(50% - 23px); top: auto; margin: 0 0 -13px; }
+.vertical .strip-knob::after { left: 6px; right: 6px; top: 12px; bottom: auto; width: auto; height: 2px; }
+.vertical .strip-zero { width: auto; height: 1px; top: auto; left: 12%; right: 12%; }
+.vertical .strip-mute { grid-area: auto; align-self: stretch; min-width: 0; }
+/* Dos líneas siempre: «Micro mano 1» y «Micro mano 2» se distinguen por el final. */
+.vertical .strip-name { white-space: normal; line-height: 1.15; height: 2.3em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 0.95em; }
+
+/* Lo que está puesto: la entrada activa, el equipo encendido. */
+.action.active { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 28%, var(--button)); }

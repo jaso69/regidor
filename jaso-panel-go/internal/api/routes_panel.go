@@ -159,7 +159,7 @@ func (a *App) ejecutarWidget(w http.ResponseWriter, r *http.Request, panel panel
 		return
 	}
 	switch cuerpo.Trigger {
-	case "", layout.TriggerPress, layout.TriggerHold, layout.TriggerRelease:
+	case "", layout.TriggerPress, layout.TriggerHold, layout.TriggerRelease, layout.TriggerMute, layout.TriggerUnmute:
 	default:
 		escribirError(w, http.StatusBadRequest, "cuerpo inválido")
 		return

@@ -11,6 +11,25 @@ export interface DeviceView {
   /** 0 en las cargas DALI. Nunca mostrar ":0" en la UI. */
   port: number;
   commands: string[];
+  /** Ausente con un jaso-rc anterior, que no lo publica. */
+  controls?: DeviceControl[];
+}
+
+/** Un comando listo para ponerlo en un mando: lo decide jaso-rc, que sabe qué manda cada uno. */
+export interface DeviceControl {
+  command: string;
+  label: string;
+  kind: "button" | "slider";
+  /** Solo en los niveles. `min` ausente = 0. */
+  min?: number;
+  max?: number;
+  step?: number;
+  statusKey?: string;
+  display?: "db";
+  /** El silencio que acompaña a un fader; con `light`, el apagado de una luz. */
+  mute?: { on: string; off: string; statusKey: string; light?: boolean };
+  /** La salida de una matriz a la que lleva este botón: va en un bloque con los de la misma. */
+  group?: string;
 }
 
 /**

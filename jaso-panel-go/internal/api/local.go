@@ -71,6 +71,9 @@ func (p *pases) gastar(pase string, ahora time.Time) bool {
 func (a *App) rutasLocales() {
 	a.mux.HandleFunc("GET /api/system", a.soloAdmin(a.sistema))
 	a.mux.HandleFunc("PUT /api/auth/password", a.soloAdmin(a.cambiarContrasena))
+	if a.deps.Config.AppPath != "" {
+		a.mux.HandleFunc("GET /regidor.apk", a.servirApp)
+	}
 	if a.deps.Config.LocalToken != "" {
 		a.mux.HandleFunc("POST /api/auth/pase", a.darPase)
 		a.mux.HandleFunc("GET /entrar", a.entrarConPase)
@@ -80,6 +83,16 @@ func (a *App) rutasLocales() {
 		a.mux.Handle("/ui/", control)
 		a.mux.Handle("GET /static/", control)
 	}
+}
+
+// servirApp da la aplicación a la tablet. Sin sesión: todavía no está conectada, y no lleva nada
+// de esta sala.
+func (a *App) servirApp(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+	w.Header().Set("Content-Disposition", `attachment; filename="regidor.apk"`)
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeFile(w, r, a.deps.Config.AppPath)
 }
 
 // darPase lo pide el icono del escritorio, que conoce el token local. El navegador recibe el

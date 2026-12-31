@@ -48,8 +48,9 @@ export const actionSchema = z.object({
  *   manteniendo pulsado. Por protocolo son dos comandos distintos (VISCA: `3F 02` recupera,
  *   `3F 01` graba); el gesto lo pone el panel, no la cámara.
  * - **Soltar** — el movimiento PTZ arranca al pulsar la flecha y se para al soltarla.
+ * - `mute` y `unmute` son del botón de silencio de un fader (`slider.mute`).
  */
-export const TRIGGERS = ["press", "hold", "release"] as const;
+export const TRIGGERS = ["press", "hold", "release", "mute", "unmute"] as const;
 export const triggerSchema = z.enum(TRIGGERS);
 
 /** Lo que dura «mantener pulsado» si el editor no dice otra cosa: el gesto de los mandos. */
@@ -143,6 +144,8 @@ export const buttonWidgetSchema = widgetBase.extend({
   params: commandParamsSchema.optional(),
   /** Texto del diálogo de confirmación. Ausente = sin confirmación. */
   confirm: z.string().optional(),
+  /** Clave de `status` que dice si es lo que está puesto (la entrada activa): el botón se ilumina. */
+  statusKey: z.string().min(1).optional(),
   ...gestures,
 });
 
@@ -157,8 +160,11 @@ export const sliderWidgetSchema = widgetBase
     min: z.number(),
     max: z.number(),
     step: z.number().positive(),
-    /** `percent` muestra 0–100% sobre el rango real; `raw` muestra el valor crudo. */
-    display: z.enum(["percent", "raw"]).default("raw"),
+    /**
+     * `percent` muestra 0–100% sobre el rango real; `raw` muestra el valor crudo; `db`, los
+     * decibelios de un fader de mesa M32/X32, que va de 0 a 1.
+     */
+    display: z.enum(["percent", "raw", "db"]).default("raw"),
     /**
      * Clave de `status` donde el equipo publica el valor actual (`level` en una carga DALI).
      * Ausente = el slider no sabe dónde está y arranca en el mínimo.
@@ -167,6 +173,8 @@ export const sliderWidgetSchema = widgetBase
      * que se sincroniza con la clave equivocada miente sobre el estado de la sala.
      */
     statusKey: z.string().min(1).optional(),
+    /** El botón de silencio de un fader: sus comandos, del mismo equipo, y dónde dice si está callado. Con `light`, apaga una luz. */
+    mute: z.object({ on: z.string().min(1), off: z.string().min(1), statusKey: z.string().min(1).optional(), light: z.boolean().optional() }).optional(),
   })
   .refine((w) => w.min < w.max, {
     message: "el mínimo del slider debe ser menor que el máximo",
@@ -267,6 +275,8 @@ export const pageSchema = z.object({
    * lienzo y se posicionan en absoluto. Ausente = **modo rejilla** (`columns`), como en v1.
    */
   canvas: canvasSchema.optional(),
+  /** Enseñar el lienzo tal como se dibujó. Ausente = la tablet lo recoloca para su pantalla. */
+  fixed: z.boolean().optional(),
   /** Fondo de la página. Ausente = el fondo por defecto del tema. */
   background: backgroundSchema.optional(),
   widgets: z.array(widgetSchemaWithSlider),
@@ -323,13 +333,19 @@ export function gestureActionsOf(widget: Widget): Action[] {
   const actions: Action[] = [];
   if ("hold" in widget && widget.hold) actions.push(widget.hold.action);
   if ("release" in widget && widget.release) actions.push(widget.release);
+  if (widget.kind === "slider" && widget.mute) {
+    // El silencio de un fader pasa por la misma autorización.
+    actions.push({ ref: widget.ref, command: widget.mute.on }, { ref: widget.ref, command: widget.mute.off });
+  }
   return actions;
 }
 
 /** La acción de un gesto concreto que no es el toque, si el elemento la declara. */
 export function gestureActionOf(widget: Widget, trigger: Exclude<Trigger, "press">): Action | undefined {
   if (trigger === "hold") return "hold" in widget ? widget.hold?.action : undefined;
-  return "release" in widget ? widget.release : undefined;
+  if (trigger === "release") return "release" in widget ? widget.release : undefined;
+  if (widget.kind !== "slider" || !widget.mute) return undefined;
+  return { ref: widget.ref, command: trigger === "mute" ? widget.mute.on : widget.mute.off };
 }
 
 /** Cuánto hay que mantener pulsado para que cuente como `hold`. */

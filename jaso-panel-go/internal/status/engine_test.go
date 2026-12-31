@@ -420,3 +420,45 @@ func TestUnServidorBorradoMientrasUnPanelLoMiraNoTumbaElMotor(t *testing.T) {
 		t.Error("un servidor borrado no es reintentable tal cual")
 	}
 }
+
+// Tras una orden no se espera al ciclo: se vuelve a leer enseguida, y una sola vez aunque lleguen muchas.
+func TestRefreshTrasUnaOrden(t *testing.T) {
+	reloj := &relojFalso{}
+	leidas := 0
+	var e *Engine
+	durante := false
+	e = NewEngine(fuenteFn(func(Ref) {
+		leidas++
+		if durante {
+			durante = false
+			e.Refresh(proyector)
+		}
+	}), Options{Interval: 5 * time.Second, Reloj: reloj, Random: func() float64 { return 0 }})
+	e.Refresh(proyector) // nadie lo mira: nada
+	defer e.Subscribe([]Ref{proyector}, func(Snapshot) {})()
+	reloj.Avanzar(time.Second)
+	for range 5 {
+		e.Refresh(proyector)
+		reloj.Avanzar(100 * time.Millisecond)
+	}
+	if leidas != 1 {
+		t.Fatalf("leídas = %d: mientras llegan órdenes se espera", leidas)
+	}
+	reloj.Avanzar(300 * time.Millisecond)
+	if leidas != 2 {
+		t.Fatalf("leídas = %d tras la última orden", leidas)
+	}
+	// Una orden en mitad de una lectura: esa lectura puede ser de antes, hace falta otra.
+	durante = true
+	reloj.Avanzar(5400 * time.Millisecond)
+	if leidas != 4 {
+		t.Fatalf("leídas = %d con una orden en mitad de la lectura", leidas)
+	}
+}
+
+type fuenteFn func(Ref)
+
+func (f fuenteFn) Read(_ context.Context, ref Ref) (jasorc.DeviceStatus, error) {
+	f(ref)
+	return jasorc.DeviceStatus{"reachable": true}, nil
+}

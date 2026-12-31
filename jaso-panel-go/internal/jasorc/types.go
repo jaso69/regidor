@@ -14,6 +14,30 @@ type DeviceView struct {
 	// 0 en las cargas DALI. Nunca mostrar ":0" en la UI.
 	Port     int      `json:"port"`
 	Commands []string `json:"commands"`
+	// Vacío con un jaso-rc anterior, que no lo publica.
+	Controls []Control `json:"controls,omitempty"`
+}
+
+// Control es un comando listo para ponerlo en un mando. Lo decide jaso-rc (internal/controls).
+type Control struct {
+	Command   string  `json:"command"`
+	Label     string  `json:"label"`
+	Kind      string  `json:"kind"`
+	Min       float64 `json:"min,omitempty"`
+	Max       float64 `json:"max,omitempty"`
+	Step      float64 `json:"step,omitempty"`
+	StatusKey string  `json:"statusKey,omitempty"`
+	Display   string  `json:"display,omitempty"`
+	Mute      *Mute   `json:"mute,omitempty"`
+	Group     string  `json:"group,omitempty"`
+}
+
+// Mute es el silencio que acompaña a un fader.
+type Mute struct {
+	On        string `json:"on"`
+	Off       string `json:"off"`
+	StatusKey string `json:"statusKey"`
+	Light     bool   `json:"light,omitempty"`
 }
 
 // HasNetworkAddress dice si el equipo tiene dirección de red propia (una carga DALI

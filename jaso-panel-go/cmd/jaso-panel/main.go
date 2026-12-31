@@ -27,6 +27,7 @@ import (
 	"jaso-panel/internal/auth"
 	"jaso-panel/internal/commands"
 	"jaso-panel/internal/config"
+	"jaso-panel/internal/layout"
 	"jaso-panel/internal/layouts"
 	"jaso-panel/internal/panels"
 	"jaso-panel/internal/server"
@@ -119,6 +120,13 @@ func run() error {
 	motor := status.NewEngine(status.NewRegistrySource(registro), status.Options{
 		Interval: cfg.StatusPollInterval,
 	})
+	// Lo que se ve en las tablets cambia en cuanto se manda algo, no en el siguiente ciclo.
+	cerrojo := commands.NewDeviceLock()
+	cerrojo.OnBusyChange(func(ref layout.Ref, ocupado bool) {
+		if !ocupado {
+			motor.Refresh(status.Ref{ServerID: ref.ServerID, DeviceID: ref.DeviceID})
+		}
+	})
 	repositorioLayouts := layouts.NewRepo(almacen)
 
 	repositorioAssets, err := assets.NewRepo(almacen, cfg.DataDir)
@@ -134,7 +142,7 @@ func run() error {
 		Layouts:  repositorioLayouts,
 		Panels:   panels.NewRepo(almacen),
 		Assets:   repositorioAssets,
-		Lock:     commands.NewDeviceLock(),
+		Lock:     cerrojo,
 		Status:   motor,
 		Log:      log,
 	})

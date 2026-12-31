@@ -172,7 +172,7 @@ const editor = await texto();
 const nombreEnElFormulario = await evaluar(
   `[...document.querySelectorAll("input")].some((i) => i.value === ${JSON.stringify(nombreLayout)})`,
 );
-comprobar("el editor pinta el documento guardado", editor.includes("Guardar") && editor.includes("Añadir") && nombreEnElFormulario === true,
+comprobar("el editor pinta el documento guardado", editor.includes("Guardar") && editor.includes("Adornos") && nombreEnElFormulario === true,
   JSON.stringify(editor).slice(0, 300));
 comprobar("el editor avisa de los servidores sin verificar", editor.includes("no están marcados como rotos"));
 

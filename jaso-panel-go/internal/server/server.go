@@ -82,6 +82,7 @@ func Componer(api, interfaz http.Handler) http.Handler {
 	raiz.Handle("/entrar", api)
 	raiz.Handle("/ui/", api)
 	raiz.Handle("/static/", api)
+	raiz.Handle("/regidor.apk", api)
 	raiz.Handle("/", interfaz)
 	return raiz
 }

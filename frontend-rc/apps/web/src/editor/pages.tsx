@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client.js";
 import { auth, layouts, panels, servers } from "../api/editor.js";
 import type { Diagnostics } from "../api/types.js";
-import { emptyLayout } from "./LayoutEditor.js";
+import { deviceTitle, generateLayout, type RoomDevice } from "./generate.js";
 import { ConnectTablet, type Pairing } from "./ConnectTablet.js";
 import type { PanelView } from "../api/types.js";
 
@@ -133,26 +133,55 @@ function DiagnosticsButton({ id }: { id: string }) {
 
 const Dot = ({ ok }: { ok: boolean }) => <span className={ok ? "dot ok" : "dot bad"} />;
 
+/** Los equipos de todos los servidores. Uno que no responda no impide hacer el mando con los demás. */
+function useRoomDevices() {
+  return useQuery({
+    queryKey: ["room-devices"],
+    queryFn: async () => {
+      const list = await servers.list();
+      const results = await Promise.allSettled(
+        // Sin la caché del servidor: puede que se acaben de añadir en la otra pestaña.
+        list.map(async (s) => (await servers.devices(s.id, true)).map((device): RoomDevice => ({ serverId: s.id, device }))),
+      );
+      return {
+        devices: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+        failed: results.some((r) => r.status === "rejected"),
+      };
+    },
+    refetchOnMount: "always",
+  });
+}
+
+const deviceKey = (d: RoomDevice) => `${d.serverId} ${d.device.id}`;
+
 export function LayoutsPage() {
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: ["layouts"], queryFn: layouts.list });
+  const room = useRoomDevices();
   const [name, setName] = useState("");
+  // Los que se quitan, y no los que se ponen: por defecto van todos, también los nuevos.
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const devices = room.data?.devices ?? [];
 
   return (
     <section className="page">
       <h2>Mandos</h2>
       <p className="muted small">Lo que se verá en las tablets: botones, niveles y estados de los equipos de la sala.</p>
+      {error && <p className="error">{error}</p>}
       {list.data?.map((layout) => (
         <article key={layout.id} className="row">
           <Link to={`/editor/mandos/${layout.id}`}>{layout.name}</Link>
+          <span className="spacer" />
           <button
             onClick={async () => {
+              setError(null);
               try {
                 await layouts.remove(layout.id);
                 void queryClient.invalidateQueries({ queryKey: ["layouts"] });
               } catch (err) {
-                alert(err instanceof ApiError ? err.message : "No se pudo borrar.");
+                setError(err instanceof ApiError ? err.message : "No se pudo borrar.");
               }
             }}
           >
@@ -165,18 +194,48 @@ export function LayoutsPage() {
         className="card"
         onSubmit={async (e) => {
           e.preventDefault();
-          // Sin este try/catch, un fallo al crear (un 400 del servidor, o una excepción
-          // de la propia página) dejaba el botón «sin hacer nada»: ni mensaje ni pista.
+          setError(null);
           try {
-            const created = await layouts.create(emptyLayout(name));
+            const created = await layouts.create(generateLayout(name.trim(), devices.filter((d) => !excluded.has(deviceKey(d)))));
             navigate(`/editor/mandos/${created.id}`);
           } catch (err) {
-            alert(err instanceof ApiError ? err.message : "No se pudo crear el mando.");
+            setError(err instanceof ApiError ? err.message : "No se pudo crear el mando.");
           }
         }}
       >
+        <h3>Crear un mando</h3>
         <input placeholder="Nombre del mando (p. ej. Aula 3)" value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" disabled={name.trim() === ""}>Crear mando</button>
+        {room.isLoading && <p className="muted small">Buscando los equipos…</p>}
+        {(room.data?.failed || room.error) && <p className="warning small">El control de los equipos no responde: el mando puede salir sin algunos.</p>}
+        {devices.length > 0 && (
+          <fieldset className="checks">
+            <legend className="muted small">Sale ya hecho, con los botones de estos equipos. Después se cambia lo que haga falta.</legend>
+            {devices.map((d) => {
+              const key = deviceKey(d);
+              return (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={!excluded.has(key)}
+                    onChange={(e) => {
+                      const next = new Set(excluded);
+                      if (e.target.checked) next.delete(key);
+                      else next.add(key);
+                      setExcluded(next);
+                    }}
+                  />
+                  {deviceTitle(d.device.id)}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        {room.data && !room.data.failed && devices.length === 0 && (
+          <p className="muted small">
+            Todavía no hay equipos. Si los <Link to="/editor/equipos">añades antes</Link>, el mando sale ya hecho con sus botones.
+          </p>
+        )}
+        <button type="submit" disabled={name.trim() === "" || room.isLoading}>Crear mando</button>
       </form>
     </section>
   );
@@ -263,7 +322,7 @@ export function PanelsPage() {
 
       {layoutList.data && available.length === 0 ? (
         <p>
-          Primero hace falta un mando: <Link to="/editor/mandos">crear un mando</Link>.
+          Primero hace falta un mando. <Link to="/editor/mandos">Crear un mando</Link>
         </p>
       ) : (
         <form

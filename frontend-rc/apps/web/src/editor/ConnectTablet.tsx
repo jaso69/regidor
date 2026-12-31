@@ -79,8 +79,9 @@ export function ConnectTablet({
       <Qr value={`${base}/p#${pairing.code}`} />
       <div className="steps">
         <p>Con la tablet en la misma red que este equipo, abre su cámara, apunta al código y toca el enlace que salga.</p>
+        <p>Si es Android, ahí mismo se instala la aplicación, para verlo a pantalla completa.</p>
         <p className="muted small">
-          ¿No tiene cámara? Abre <strong>{base}/p</strong> en su navegador y escribe este código:
+          ¿No tiene cámara? Escribe <strong>{base}/p</strong> en su navegador, o en la aplicación, y después este código:
         </p>
         <span className="code">{pairing.code}</span>
         {urls.length > 1 && (

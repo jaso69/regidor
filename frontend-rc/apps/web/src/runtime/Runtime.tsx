@@ -20,6 +20,9 @@ import { executeWidget, fetchSession, forgetCredential, readCredential, takeCode
 import type { PanelSession } from "../api/types.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon } from "../icons/av.js";
+import { adaptPage, type Box } from "./adapt.js";
+import { AppOffer, useAppOffer } from "./AppOffer.js";
+import { Strip } from "./Strip.js";
 import { PairScreen } from "./PairScreen.js";
 import { useDeviceStatus } from "./useDeviceStatus.js";
 import { usePressGesture, type GestureHandlers } from "./usePressGesture.js";
@@ -28,6 +31,8 @@ export function Runtime() {
   const [credential, setCredential] = useState(readCredential);
   const [code, setCode] = useState(takeCodeFromUrl);
   const [rejected, setRejected] = useState(false);
+  const offer = useAppOffer(code);
+  const [inBrowser, setInBrowser] = useState(false);
 
   // Escanear con la página ya abierta puede cambiar solo la almohadilla, sin recargar.
   useEffect(() => {
@@ -64,6 +69,9 @@ export function Runtime() {
   // Un QR nuevo manda sobre la conexión que hubiera (se le cambia el mando a la tablet), pero si no
   // vale no la estropea.
   if (credential === null || (code !== null && !rejected)) {
+    if (code !== null && !inBrowser && offer !== "no") {
+      return offer === "yes" ? <AppOffer code={code} onBrowser={() => setInBrowser(true)} /> : null;
+    }
     return <PairScreen key={code} initialCode={code} onPaired={onPaired} onRejected={() => setRejected(true)} />;
   }
 
@@ -145,8 +153,8 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
           )}
         </div>
       ) : (
-        <PageSurface page={page}>
-          {page.widgets.map((widget) => {
+        <PageSurface page={page} devices={live.devices}>
+          {(widget, style, vertical) => {
             const statusRef = statusRefOf(widget);
             return (
               <WidgetCell
@@ -154,7 +162,8 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
                 widget={widget}
                 // El modo lienzo posiciona en absoluto (px sobre el lienzo); el de rejilla, por
                 // celdas. La caja la calcula el padre; la celda solo pinta dentro.
-                style={positionStyle(widget, page)}
+                style={style}
+                vertical={vertical}
                 credential={credential}
                 brokenReason={broken.get(widget.id)}
                 readonly={isReadonly(widget, session)}
@@ -167,7 +176,7 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
                 snapshot={statusRef ? live.devices.get(refKey(statusRef)) : undefined}
               />
             );
-          })}
+          }}
         </PageSurface>
       )}
     </div>
@@ -175,20 +184,53 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
 }
 
 /**
- * La superficie de una página. En **modo rejilla** (`columns`, layout v1) es la rejilla de
+ * La superficie de una página. Un lienzo se recoloca para esta pantalla (`adapt.ts`), salvo que se
+ * pida fijo o lleve cosas encima de otras. En **modo rejilla** (`columns`, layout v1) es la rejilla de
  * siempre. En **modo lienzo** (`page.canvas`) es un lienzo de tamaño fijo escalado uniforme al
  * viewport de la tablet (letterbox): el fondo y los elementos posicionados en px cuadran a
  * cualquier resolución. El fondo de página se pinta en ambos.
  */
-function PageSurface({ page, children }: { page: Page; children: React.ReactNode }) {
+function PageSurface({
+  page,
+  devices,
+  children,
+}: {
+  page: Page;
+  devices: ReadonlyMap<string, StatusSnapshot>;
+  children: (widget: Widget, style: React.CSSProperties, vertical?: boolean) => React.ReactNode;
+}) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const bg = backgroundStyle(page.background);
 
   if (!page.canvas) {
     return (
       <main className="grid" style={{ gridTemplateColumns: `repeat(${page.columns}, 1fr)`, ...bg }}>
-        {children}
+        {page.widgets.map((w) => children(w, positionStyle(w, page)))}
       </main>
+    );
+  }
+
+  const adapted = adaptPage(page, size.width, size.height);
+  if (adapted) {
+    const down = adapted.titles.filter((t) => t.refs.some((r) => isDown(devices.get(refKey(r)))));
+    const titled = new Set(adapted.titles.flatMap((t) => t.widgets));
+    return (
+      <div className="canvas-stage adapted" ref={ref} style={bg}>
+        <div className="canvas-surface" style={{ height: adapted.height }}>
+          {page.widgets.map((w) => {
+            const box = adapted.boxes.get(w.id);
+            if (!box) return null;
+            // El aviso va al final de la línea del título: que no lo pise.
+            const shown = down.some((t) => t.box === box) ? { ...box, w: box.w - DOWN_W } : box;
+            return children(withFont(w, box.font), { ...boxStyle(shown), ...(titled.has(w.id) ? { "--dot": "none" } : {}) }, box.vertical);
+          })}
+          {down.map(({ box }) => (
+            <span key={`${box.x} ${box.y}`} className="block-down" style={{ top: box.y, height: box.h, left: box.x + box.w - DOWN_W, width: DOWN_W }}>
+              No responde
+            </span>
+          ))}
+        </div>
+      </div>
     );
   }
 
@@ -202,10 +244,27 @@ function PageSurface({ page, children }: { page: Page; children: React.ReactNode
         className="canvas-surface"
         style={{ width: w, height: h, transform: `translate(-50%, -50%) scale(${scale})`, ...bg }}
       >
-        {children}
+        {page.widgets.map((widget) => children(widget, positionStyle(widget, page)))}
       </div>
     </div>
   );
+}
+
+const DOWN_W = 100;
+
+function boxStyle({ x, y, w, h, font }: Box): React.CSSProperties {
+  return { position: "absolute", left: x, top: y, width: w, height: h, fontSize: font };
+}
+
+/** El tamaño de letra del dibujo es para el lienzo; en otra pantalla manda el suyo. */
+function withFont(widget: Widget, fontSize: number): Widget {
+  return widget.kind === "label" ? { ...widget, style: { ...widget.style, fontSize } } : widget;
+}
+
+/** Se ha preguntado y no contesta. Sin noticias todavía no se afirma nada. */
+function isDown(snapshot: StatusSnapshot | undefined): boolean {
+  if (!snapshot || snapshot.at === 0) return false;
+  return snapshot.error !== undefined || snapshot.status?.reachable === false;
 }
 
 /** La caja de un widget: celda de rejilla, o rectángulo absoluto en px sobre el lienzo. */
@@ -282,6 +341,8 @@ function isPanelReadonly(session: PanelSession): boolean {
   return hasActionable;
 }
 
+const ERROR_MS = 8000;
+
 interface CellProps {
   widget: Widget;
   credential: string;
@@ -292,6 +353,8 @@ interface CellProps {
   snapshot: StatusSnapshot | undefined;
   /** La caja del widget (celda de rejilla o rectángulo del lienzo), calculada por el padre. */
   style?: React.CSSProperties;
+  /** Un fader de pie, como en la mesa. */
+  vertical?: boolean;
 }
 
 export function WidgetCell({
@@ -303,6 +366,7 @@ export function WidgetCell({
   busy,
   snapshot,
   style = {},
+  vertical = false,
 }: CellProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -311,6 +375,13 @@ export function WidgetCell({
   const [retry, setRetry] = useState<{ value?: number; trigger?: Trigger } | null>(null);
   // El aviso de «mantener pulsado»: salta al cumplirse el tiempo, con el dedo aún puesto.
   const [notice, setNotice] = useState<HoldNoticeState | null>(null);
+
+  // El aviso tapa parte de la pantalla: se quita solo.
+  useEffect(() => {
+    if (error === null) return;
+    const timer = setTimeout(() => setError(null), ERROR_MS);
+    return () => clearTimeout(timer);
+  }, [error]);
 
   /** Ejecuta el widget. Devuelve si salió bien, para que el aviso de `hold` lo cuente. */
   const run = useCallback(
@@ -409,15 +480,25 @@ export function WidgetCell({
   const disabled = inFlight || brokenReason !== undefined || readonly;
   const title = brokenReason ?? (readonly && explainReadonly ? "Este servidor es de solo lectura" : undefined);
 
+  if (widget.kind === "slider" && widget.mute) {
+    // Un fader se mueve de continuo: ni se apaga ni parpadea con cada orden que manda.
+    return (
+      <div className="cell strip-cell" style={style} title={title}>
+        <Strip widget={widget} vertical={vertical} disabled={brokenReason !== undefined || readonly} snapshot={snapshot} send={run} />
+        {error && <p className="error small failed">{error}</p>}
+      </div>
+    );
+  }
+
   if (widget.kind === "slider") {
     return (
-      <div className="cell" style={style} title={title}>
+      <div className="cell slider" style={style} title={title}>
         <label>
           <Reachable snapshot={snapshot} compact /> {widget.label}
         </label>
         <Slider widget={widget} disabled={disabled} snapshot={snapshot} onCommit={run} />
         {error && (
-          <p className="error small">
+          <p className="error small failed">
             {error}
             {retry && (
               <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
@@ -431,10 +512,14 @@ export function WidgetCell({
   }
 
   if (widget.kind === "button" || widget.kind === "macro") {
+    // El equipo dice si es lo que está puesto: la entrada activa, encendido.
+    const flag = widget.kind === "button" && widget.statusKey ? snapshot?.status?.[widget.statusKey] : undefined;
+    const active = typeof flag === "boolean" ? flag : undefined;
     return (
       <div className="cell control" style={style} title={title}>
         <PressButton
-          base="action"
+          base={active ? "action active" : "action"}
+          pressed={active}
           disabled={disabled}
           {...pressProps(() => {
             if (widget.confirm && !confirm(widget.confirm)) return;
@@ -449,7 +534,7 @@ export function WidgetCell({
         <Reachable snapshot={snapshot} compact />
         {brokenReason && <p className="error small">{brokenReason}</p>}
         {error && (
-          <p className="error small">
+          <p className="error small failed">
             {error}
             {retry && (
               <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
@@ -500,7 +585,7 @@ export function WidgetCell({
       {noticeView}
       {brokenReason && <p className="error small">{brokenReason}</p>}
       {error && (
-        <p className="error small">
+        <p className="error small failed">
           {error}
           {retry && (
             <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
@@ -520,10 +605,11 @@ function PressButton({
   base,
   className,
   children,
+  pressed,
   ...rest
-}: PressProps & { base: string; disabled: boolean; children: React.ReactNode }) {
+}: PressProps & { base: string; disabled: boolean; pressed?: boolean | undefined; children: React.ReactNode }) {
   return (
-    <button className={className ? `${base} ${className}` : base} {...rest}>
+    <button className={className ? `${base} ${className}` : base} aria-pressed={pressed} {...rest}>
       {children}
     </button>
   );
@@ -664,8 +750,11 @@ function Slider({
   useEffect(() => setLocal(null), [live]);
 
   const value = local ?? live ?? widget.min;
-  const shown =
-    widget.display === "percent" ? `${Math.round(((value - widget.min) / (widget.max - widget.min)) * 100)}%` : value;
+  // Muchos equipos no dicen su nivel: hasta que se toque no se sabe, y «0 %» sería mentira.
+  const known = local !== null || live !== null;
+  const shown = !known
+    ? "—"
+    : widget.display === "percent" ? `${Math.round(((value - widget.min) / (widget.max - widget.min)) * 100)}%` : value;
 
   return (
     <>

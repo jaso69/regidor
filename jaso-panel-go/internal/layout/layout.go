@@ -57,6 +57,9 @@ const (
 	TriggerPress   Trigger = "press"
 	TriggerHold    Trigger = "hold"
 	TriggerRelease Trigger = "release"
+	// Los del botón de silencio de un fader.
+	TriggerMute   Trigger = "mute"
+	TriggerUnmute Trigger = "unmute"
 )
 
 // Lo que dura «mantener pulsado»: por defecto, el gesto de los mandos; y un rango que impide
@@ -125,6 +128,16 @@ type MacroStep struct {
 	DelayMs *int `json:"delayMs,omitempty"`
 }
 
+// Mute es el botón de silencio de un fader: sus dos comandos, del mismo equipo, y la clave del
+// estado que dice si está callado.
+type Mute struct {
+	On        string `json:"on"`
+	Off       string `json:"off"`
+	StatusKey string `json:"statusKey,omitempty"`
+	// Light: no calla un sonido, apaga una luz.
+	Light bool `json:"light,omitempty"`
+}
+
 // Kind es el tipo de un widget o elemento.
 type Kind string
 
@@ -175,6 +188,7 @@ type Widget struct {
 	Step      *float64 `json:"step,omitempty"`
 	Display   string   `json:"display,omitempty"`
 	StatusKey string   `json:"statusKey,omitempty"`
+	Mute      *Mute    `json:"mute,omitempty"`
 
 	// status
 	Keys []string `json:"keys,omitempty"`
@@ -198,10 +212,12 @@ type Widget struct {
 
 // Page es una página del panel. Con `Canvas` es de lienzo; sin él, de rejilla (`Columns`).
 type Page struct {
-	ID         string      `json:"id"`
-	Title      string      `json:"title"`
-	Columns    int         `json:"columns,omitempty"`
-	Canvas     *Canvas     `json:"canvas,omitempty"`
+	ID      string  `json:"id"`
+	Title   string  `json:"title"`
+	Columns int     `json:"columns,omitempty"`
+	Canvas  *Canvas `json:"canvas,omitempty"`
+	// Fixed enseña el lienzo tal como se dibujó, en vez de recolocarlo para cada pantalla.
+	Fixed      bool        `json:"fixed,omitempty"`
 	Background *Background `json:"background,omitempty"`
 	Widgets    []Widget    `json:"widgets"`
 }
@@ -232,6 +248,10 @@ func GestureActionsOf(w Widget) []Action {
 	if w.Release != nil {
 		acciones = append(acciones, *w.Release)
 	}
+	// El silencio de un fader pasa por la misma autorización.
+	if w.Mute != nil && w.Ref != nil {
+		acciones = append(acciones, Action{Ref: *w.Ref, Command: w.Mute.On}, Action{Ref: *w.Ref, Command: w.Mute.Off})
+	}
 	return acciones
 }
 
@@ -245,6 +265,14 @@ func GestureActionOf(w Widget, gesto Trigger) *Action {
 		}
 	case TriggerRelease:
 		return w.Release
+	case TriggerMute:
+		if w.Mute != nil && w.Ref != nil {
+			return &Action{Ref: *w.Ref, Command: w.Mute.On}
+		}
+	case TriggerUnmute:
+		if w.Mute != nil && w.Ref != nil {
+			return &Action{Ref: *w.Ref, Command: w.Mute.Off}
+		}
 	}
 	return nil
 }
@@ -548,9 +576,12 @@ func validarWidget(w Widget) error {
 			return fmt.Errorf("%w: un slider necesita un step positivo", ErrInvalido)
 		}
 		switch w.Display {
-		case "", "percent", "raw":
+		case "", "percent", "raw", "db":
 		default:
 			return fmt.Errorf("%w: display inválido: %q", ErrInvalido, w.Display)
+		}
+		if w.Mute != nil && (w.Mute.On == "" || w.Mute.Off == "") {
+			return fmt.Errorf("%w: el silencio de un fader necesita sus dos comandos", ErrInvalido)
 		}
 		return nil
 

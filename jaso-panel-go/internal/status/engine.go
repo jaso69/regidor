@@ -123,6 +123,10 @@ type vigilancia struct {
 	ref          Ref
 	suscriptores []suscriptor
 	temporizador Programado
+	// turno cambia con cada lectura programada: una que ya había vencido al adelantarla no cuenta.
+	turno int
+	// otra: ha habido una orden mientras se leía, y lo leído puede ser de antes.
+	otra bool
 }
 
 type asignacion struct {
@@ -280,11 +284,44 @@ func (e *Engine) programar(v *vigilancia) {
 	if restante > 0 {
 		retardo = restante + time.Duration(e.aleatorio()*float64(e.intervalo)*jitterFraction)
 	}
-	v.temporizador = e.reloj.Programar(retardo, func() { e.poll(v) })
+	e.ponerEn(v, retardo)
 }
 
-func (e *Engine) poll(v *vigilancia) {
+// ponerEn deja programada la lectura, y solo esa. Con el candado tomado.
+func (e *Engine) ponerEn(v *vigilancia, retardo time.Duration) {
+	if v.temporizador != nil {
+		v.temporizador.Parar()
+	}
+	v.turno++
+	turno := v.turno
+	v.temporizador = e.reloj.Programar(retardo, func() { e.poll(v, turno) })
+}
+
+// trasOrden es lo que se deja a un equipo para que haga lo que se le ha pedido antes de preguntarle.
+const trasOrden = 400 * time.Millisecond
+
+// Refresh adelanta la lectura de un equipo al que se le acaba de mandar algo: el botón de la entrada que
+// se ha elegido no puede tardar un ciclo en iluminarse. Mientras siguen llegando órdenes, como al mover
+// un fader, se espera a la última.
+func (e *Engine) Refresh(ref Ref) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	v := e.vigilancias[ref.Key()]
+	switch {
+	case v == nil || e.cerrado:
+	case v.temporizador == nil:
+		v.otra = true
+	default:
+		e.ponerEn(v, trasOrden)
+	}
+}
+
+func (e *Engine) poll(v *vigilancia, turno int) {
+	e.mu.Lock()
+	if turno != v.turno {
+		e.mu.Unlock()
+		return
+	}
 	v.temporizador = nil
 	if e.cerrado || len(v.suscriptores) == 0 {
 		e.mu.Unlock()
@@ -314,7 +351,12 @@ func (e *Engine) poll(v *vigilancia) {
 
 	e.mu.Lock()
 	if !e.cerrado && e.vigilancias[clave] == v && len(v.suscriptores) > 0 {
-		e.programar(v)
+		if v.otra {
+			v.otra = false
+			e.ponerEn(v, trasOrden)
+		} else {
+			e.programar(v)
+		}
 	}
 	e.mu.Unlock()
 }

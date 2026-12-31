@@ -1,5 +1,4 @@
 import {
-  LAYOUT_SCHEMA_VERSION,
   type Action,
   type Background,
   type Layout,
@@ -13,6 +12,7 @@ import { assets, layouts, servers } from "../api/editor.js";
 import type { DeviceView } from "../api/types.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon, avIconIds } from "../icons/av.js";
+import { controlWidget, controlsOf, deviceBlock, deviceChunks, deviceTitle } from "./generate.js";
 import { DEFAULT_CANVAS, centeredBox, convertPageToCanvas, elementSummary, newId } from "./canvas.js";
 
 const KIND_NAMES: Record<Widget["kind"], string> = {
@@ -68,9 +68,10 @@ export function LayoutEditor() {
   const canvas = page.canvas ?? DEFAULT_CANVAS;
   const place = (w: number, h: number) => centeredBox(canvas, w, h);
 
-  const addElement = (widget: Widget) => {
-    replacePage((p) => ({ ...p, widgets: [...p.widgets, widget] }));
-    setSelectedId(widget.id);
+  const addElement = (...widgets: Widget[]) => {
+    replacePage((p) => ({ ...p, widgets: [...p.widgets, ...widgets] }));
+    // Un equipo entero se añade de golpe: no hay uno solo que enseñar en el inspector.
+    setSelectedId(widgets.length === 1 ? widgets[0]!.id : null);
   };
   const updateElement = (elId: string, updater: (w: Widget) => Widget) =>
     replacePage((p) => ({ ...p, widgets: p.widgets.map((w) => (w.id === elId ? updater(w) : w)) }));
@@ -289,7 +290,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
     case "macro":
       return <span className="el-control action-look">{widget.label}</span>;
     case "slider":
-      return <span className="el-control">🎚 {widget.label}</span>;
+      return <span className="el-control">{widget.label}</span>;
     case "status":
       return <span className="el-control muted">estado · {widget.ref.deviceId}</span>;
     case "text":
@@ -490,7 +491,7 @@ function BindingField({
   onUpdate: (updater: (w: Widget) => Widget) => void;
 }) {
   const action = widget.action;
-  const [serverId, setServerId] = useState(action?.ref.serverId ?? "");
+  const [serverId, setServerId] = useState(action?.ref.serverId ?? (servers.length === 1 ? servers[0]!.id : ""));
   const [deviceId, setDeviceId] = useState(action?.ref.deviceId ?? "");
   // Los equipos del servidor elegido, para ofrecer sus comandos (habilitado solo con servidor).
   const deviceList = useQuery({
@@ -521,15 +522,17 @@ function BindingField({
         <p className="muted small">Sin función: es decorativo.</p>
       )}
 
-      <label>
-        Servidor
-        <select value={serverId} onChange={(e) => { setServerId(e.target.value); setDeviceId(""); }}>
-          <option value="">—</option>
-          {servers.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
-      </label>
+      {servers.length > 1 && (
+        <label>
+          Servidor
+          <select value={serverId} onChange={(e) => { setServerId(e.target.value); setDeviceId(""); }}>
+            <option value="">—</option>
+            {servers.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {serverId && (
         <label>
@@ -537,7 +540,7 @@ function BindingField({
           <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
             <option value="">—</option>
             {(deviceList.data ?? []).map((d) => (
-              <option key={d.id} value={d.id}>{d.id}</option>
+              <option key={d.id} value={d.id}>{deviceTitle(d.id)}</option>
             ))}
           </select>
         </label>
@@ -545,13 +548,14 @@ function BindingField({
 
       {device && (
         <div className="chips">
-          {device.commands.map((command) => (
+          {controlsOf(device).filter((c) => c.kind === "button").map(({ command, label }) => (
             <button
               key={command}
+              title={command}
               className={action?.command === command && action.ref.deviceId === deviceId ? "chip active" : "chip"}
               onClick={() => chooseCommand(command)}
             >
-              {command}
+              {label}
             </button>
           ))}
         </div>
@@ -583,7 +587,7 @@ function AddPalette({
   page: Page;
   servers: { id: string; name: string }[];
   place: (w: number, h: number) => { x: number; y: number; w: number; h: number };
-  onAdd: (widget: Widget) => void;
+  onAdd: (...widgets: Widget[]) => void;
   onPage: (updater: (page: Page) => Page) => void;
 }) {
   const assetList = useQuery({ queryKey: ["assets"], queryFn: assets.list });
@@ -602,10 +606,16 @@ function AddPalette({
 
   return (
     <div className="add-palette">
-      <h3>Añadir</h3>
+      <h3>Equipos</h3>
+      {serverList.length === 0 && <p className="muted small">Añade primero los equipos de la sala, en la pestaña Equipos.</p>}
+      {serverList.map((server) => (
+        <DevicePalette key={server.id} serverId={server.id} serverName={serverList.length > 1 ? server.name : ""} place={place} onAdd={onAdd} />
+      ))}
+
+      <h3>Adornos</h3>
       <button onClick={() => onAdd({ id: newId(), kind: "label", text: "Etiqueta", ...place(200, 60) })}>+ Etiqueta</button>
 
-      <details open>
+      <details>
         <summary>Iconos AV</summary>
         <div className="icon-grid">
           {avIconIds().map((iconId) => (
@@ -652,6 +662,19 @@ function AddPalette({
         </div>
       </details>
 
+      <h3>En la tablet</h3>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!page.fixed}
+          onChange={(e) => onPage((p) => ({ ...p, fixed: e.target.checked ? undefined : true }))}
+        />
+        Ajustar los botones a cada pantalla
+      </label>
+      <p className="muted small">
+        {page.fixed ? "Se verá tal como lo dibujas, más grande o más pequeño." : "Se mantiene el orden, y lo que está junto sigue junto."}
+      </p>
+
       <h3>Fondo de página</h3>
       <div className="grid2">
         <label>
@@ -686,19 +709,13 @@ function AddPalette({
           ))}
         </div>
       )}
-
-      <h3>Equipos</h3>
-      {serverList.length === 0 && <p className="muted small">Añade primero los equipos de la sala, en la pestaña Equipos.</p>}
-      {serverList.map((server) => (
-        <DevicePalette key={server.id} serverId={server.id} serverName={serverList.length > 1 ? server.name : ""} place={place} onAdd={onAdd} />
-      ))}
     </div>
   );
 }
 
 /**
- * Los controles de equipo nacen del `commands[]` que publica el equipo, nunca de un nombre
- * tecleado a mano: `on` en un equipo puede ser `power_on` en otro, y la API no promete ninguno.
+ * Los controles nacen de lo que publica el equipo, nunca de un nombre tecleado a mano: `on` en un
+ * equipo puede ser `power_on` en otro. Las consultas y los restablecer no salen (ver `controlsOf`).
  */
 function DevicePalette({
   serverId,
@@ -709,7 +726,7 @@ function DevicePalette({
   serverId: string;
   serverName: string;
   place: (w: number, h: number) => { x: number; y: number; w: number; h: number };
-  onAdd: (widget: Widget) => void;
+  onAdd: (...widgets: Widget[]) => void;
 }) {
   const devices = useQuery({ queryKey: ["devices", serverId], queryFn: () => servers2devices(serverId) });
 
@@ -722,45 +739,35 @@ function DevicePalette({
       {serverName && <h4>{serverName}</h4>}
       {devices.data!.map((device) => (
         <div key={device.id} className="device">
-          <strong>{device.id}</strong>
+          <strong>{deviceTitle(device.id)}</strong>
           <span className="muted small"> {describeAddress(device)}</span>
           <div className="chips">
-            {device.commands.map((command) => (
+            {controlsOf(device).length > 1 && (
               <button
-                key={command}
-                className="chip"
-                onClick={() =>
-                  onAdd({ id: newId(), kind: "button", label: command, ref: { serverId, deviceId: device.id }, command, ...place(160, 72) })
-                }
+                className="chip all"
+                onClick={() => {
+                  // Una mesa son varios bloques: uno al lado de otro.
+                  const parts = deviceChunks(device).map(({ controls, title }) => deviceBlock({ serverId, device }, BLOCK_W, controls, title));
+                  const total = parts.length * (BLOCK_W + 32) - 32;
+                  const { x, y } = place(total, Math.max(...parts.map((p) => p.height)));
+                  onAdd(...parts.flatMap((p, i) => p.widgets.map((w) => ({ ...w, x: w.x + Math.max(0, x) + i * (BLOCK_W + 32), y: w.y + Math.max(0, y) }))));
+                }}
               >
-                {command}
-              </button>
-            ))}
-            {device.commands.includes("level") && (
-              <button
-                className="chip slider"
-                onClick={() =>
-                  onAdd({
-                    id: newId(),
-                    kind: "slider",
-                    label: `${device.id} nivel`,
-                    ref: { serverId, deviceId: device.id },
-                    command: "level",
-                    param: "value",
-                    // 0–254 con curva logarítmica es el rango de una carga DALI. La API no
-                    // publica rangos (§7.2), así que se infiere por convención y se declara aquí.
-                    min: 0,
-                    max: 254,
-                    step: 1,
-                    display: "percent",
-                    statusKey: "level",
-                    ...place(260, 90),
-                  })
-                }
-              >
-                slider nivel
+                Todo
               </button>
             )}
+            {controlsOf(device).map((control) => (
+              <button
+                key={control.command}
+                title={control.command}
+                className={control.kind === "slider" ? "chip slider" : "chip"}
+                onClick={() =>
+                  onAdd(controlWidget({ serverId, device }, control, control.kind === "slider" ? place(280, 104) : place(180, 72)))
+                }
+              >
+                {control.label}
+              </button>
+            ))}
           </div>
         </div>
       ))}
@@ -775,6 +782,9 @@ function describeAddress(device: DeviceView): string {
 }
 
 // ---------- utilidades ----------
+
+/** Lo que ocupa de ancho un equipo entero añadido desde la paleta: lo mismo que en un mando de tres columnas. */
+const BLOCK_W = 378;
 
 const servers2devices = (serverId: string) => servers.devices(serverId, true);
 
@@ -793,12 +803,4 @@ function useElementSize<T extends HTMLElement>() {
     return () => observer.disconnect();
   }, []);
   return [ref, size] as const;
-}
-
-export function emptyLayout(name: string): Layout {
-  return {
-    schemaVersion: LAYOUT_SCHEMA_VERSION,
-    name,
-    pages: [{ id: newId(), title: "Principal", columns: 6, canvas: DEFAULT_CANVAS, widgets: [] }],
-  };
 }

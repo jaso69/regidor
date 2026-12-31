@@ -78,3 +78,19 @@ it("a la tablet se le da la dirección de la red, no la de dentro del equipo", (
   expect(tabletBaseUrls({ hostname: "10.0.0.5", origin: "http://10.0.0.5" }, info)).toEqual(["http://10.0.0.5"]);
   expect(tabletBaseUrls({ hostname: "localhost", origin: "http://localhost" })).toEqual([]);
 });
+
+it("en un Android ofrece la aplicación sin gastar el código, y deja seguir en el navegador", async () => {
+  const pairing = fetch;
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => (path === "/regidor.apk" ? new Response(null) : pairing(path, init)));
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14) Chrome/140");
+  open("/p#ABCD2345");
+  const link = await screen.findByRole("link", { name: "Abrir en la aplicación" });
+  expect(link.getAttribute("href")).toBe(`regidor://conectar?dir=${encodeURIComponent(window.location.host)}&codigo=ABCD2345`);
+  expect(codes).toEqual([]);
+  expect(window.location.hash).toBe("#ABCD2345");
+  screen.getByRole("button", { name: /en el navegador/ }).click();
+  await screen.findByText("Mando del aula");
+  expect(codes).toEqual(["ABCD2345"]);
+  expect(window.location.hash).toBe("");
+  vi.restoreAllMocks();
+});

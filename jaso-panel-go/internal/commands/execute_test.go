@@ -281,3 +281,31 @@ func TestUnElementoConActionEjecutaSuComando(t *testing.T) {
 		t.Errorf("comandos = %v, se esperaba el del action de la etiqueta", got)
 	}
 }
+
+func TestElSilencioDeUnFader(t *testing.T) {
+	deps, mock, serverID := montarEjecucion(t)
+	l := panelDePrueba(serverID)
+	ref := &layout.Ref{ServerID: serverID, DeviceID: "luz"}
+	l.Pages[0].Widgets = append(l.Pages[0].Widgets, layout.Widget{ID: "canal", Kind: layout.KindSlider, W: 1, H: 1, Label: "C", Ref: ref, Command: "level",
+		Min: floatPtr(0), Max: floatPtr(1), Step: floatPtr(0.005), Display: "db", Mute: &layout.Mute{On: "off", Off: "on"}})
+	if err := layout.Validar(l); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []layout.Trigger{layout.TriggerMute, layout.TriggerUnmute} {
+		if _, err := EjecutarWidget(context.Background(), l, "canal", Entrada{Gesto: g}, deps); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e := strings.Join(mock.ejecutados(), ","); e != "luz off,luz on" {
+		t.Errorf("ejecutados = %s", e)
+	}
+	n := 0
+	for _, c := range layout.CommandRefsOf(l) {
+		if c.Ref == *ref && (c.Command == "off" || c.Command == "on") {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("la autorización tiene que conocer los dos comandos: %d", n)
+	}
+}

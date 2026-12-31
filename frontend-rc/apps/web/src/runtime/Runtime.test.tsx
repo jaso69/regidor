@@ -277,3 +277,12 @@ describe("WidgetCell — gestos: mantener y soltar", () => {
     expect(execute).toHaveBeenNthCalledWith(2, CREDENTIAL, "arriba", undefined, "release");
   });
 });
+
+describe("WidgetCell — nivel sin valor conocido", () => {
+  it("no dice un valor hasta que se toca", () => {
+    render(cell(slider));
+    expect(screen.getByText("—")).toBeTruthy();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "40" } });
+    expect(screen.getByText("40")).toBeTruthy();
+  });
+});

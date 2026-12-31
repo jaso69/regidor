@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -179,5 +181,21 @@ func TestSistemaSoloConSesion(t *testing.T) {
 	_, cuerpo := a.pedirCrudo("GET", "/api/system", "", map[string]string{"Cookie": a.entrarConPase()})
 	if !strings.Contains(cuerpo, `"integrated":true`) || strings.Contains(cuerpo, "token") {
 		t.Errorf("sistema = %s", cuerpo)
+	}
+}
+
+func TestLaAplicacionSeDaSinSesion(t *testing.T) {
+	ruta := filepath.Join(t.TempDir(), "x.apk")
+	if err := os.WriteFile(ruta, []byte("PK"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := nuevoArnesAjustado(t, time.Second, func(c *config.Config) { c.AppPath = ruta })
+	r, cuerpo := a.pedirCrudo("GET", "/regidor.apk", "", nil)
+	if r.StatusCode != 200 || cuerpo != "PK" || r.Header.Get("Content-Type") != "application/vnd.android.package-archive" {
+		t.Fatalf("%d %q %q", r.StatusCode, r.Header.Get("Content-Type"), cuerpo)
+	}
+	a = nuevoArnesAjustado(t, time.Second, func(*config.Config) {})
+	if r, _ := a.pedirCrudo("GET", "/regidor.apk", "", nil); r.StatusCode != 404 {
+		t.Fatalf("sin aplicación: %d", r.StatusCode)
 	}
 }

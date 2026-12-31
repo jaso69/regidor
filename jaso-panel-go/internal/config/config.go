@@ -59,7 +59,9 @@ type Config struct {
 	// ControlURL y ControlToken unen este panel con el jaso-rc del mismo equipo: se da de alta
 	// solo, y su interfaz de administración se sirve desde aquí, con la sesión del editor.
 	// Vacíos, el panel funciona suelto y los servidores se dan de alta a mano.
-	ControlURL   *url.URL
+	ControlURL *url.URL
+	// AppPath es la aplicación de Android que se da a las tablets. Vacío: no se ofrece.
+	AppPath      string
 	ControlToken string
 
 	// LocalToken lo comparten este servidor y el icono de Regidor en el escritorio: quien está
@@ -101,6 +103,7 @@ func Load(getenv Getenv) (Config, error) {
 	return Config{
 		ControlURL:         control,
 		ControlToken:       tokenControl,
+		AppPath:            strings.TrimSpace(getenv("JASO_PANEL_APP")),
 		LocalToken:         strings.TrimSpace(getenv("JASO_PANEL_LOCAL_TOKEN")),
 		Host:               host,
 		Port:               port,
