@@ -1,0 +1,32 @@
+{
+  "name": "@jaso-panel/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "admin:password": "tsx --env-file-if-exists=../../.env src/cli/set-password.ts",
+    "admin:secret": "tsx src/cli/gen-secret.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@jaso-panel/shared": "*",
+    "better-sqlite3": "^11.7.0",
+    "fastify": "^5.2.0",
+    "undici": "^7.28.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@jaso-panel/mock-jaso-rc": "*",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^4.0.6"
+  }
+}

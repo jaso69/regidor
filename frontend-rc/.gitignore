@@ -1,0 +1,16 @@
+node_modules/
+dist/
+data/
+*.log
+*.pem
+.env
+.env.local
+
+# Repo propio (tiene su .git y su remoto en GitHub): no se anida aquí.
+front-rc/
+
+# Cachés y restos de herramientas
+.vite/
+*.tsbuildinfo
+coverage/
+.npmcache/

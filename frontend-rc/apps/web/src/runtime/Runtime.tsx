@@ -1,0 +1,672 @@
+import {
+  HOLD_MESSAGE_DEFAULT,
+  actionOf,
+  failedSteps,
+  gestureActionsOf,
+  holdMsOf,
+  refKey,
+  refsOfWidget,
+  type DeviceRef,
+  type Page,
+  type StatusSnapshot,
+  type Trigger,
+  type Widget,
+} from "@jaso-panel/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ApiError } from "../api/client.js";
+import { executeWidget, fetchSession, forgetCredential, readCredential } from "../api/panel.js";
+import type { PanelSession } from "../api/types.js";
+import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
+import { AvIcon } from "../icons/av.js";
+import { PairScreen } from "./PairScreen.js";
+import { useDeviceStatus } from "./useDeviceStatus.js";
+import { usePressGesture, type GestureHandlers } from "./usePressGesture.js";
+
+export function Runtime() {
+  const [credential, setCredential] = useState(readCredential);
+
+  const session = useQuery({
+    queryKey: ["panel", credential],
+    queryFn: () => fetchSession(credential!),
+    enabled: credential !== null,
+    retry: false,
+    // El registro de jaso-rc cambia en caliente: un equipo nuevo debe aparecer solo.
+    refetchInterval: 60_000,
+  });
+
+  const desemparejar = useCallback(() => {
+    forgetCredential();
+    setCredential(null);
+  }, []);
+
+  if (credential === null) return <PairScreen onPaired={setCredential} />;
+
+  // Credencial revocada desde el editor, o panel borrado. La tablet vuelve a pedir código.
+  if (session.error instanceof ApiError && session.error.status === 401) {
+    forgetCredential();
+    return <PairScreen onPaired={setCredential} message="Este panel ya no está emparejado." />;
+  }
+
+  if (session.isLoading) return <p className="centered muted">Cargando el panel…</p>;
+  if (session.error) return <p className="centered error">No se puede contactar con el servidor.</p>;
+
+  return <PanelView session={session.data!} credential={credential} onUnauthorized={desemparejar} />;
+}
+
+interface PanelViewProps {
+  session: PanelSession;
+  credential: string;
+  onUnauthorized: () => void;
+}
+
+function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
+  const [pageIndex, setPageIndex] = useState(0);
+  const live = useDeviceStatus(credential, onUnauthorized);
+
+  const page = session.layout.pages[pageIndex] ?? session.layout.pages[0]!;
+  const broken = new Map(session.brokenWidgets.map((p) => [p.widgetId, p.message]));
+
+  // Una tablet emparejada con un token de solo lectura enseña el estado de la sala pero no
+  // deja tocar nada. Decirlo una vez arriba —y no repetir «solo lectura» en cada botón— es la
+  // diferencia entre «este panel es así» y «este botón está roto». Solo cuenta si hay algún
+  // control que explicar: un tablero de puro estado no es «de solo lectura», simplemente no
+  // tiene acciones.
+  const panelReadonly = isPanelReadonly(session);
+
+  // El layout siempre trae ≥1 página (el esquema lo exige), pero una página puede no tener
+  // widgets, y el registro recién instalado puede no tener ninguno en ninguna página. Una
+  // rejilla vacía es una pantalla en blanco delante de quien está en la sala: hay que decir qué
+  // pasa. «Aún no hay controles» (nadie los ha puesto) y «esta pestaña está vacía» (los hay,
+  // pero en otra página) son cosas distintas y se dicen distinto.
+  const layoutHasWidgets = session.layout.pages.some((p) => p.widgets.length > 0);
+
+  return (
+    // En modo lienzo la pantalla es del diseño: el lienzo ocupa todo el alto y el nombre del
+    // layout no se pinta encima (el autor ya pone el suyo dentro), aunque sigue ahí para el
+    // lector de pantalla.
+    <div className={page.canvas ? "runtime canvas-mode" : "runtime"}>
+      <header>
+        <h1 className={page.canvas ? "sr-only" : undefined}>{session.layout.name}</h1>
+        {/* Con el flujo caído lo que se ve en pantalla es del pasado. Hay que decirlo.
+            Mientras se abre no se dice nada: un aviso que parpadea en cada carga no se lee. */}
+        {live.connected === false && <span className="badge warning offline">sin conexión</span>}
+        {session.layout.pages.length > 1 && (
+          <nav className="tabs">
+            {session.layout.pages.map((p, i) => (
+              <button key={p.id} className={i === pageIndex ? "tab active" : "tab"} onClick={() => setPageIndex(i)}>
+                {p.title}
+              </button>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      {panelReadonly && (
+        <p className="banner readonly">
+          Panel de solo lectura: muestra el estado de la sala, pero no permite controlar los equipos.
+        </p>
+      )}
+
+      {page.widgets.length === 0 ? (
+        <div className="empty">
+          {layoutHasWidgets ? (
+            <p className="muted">Esta pestaña todavía no tiene controles.</p>
+          ) : (
+            <>
+              <p>Este panel aún no tiene controles.</p>
+              <p className="muted small">Añádelos desde el editor y aparecerán aquí solos.</p>
+            </>
+          )}
+        </div>
+      ) : (
+        <PageSurface page={page}>
+          {page.widgets.map((widget) => {
+            const statusRef = statusRefOf(widget);
+            return (
+              <WidgetCell
+                key={widget.id}
+                widget={widget}
+                // El modo lienzo posiciona en absoluto (px sobre el lienzo); el de rejilla, por
+                // celdas. La caja la calcula el padre; la celda solo pinta dentro.
+                style={positionStyle(widget, page)}
+                credential={credential}
+                brokenReason={broken.get(widget.id)}
+                readonly={isReadonly(widget, session)}
+                // El motivo de «solo lectura» ya se dijo arriba una vez; no se repite por widget.
+                explainReadonly={!panelReadonly}
+                // El candado es del servidor: un equipo puede estar ocupado porque lo pulsó otra
+                // tablet. Una macro está ocupada si lo está cualquiera de sus equipos; un elemento
+                // con `action`, si lo está el suyo (refsOfWidget ya cuenta el action).
+                busy={refsOfWidget(widget).some((ref) => live.busy.has(refKey(ref)))}
+                snapshot={statusRef ? live.devices.get(refKey(statusRef)) : undefined}
+              />
+            );
+          })}
+        </PageSurface>
+      )}
+    </div>
+  );
+}
+
+/**
+ * La superficie de una página. En **modo rejilla** (`columns`, layout v1) es la rejilla de
+ * siempre. En **modo lienzo** (`page.canvas`) es un lienzo de tamaño fijo escalado uniforme al
+ * viewport de la tablet (letterbox): el fondo y los elementos posicionados en px cuadran a
+ * cualquier resolución. El fondo de página se pinta en ambos.
+ */
+function PageSurface({ page, children }: { page: Page; children: React.ReactNode }) {
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  const bg = backgroundStyle(page.background);
+
+  if (!page.canvas) {
+    return (
+      <main className="grid" style={{ gridTemplateColumns: `repeat(${page.columns}, 1fr)`, ...bg }}>
+        {children}
+      </main>
+    );
+  }
+
+  const { w, h } = page.canvas;
+  // `1` mientras no se ha medido: en el primer pintado no hay tamaño y dividir daría NaN.
+  const scale = size.width > 0 && size.height > 0 ? Math.min(size.width / w, size.height / h) : 1;
+
+  return (
+    <div className="canvas-stage" ref={ref}>
+      <div
+        className="canvas-surface"
+        style={{ width: w, height: h, transform: `translate(-50%, -50%) scale(${scale})`, ...bg }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** La caja de un widget: celda de rejilla, o rectángulo absoluto en px sobre el lienzo. */
+function positionStyle(widget: Widget, page: Page): React.CSSProperties {
+  if (!page.canvas) return { gridColumn: `span ${widget.w}`, gridRow: `span ${widget.h}` };
+  return {
+    position: "absolute",
+    left: widget.x,
+    top: widget.y,
+    width: widget.w,
+    height: widget.h,
+    zIndex: widget.z ?? 0,
+  };
+}
+
+/** El equipo cuyo estado se pinta en esta celda: el suyo, o el de su `action` si es presentacional. */
+function statusRefOf(widget: Widget): DeviceRef | undefined {
+  if ("ref" in widget) return widget.ref;
+  return actionOf(widget)?.ref;
+}
+
+/** Mide su elemento con un `ResizeObserver`. El lienzo se reescala cuando cambia el viewport. */
+function useElementSize<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]!.contentRect;
+      setSize({ width: rect.width, height: rect.height });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** Un token de solo lectura no ejecuta comandos: se esconde la acción en vez de fallar con 403. */
+function isReadonly(widget: Widget, session: PanelSession): boolean {
+  // `refsOfWidget` incluye el equipo del `action` de un elemento presentacional, así que una
+  // etiqueta o un icono con binding también se atenúan si su servidor es de solo lectura.
+  return refsOfWidget(widget).some((ref) => session.capabilities[ref.serverId] === "readonly");
+}
+
+/**
+ * Los widgets que ejecutan algo. Un texto, un espaciador o un estado no tienen acción que negar;
+ * un elemento presentacional cuenta solo si lleva `action` (uno decorativo, no).
+ */
+function isActionable(widget: Widget): boolean {
+  return (
+    widget.kind === "button" ||
+    widget.kind === "slider" ||
+    widget.kind === "macro" ||
+    actionOf(widget) !== undefined ||
+    gestureActionsOf(widget).length > 0
+  );
+}
+
+/**
+ * El panel entero es de solo lectura cuando tiene algún control y todos apuntan a servidores
+ * de solo lectura. Sin controles no es «de solo lectura» —no hay nada que negar—, así que un
+ * tablero de puro estado no dispara el aviso.
+ */
+function isPanelReadonly(session: PanelSession): boolean {
+  let hasActionable = false;
+  for (const page of session.layout.pages) {
+    for (const widget of page.widgets) {
+      if (!isActionable(widget)) continue;
+      hasActionable = true;
+      if (!isReadonly(widget, session)) return false;
+    }
+  }
+  return hasActionable;
+}
+
+interface CellProps {
+  widget: Widget;
+  credential: string;
+  brokenReason: string | undefined;
+  readonly: boolean;
+  explainReadonly: boolean;
+  busy: boolean;
+  snapshot: StatusSnapshot | undefined;
+  /** La caja del widget (celda de rejilla o rectángulo del lienzo), calculada por el padre. */
+  style?: React.CSSProperties;
+}
+
+export function WidgetCell({
+  widget,
+  credential,
+  brokenReason,
+  readonly,
+  explainReadonly,
+  busy,
+  snapshot,
+  style = {},
+}: CellProps) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // El equipo respondió que el fallo es transitorio (502 `retryable`): guardamos el valor
+  // con el que se lanzó para poder reintentar la misma acción sin adivinarlo.
+  const [retry, setRetry] = useState<{ value?: number; trigger?: Trigger } | null>(null);
+  // El aviso de «mantener pulsado»: salta al cumplirse el tiempo, con el dedo aún puesto.
+  const [notice, setNotice] = useState<HoldNoticeState | null>(null);
+
+  /** Ejecuta el widget. Devuelve si salió bien, para que el aviso de `hold` lo cuente. */
+  const run = useCallback(
+    async (value?: number, trigger?: Trigger): Promise<boolean> => {
+      setPending(true);
+      setError(null);
+      setRetry(null);
+      try {
+        const { results } =
+          trigger === undefined
+            ? await executeWidget(credential, widget.id, value)
+            : await executeWidget(credential, widget.id, value, trigger);
+        // Una macro responde 200 aunque algún paso falle: apagó lo que pudo. Se cuenta lo
+        // que no, en vez de callarlo o de fingir que todo salió.
+        const fallidos = failedSteps(results);
+        if (fallidos.length > 0) {
+          setError(`${fallidos.length} de ${results.length} no respondieron: ${fallidos[0]!.error.message}`);
+          return false;
+        }
+        return true;
+      } catch (err) {
+        // Un botón o un slider fallan con 502: no es «error del sistema», es «el equipo no
+        // respondió». Es el fallo más común en producción: un proyector desenchufado.
+        setError(err instanceof ApiError ? err.message : "No se pudo ejecutar.");
+        // El servidor marca `retryable` cuando el equipo puede volver: se ofrece reintentar,
+        // en vez de dejar al operador pulsando a ciegas. No se reintenta solo: encolar detrás
+        // del candado `busy` sin que nadie lo pida duplica comandos.
+        if (err instanceof ApiError && err.retryable) setRetry({ value, trigger });
+        return false;
+      } finally {
+        setPending(false);
+      }
+    },
+    [credential, widget.id],
+  );
+
+  // Gestos (P7): mantener pulsado (grabar un preset) y soltar (parar la cámara). Un hook no
+  // puede ir detrás de los `return` de abajo, así que se monta siempre; sin gestos no se usa.
+  const hold = "hold" in widget ? widget.hold : undefined;
+  const momentary = "release" in widget && widget.release !== undefined;
+  const hasPress = widget.kind === "button" || widget.kind === "macro" || actionOf(widget) !== undefined;
+  const confirmText = "confirm" in widget ? widget.confirm : actionOf(widget)?.confirm;
+
+  const gesture = usePressGesture(
+    { holdMs: hold ? holdMsOf(hold) : undefined, momentary },
+    async (trigger) => {
+      if (trigger === "press") {
+        // Un elemento que solo graba (sin acción de toque): un toque corto no hace nada.
+        if (!hasPress) return;
+        // La confirmación es del toque; mantener ya es un gesto deliberado.
+        if (!momentary && confirmText && !confirm(confirmText)) return;
+        await run();
+        return;
+      }
+      if (trigger === "hold") {
+        navigator.vibrate?.(60);
+        const message = hold?.message || HOLD_MESSAGE_DEFAULT;
+        setNotice({ state: "sending", message });
+        const ok = await run(undefined, "hold");
+        setNotice(ok ? { state: "done", message } : { state: "failed", message: "No se pudo guardar" });
+        return;
+      }
+      await run(undefined, "release");
+    },
+  );
+  const usesGestures = hold !== undefined || momentary;
+
+  /** Atributos del control que se pulsa: gestos si los tiene, el `onClick` de siempre si no. */
+  const pressProps = (onTap: () => void): PressProps =>
+    usesGestures
+      ? {
+          ...gesture.handlers,
+          className: gesture.holding ? "gesture holding" : "gesture",
+          style: hold ? ({ "--hold-ms": `${holdMsOf(hold)}ms` } as React.CSSProperties) : undefined,
+        }
+      : { onClick: onTap };
+
+  const noticeView = notice && <HoldNotice notice={notice} onClose={() => setNotice(null)} />;
+
+  if (widget.kind === "text") {
+    return (
+      <div className={widget.size === "title" ? "cell title" : "cell text"} style={style}>
+        {widget.text}
+      </div>
+    );
+  }
+  if (widget.kind === "spacer") return <div style={style} />;
+  if (widget.kind === "status") return <StatusCell widget={widget} snapshot={snapshot} style={style} />;
+
+  // `busy` sí deshabilita: hay un comando en vuelo sobre ese equipo (lo lanzó esta tablet o
+  // cualquier otra) y el driver lo serializa. Encolar detrás es pedir un comando que tardará.
+  //
+  // Con el dedo puesto en un gesto no se deshabilita: un botón deshabilitado no recibe el
+  // `pointerup`, y el «soltar» que para la cámara no llegaría nunca.
+  const inFlight = (pending || busy) && !gesture.active;
+  const disabled = inFlight || brokenReason !== undefined || readonly;
+  const title = brokenReason ?? (readonly && explainReadonly ? "Este servidor es de solo lectura" : undefined);
+
+  if (widget.kind === "slider") {
+    return (
+      <div className="cell" style={style} title={title}>
+        <label>
+          <Reachable snapshot={snapshot} compact /> {widget.label}
+        </label>
+        <Slider widget={widget} disabled={disabled} snapshot={snapshot} onCommit={run} />
+        {error && (
+          <p className="error small">
+            {error}
+            {retry && (
+              <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
+                Reintentar
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (widget.kind === "button" || widget.kind === "macro") {
+    return (
+      <div className="cell control" style={style} title={title}>
+        <PressButton
+          base="action"
+          disabled={disabled}
+          {...pressProps(() => {
+            if (widget.confirm && !confirm(widget.confirm)) return;
+            void run();
+          })}
+        >
+          {inFlight ? "…" : widget.label}
+        </PressButton>
+        {noticeView}
+        {/* El equipo caído **no** deshabilita el botón: el estado tiene hasta cinco segundos
+            de retraso, y quien está de pie delante de la pantalla sabe más que nosotros. */}
+        <Reachable snapshot={snapshot} compact />
+        {brokenReason && <p className="error small">{brokenReason}</p>}
+        {error && (
+          <p className="error small">
+            {error}
+            {retry && (
+              <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
+                Reintentar
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // Elementos presentacionales de v2 (label/image/icon). El estilo del elemento se funde con la
+  // caja que calculó el padre. Con `action` es un control (se pulsa y ejecuta, con el mismo
+  // andamiaje de busy/readonly/roto/reintento que un botón); sin `action` es pura decoración.
+  const action = actionOf(widget);
+  const boxStyle = { ...style, ...elementStyleToCss("style" in widget ? widget.style : undefined) };
+
+  const content =
+    widget.kind === "image" ? (
+      <img className="element-media" src={assetUrl(widget.assetId)} alt="" style={{ objectFit: widget.fit }} />
+    ) : widget.kind === "icon" ? (
+      <AvIcon id={widget.iconId} className="element-media" size="100%" />
+    ) : (
+      <span className="element-label">{widget.text}</span>
+    );
+
+  if (!action && !usesGestures) {
+    return (
+      <div className={`element ${widget.kind}`} style={boxStyle} title={title}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`element ${widget.kind} bound`} style={boxStyle} title={title}>
+      <PressButton
+        base="element-button"
+        disabled={disabled}
+        {...pressProps(() => {
+          if (action?.confirm && !confirm(action.confirm)) return;
+          void run();
+        })}
+      >
+        {content}
+      </PressButton>
+      {noticeView}
+      {brokenReason && <p className="error small">{brokenReason}</p>}
+      {error && (
+        <p className="error small">
+          {error}
+          {retry && (
+            <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
+              Reintentar
+            </button>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type PressProps = Partial<GestureHandlers> & { className?: string; style?: React.CSSProperties };
+
+/** El botón de un control, con gestos o con `onClick`. `base` es su clase de siempre. */
+function PressButton({
+  base,
+  className,
+  children,
+  ...rest
+}: PressProps & { base: string; disabled: boolean; children: React.ReactNode }) {
+  return (
+    <button className={className ? `${base} ${className}` : base} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+type HoldNoticeState = { state: "sending" | "done" | "failed"; message: string };
+
+/** Lo que tarda en cerrarse solo el aviso cuando salió bien. Un fallo se queda hasta que se cierra. */
+const HOLD_NOTICE_MS = 2500;
+
+/**
+ * El aviso de «mantener pulsado». Salta en cuanto se cumple el tiempo —con el dedo aún puesto—
+ * porque es lo que le dice a quien lo mantiene que ya puede soltar; después confirma lo que
+ * contestó el equipo, o dice que falló.
+ *
+ * Va en un portal sobre `body`: el lienzo se escala con `transform`, y dentro de un ancestro
+ * transformado un `position: fixed` deja de ser relativo a la pantalla.
+ */
+function HoldNotice({ notice, onClose }: { notice: HoldNoticeState; onClose: () => void }) {
+  useEffect(() => {
+    if (notice.state !== "done") return;
+    const timer = setTimeout(onClose, HOLD_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice.state, onClose]);
+
+  return createPortal(
+    <div className="hold-notice-backdrop" onClick={notice.state === "sending" ? undefined : onClose}>
+      <div className={`hold-notice ${notice.state}`} role={notice.state === "failed" ? "alert" : "status"}>
+        <span className="hold-notice-mark" aria-hidden="true">
+          {notice.state === "done" ? "✓" : notice.state === "failed" ? "!" : "…"}
+        </span>
+        <strong>{notice.message}</strong>
+        {notice.state === "sending" && <span className="muted small">Ya puedes soltar</span>}
+        {notice.state === "failed" && <span className="muted small">El equipo no lo confirmó. Inténtalo de nuevo.</span>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * `reachable` es la única clave de `status` que ponen todos los drivers (§4.4), y por eso
+ * es la única que se pinta con forma propia. El resto del mapa es abierto y se muestra tal
+ * cual: un driver nuevo traerá claves que hoy no existen y deben aparecer igual.
+ */
+function StatusCell({
+  widget,
+  snapshot,
+  style,
+}: {
+  widget: Extract<Widget, { kind: "status" }>;
+  snapshot: StatusSnapshot | undefined;
+  style: React.CSSProperties;
+}) {
+  const entries = visibleEntries(snapshot, widget.keys);
+  const motivo = typeof snapshot?.status?.["error"] === "string" ? snapshot.status["error"] : undefined;
+
+  return (
+    <div className="cell status" style={style}>
+      <div className="status-head">
+        <span className="muted">{widget.label ?? widget.ref.deviceId}</span>
+        <Reachable snapshot={snapshot} />
+      </div>
+
+      {/* «No pude preguntar» y «pregunté y está caído» son cosas distintas, y se dicen distinto. */}
+      {snapshot?.error && <p className="error small">{snapshot.error.message}</p>}
+      {motivo && <p className="muted small">{motivo}</p>}
+
+      {entries.length > 0 && (
+        <dl className="status-map">
+          {entries.map(([key, value]) => (
+            <Fragment key={key}>
+              <dt className="muted small">{key}</dt>
+              <dd className="small">{formatValue(value)}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function Reachable({ snapshot, compact = false }: { snapshot: StatusSnapshot | undefined; compact?: boolean }) {
+  // Todavía no se sabe nada de este equipo: no se afirma que esté bien ni que esté mal.
+  if (!snapshot || snapshot.at === 0) {
+    return compact ? null : <span className="badge muted">sin datos</span>;
+  }
+  if (snapshot.error) {
+    return compact ? (
+      <span className="dot bad" title={snapshot.error.message} />
+    ) : (
+      <span className="badge bad">sin contacto</span>
+    );
+  }
+
+  const reachable = snapshot.status?.reachable;
+  if (reachable === undefined) return compact ? null : <span className="badge muted">sin datos</span>;
+
+  if (compact) return reachable ? null : <span className="dot bad" title="El equipo no responde" />;
+  return <span className={reachable ? "badge ok" : "badge bad"}>{reachable ? "en línea" : "no responde"}</span>;
+}
+
+/** `reachable` y `error` ya se pintan aparte; el resto del mapa va tal cual, en su orden. */
+function visibleEntries(snapshot: StatusSnapshot | undefined, keys: string[] | undefined): [string, unknown][] {
+  const status = snapshot?.status;
+  if (!status) return [];
+
+  const shown = (keys ?? Object.keys(status)).filter((key) => key !== "reachable" && key !== "error");
+  return shown.filter((key) => key in status).map((key) => [key, status[key]]);
+}
+
+function formatValue(value: unknown): string {
+  if (typeof value === "boolean") return value ? "sí" : "no";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  return JSON.stringify(value);
+}
+
+function Slider({
+  widget,
+  disabled,
+  snapshot,
+  onCommit,
+}: {
+  widget: Extract<Widget, { kind: "slider" }>;
+  disabled: boolean;
+  snapshot: StatusSnapshot | undefined;
+  onCommit: (value: number) => void;
+}) {
+  // El valor que el equipo dice tener ahora mismo, si el editor declaró dónde publicarlo.
+  const live = liveValue(widget, snapshot);
+
+  // El valor que el dedo eligió, hasta que el equipo confirme otro. Es «pegajoso»: no se
+  // suelta al soltar el dedo —eso haría saltar el mando al valor viejo durante los segundos
+  // que tarda el siguiente sondeo—, sino cuando llega una lectura nueva. Y cuando llega, es
+  // ya la que este comando provocó, así que no hay salto. Una lectura que la mueva otra
+  // tablet, o el mando físico de la pared, también la suelta: el slider sigue a la verdad.
+  const [local, setLocal] = useState<number | null>(null);
+  useEffect(() => setLocal(null), [live]);
+
+  const value = local ?? live ?? widget.min;
+  const shown =
+    widget.display === "percent" ? `${Math.round(((value - widget.min) / (widget.max - widget.min)) * 100)}%` : value;
+
+  return (
+    <>
+      <input
+        type="range"
+        min={widget.min}
+        max={widget.max}
+        step={widget.step}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => setLocal(Number(e.target.value))}
+        // Al soltar, no en cada píxel: arrastrar un slider dispararía cien comandos sobre
+        // un socket que los serializa, y el equipo tardaría minutos en alcanzarlos.
+        onPointerUp={() => onCommit(value)}
+        onKeyUp={() => onCommit(value)}
+      />
+      <span className="muted small">{shown}</span>
+    </>
+  );
+}
+
+/** El valor actual del equipo según su `status`, acotado al rango del slider. `null` si no se sabe. */
+function liveValue(widget: Extract<Widget, { kind: "slider" }>, snapshot: StatusSnapshot | undefined): number | null {
+  if (!widget.statusKey || snapshot?.status == null) return null;
+  const raw = snapshot.status[widget.statusKey];
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  return Math.min(widget.max, Math.max(widget.min, raw));
+}
