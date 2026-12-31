@@ -1,0 +1,46 @@
+{{define "content"}}
+<p><a href="/ui/gateways" class="back">← Pasarelas</a></p>
+<h1>{{if .IsNew}}Nueva pasarela{{else}}Editar {{.Form.ID}}{{end}}</h1>
+
+{{if .Error}}<div class="err banner">✗ {{.Error}}</div>{{end}}
+
+{{if not .Drivers}}
+<div class="err banner">
+  No hay drivers de pasarela registrados. Falta importar uno (p. ej.
+  <code>lunatone-dali2</code>) en el binario.
+</div>
+{{end}}
+
+<form method="post" action="{{.Action}}" class="card form">
+  <label>ID
+    <input name="id" value="{{.Form.ID}}" {{if not .IsNew}}readonly{{end}} required
+           placeholder="p.ej. dali-planta1">
+  </label>
+
+  <label>Driver de pasarela
+    <select name="driver" required>
+      {{range .Drivers}}<option value="{{.}}" {{if eq . $.Form.Driver}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+
+  <div class="row">
+    <label>Host
+      <input name="host" value="{{.Form.Network.Host}}" required placeholder="192.168.1.80">
+    </label>
+    <label>Puerto
+      <input name="port" type="number" min="1" max="65535"
+             value="{{if .Form.Network.Port}}{{.Form.Network.Port}}{{end}}" required placeholder="80">
+    </label>
+  </div>
+
+  <label>Timeout (ms)
+    <input name="timeout_ms" type="number" min="0"
+           value="{{if .Form.Network.TimeoutMS}}{{.Form.Network.TimeoutMS}}{{end}}" placeholder="2000">
+  </label>
+
+  <div class="btns">
+    <button type="submit">{{if .IsNew}}Crear pasarela{{else}}Guardar cambios{{end}}</button>
+    <a href="/ui/gateways" class="btn-secondary">Cancelar</a>
+  </div>
+</form>
+{{end}}

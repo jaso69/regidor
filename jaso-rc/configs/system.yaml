@@ -1,0 +1,51 @@
+# Configuración de nuestro propio sistema.
+system:
+  http:
+    # En producción, escucha en la IP concreta de la LAN y no en 0.0.0.0, para no
+    # exponer el servicio en interfaces donde no pinta nada (VPN, red de gestión).
+    listen: "0.0.0.0"
+    port: 8080
+
+    # Lista blanca de redes desde las que se aceptan peticiones (API y UI).
+    # Vacía = sin restricción; el sistema avisa al arrancar.
+    # allow_cidrs:
+    #   - "192.168.1.0/24"   # la LAN de los paneles AV
+    #   - "127.0.0.1/32"     # la propia máquina
+
+    # HTTPS. Con esto configurado el binario sirve solo TLS: no abre ningún
+    # puerto en claro. Genera un par autofirmado con:
+    #
+    #   jaso-rc -gen-cert "192.168.1.10,jaso-rc.local"
+    #
+    # Sin esto, los tokens y la cookie de sesión viajan en claro por la red.
+    # tls:
+    #   cert_file: "configs/tls-cert.pem"
+    #   key_file: "configs/tls-key.pem"
+
+  # Tokens de acceso a /api (paneles e integraciones). Solo se guarda el SHA-256
+  # del token: quien lea este fichero no obtiene acceso. Genera uno con:
+  #
+  #   jaso-rc -gen-token "panel-sala-1"
+  #
+  # Da un token distinto a cada panel, para poder revocar uno sin tocar los demás.
+  # Sin tokens, la API rechaza todas las peticiones.
+  # La UI (/ui) no usa estos tokens: tiene su propia sesión (ver más abajo).
+  api:
+    tokens: []
+    #   - name: "panel-1"
+    #     sha256: "..."
+    #   - name: "cartelera-vestibulo"
+    #     sha256: "..."
+    #     readonly: true     # solo consulta estado, no ejecuta comandos
+
+  # Acceso a la UI de administración (personas). Genera el hash con:
+  #
+  #   jaso-rc -gen-password
+  #
+  # Vacío = la UI no pide contraseña, y se avisa al arrancar.
+  ui:
+    password_hash: ""
+    # session_ttl: "12h"   # opcional; lo que dura la sesión desde el login
+
+
+  log_level: "info"

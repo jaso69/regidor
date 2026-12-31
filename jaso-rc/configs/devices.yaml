@@ -1,0 +1,102 @@
+# Equipos a controlar. Gestionado por jaso-rc (UI de administración).
+devices:
+    - id: equipo-demo
+      driver: generic-tcp
+      network:
+        host: 127.0.0.1
+        port: 9000
+        transport: tcp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        input_hdmi1: "INPUT HDMI1\r"
+        power_off: "PWR OFF\r"
+        power_on: "PWR ON\r"
+    - id: proy
+      driver: pjlink
+      network:
+        host: 192.168.1.50
+        port: 4000
+        transport: tcp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        input_hdmi1: INPT 31
+        power_off: POWR 0
+        power_on: POWR 1
+    - id: test
+      driver: generic-tcp
+      network:
+        host: 192.168.1.50
+        port: 25
+        transport: tcp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        ssss: sss
+    - id: epson
+      driver: pjlink
+      network:
+        host: 192.168.1.50
+        port: 4352
+        transport: tcp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        input_hdmi1: INPT 31
+        power_off: POWR 0
+        power_on: POWR 1
+    - id: monitor
+      driver: philips-sicp
+      network:
+        host: 192.168.1.50
+        port: 5000
+        transport: tcp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        backlight_off: 72 01
+        backlight_on: 72 00
+        input_displayport1: AC 0A
+        input_hdmi1: AC 0D
+        input_hdmi2: AC 06
+        input_hdmi3: AC 0F
+        input_mediaplayer: AC 16
+        power_off: 18 01
+        power_on: 18 02
+        volume_mute_off: 47 00
+        volume_mute_on: 47 01
+    - id: monitor2
+      driver: philips-sicp
+      network:
+        host: 192.168.1.51
+        port: 5000
+        transport: tcp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        backlight_off: 72 01
+        backlight_on: 72 00
+        input_displayport1: AC 0A
+        input_hdmi1: AC 0D
+        input_hdmi2: AC 06
+        input_hdmi3: AC 0F
+        input_mediaplayer: AC 16
+        power_off: 18 01
+        power_on: 18 02
+        volume_mute_off: 47 00
+        volume_mute_on: 47 01
+    - id: midas
+      driver: midas-x32
+      network:
+        host: 192.168.1.53
+        port: 10023
+        transport: udp
+        timeout_ms: 2000
+        password: ""
+      commands:
+        ch1_fader: /ch/01/mix/fader f:%v
+        ch1_mute_off: /ch/01/mix/on i:1
+        ch1_mute_on: /ch/01/mix/on i:0
+        main_fader: /main/st/mix/fader f:%v
+        main_mute_off: /main/st/mix/on i:1

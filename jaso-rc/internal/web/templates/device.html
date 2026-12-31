@@ -1,0 +1,48 @@
+{{define "content"}}
+<p><a href="/ui/devices" class="back">← Equipos</a></p>
+<div class="head-row">
+  <h1>{{.Device.ID}}</h1>
+  <div class="btns">
+    <a href="/ui/devices/{{.Device.ID}}/edit" class="btn-link">Editar</a>
+    <form method="post" action="/ui/devices/{{.Device.ID}}/delete"
+          data-confirm="Se eliminará el equipo {{.Device.ID}} y dejarán de publicarse sus endpoints."
+          data-confirm-ok="Eliminar" style="display:inline">
+      <button type="submit" class="btn-danger">Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="cards">
+  <section class="card">
+    <h2>{{if .Device.Gateway}}Carga DALI{{else}}Red{{end}}</h2>
+    <dl>
+      <dt>Driver</dt><dd><code>{{.Device.Driver}}</code></dd>
+      {{if .Device.Gateway}}
+      <dt>Pasarela</dt><dd>{{.Device.Gateway}}</dd>
+      <dt>Destino</dt><dd><code>{{.Device.Location}}</code></dd>
+      {{else}}
+      <dt>Host</dt><dd>{{.Device.Host}}</dd>
+      <dt>Puerto</dt><dd>{{.Device.Port}}</dd>
+      {{end}}
+      <dt>Estado</dt>
+      <dd>
+        <span hx-get="/ui/devices/{{.Device.ID}}/status" hx-trigger="load, every 10s" hx-swap="innerHTML">
+          <span class="badge badge-unknown">…</span>
+        </span>
+      </dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Comandos</h2>
+    <p class="muted">Pulsa para ejecutar contra el equipo.</p>
+    <div class="btns">
+      {{range .Device.Commands}}
+      <button hx-post="/ui/devices/{{$.Device.ID}}/commands/{{.}}"
+              hx-target="#cmd-result" hx-swap="innerHTML">{{.}}</button>
+      {{end}}
+    </div>
+    <div id="cmd-result" class="result"></div>
+  </section>
+</div>
+{{end}}

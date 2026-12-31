@@ -1,0 +1,97 @@
+{{define "status-badge"}}
+{{if .Reachable}}<span class="badge badge-ok">Accesible</span>{{else}}<span class="badge badge-bad">Sin conexión</span>{{end}}
+{{end}}
+
+{{define "cmd-result"}}
+{{if .OK}}<div class="ok">✓ {{.Command}} ejecutado{{if .Raw}} · respuesta: <code>{{.Raw}}</code>{{end}}</div>{{else}}<div class="err">✗ {{.Command}}: {{.Error}}</div>{{end}}
+{{end}}
+
+{{/* macro-run: estado de la última ejecución de una macro. Mientras la macro
+     sigue viva, el propio fragmento pide el siguiente refresco (.Polling); cuando
+     termina, el HTML que llega ya no trae el disparador y el sondeo se para solo. */}}
+{{define "macro-run"}}
+{{if .Polling}}<span hx-get="/ui/macros/{{.MacroID}}/status" hx-trigger="every 1s" hx-target="#run-{{.MacroID}}" hx-swap="innerHTML">{{end}}
+{{if not .Run}}
+  <span class="muted">nunca ejecutada</span>
+{{else if eq .Run.Status "running"}}
+  <span class="badge badge-unknown">Ejecutando… {{len .Run.Steps}} paso(s)</span>
+{{else if eq .Run.Status "ok"}}
+  <span class="badge badge-ok">✓ Correcta</span>
+{{else}}
+  <span class="badge badge-bad">{{if eq .Run.Status "aborted"}}✗ Cortada{{else}}✗ Con fallos{{end}}</span>
+  <ul class="run-errors">
+    {{range .Failed}}<li>{{.}}</li>{{end}}
+  </ul>
+{{end}}
+{{if .Polling}}</span>{{end}}
+{{end}}
+
+{{/* --- Cascada del catálogo de productos (tipo → marca → modelo) --- */}}
+
+{{/* driver-select: selector principal de driver. Cada opción declara su tipo
+     (data-kind: network|serial|dali), que decide qué campos muestra el formulario,
+     y si direcciona el equipo con un id de display (data-monitor-id).
+     Se reutiliza en el alta (inline) y en cat-apply (swap OOB con .DriverOOB). */}}
+{{define "driver-select"}}
+<select name="driver" id="driver-select"{{if .DriverOOB}} hx-swap-oob="true"{{end}} hx-get="/ui/driver-catalog" hx-trigger="change" hx-target="#catalog" hx-swap="innerHTML">
+  {{$sel := .DriverSelected}}{{range .DriverOptions}}<option value="{{.Name}}" data-kind="{{.Kind}}" data-monitor-id="{{if .UsesMonitorID}}1{{end}}"{{if eq .Name $sel}} selected{{end}}>{{.Name}}</option>{{end}}
+</select>
+{{end}}
+
+{{/* cat-brands: respuesta al cambio de "Tipo". Contenido → #cat-brand. En modo
+     genérico solo limpia marca/modelo; el driver se elige en el selector principal. */}}
+{{define "cat-brands"}}
+{{if .Generic}}
+  <p class="muted">Modo genérico: elige el driver abajo.</p>
+  <div id="cat-model" hx-swap-oob="true"></div>
+{{else}}
+  <label>Marca
+    <select name="brand" hx-get="/ui/catalog/models" hx-include="[name='category']" hx-target="#cat-model" hx-swap="innerHTML" hx-trigger="change">
+      <option value="">— Elegir marca —</option>
+      {{range .Brands}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <div id="cat-model" hx-swap-oob="true"></div>
+{{end}}
+{{end}}
+
+{{/* cat-models: respuesta al cambio de "Marca". Contenido → #cat-model. */}}
+{{define "cat-models"}}
+<label>Modelo
+  <select name="model" hx-get="/ui/catalog/apply" hx-include="[name='category'], [name='brand']" hx-target="#cat-driver-note" hx-swap="innerHTML" hx-trigger="change">
+    <option value="">— Elegir modelo —</option>
+    {{range .Models}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+  </select>
+</label>
+<div id="cat-driver-note" class="muted"></div>
+{{end}}
+
+{{/* cat-model-cleared: se deselecciona el modelo. Contenido → #cat-driver-note. */}}
+{{define "cat-model-cleared"}}{{end}}
+
+{{/* cat-apply: se elige un modelo. Nota → #cat-driver-note; el driver se fija en el
+     selector principal y el resto se prerellena por OOB. */}}
+{{define "cat-apply"}}
+Driver <strong>{{.Driver}}</strong> (deducido del modelo {{.ModelLabel}}).
+{{template "driver-select" .}}
+<input id="port" name="port" type="number" min="1" max="65535" value="{{.Port}}" required hx-swap-oob="true">
+<select id="transport" name="transport" hx-swap-oob="true">
+  <option value="tcp" {{if eq .Transport "tcp"}}selected{{end}}>tcp</option>
+  <option value="udp" {{if eq .Transport "udp"}}selected{{end}}>udp</option>
+</select>
+<input type="hidden" id="persistent" name="persistent" value="{{if .Persistent}}1{{end}}" hx-swap-oob="true">
+<textarea id="commands" name="commands" rows="6" placeholder="power_on: PWR ON\r" hx-swap-oob="true">{{.CommandsText}}</textarea>
+<div id="catalog" class="catalog" hx-swap-oob="true">{{template "driver-catalog" .CatalogData}}</div>
+{{end}}
+
+{{define "driver-catalog"}}
+{{if .Catalog}}
+<p class="muted">Comandos disponibles — pulsa para añadir los que necesites:</p>
+<div class="chips">
+  {{range .Catalog}}<button type="button" class="chip" data-name="{{.Name}}" data-value="{{.Value}}" title="{{.Description}}">+ {{.Name}}</button>
+  {{end}}
+</div>
+{{else}}
+<p class="muted">Este driver no publica comandos predefinidos: escríbelos abajo (<code>nombre: texto a enviar</code>).</p>
+{{end}}
+{{end}}

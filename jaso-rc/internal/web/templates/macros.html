@@ -1,0 +1,55 @@
+{{define "content"}}
+<div class="head-row">
+  <h1>Macros</h1>
+  <a href="/ui/macros/new" class="btn-link">+ Nueva macro</a>
+</div>
+<p class="muted">
+  Una macro es una secuencia de comandos sobre varios equipos («encender sala»:
+  proyector encendido, pantalla abajo, audio sin mute) que se dispara con una sola
+  llamada. Un panel externo la lanza con
+  <code>POST /api/macros/&lt;id&gt;/run</code> y consulta cómo va en
+  <code>/api/macros/&lt;id&gt;/status</code>. {{len .Macros}} macro(s) configurada(s).
+</p>
+
+{{if .Macros}}
+<table class="grid">
+  <thead>
+    <tr><th>Macro</th><th>Pasos</th><th>Si falla</th><th>Última ejecución</th><th></th></tr>
+  </thead>
+  <tbody>
+    {{range .Macros}}
+    <tr>
+      <td>
+        <strong>{{.Name}}</strong>
+        {{if ne .Name .ID}}<br><code class="muted">{{.ID}}</code>{{end}}
+      </td>
+      <td>{{.Steps}}</td>
+      <td><code>{{.OnError}}</code></td>
+      <td>
+        {{/* El fragmento se pide al cargar y, si la macro está corriendo, él mismo
+             se refresca hasta terminar (ver "macro-run" en partials). */}}
+        <span id="run-{{.ID}}" hx-get="/ui/macros/{{.ID}}/status" hx-trigger="load" hx-swap="innerHTML">
+          <span class="badge badge-unknown">…</span>
+        </span>
+      </td>
+      <td class="actions">
+        <button hx-post="/ui/macros/{{.ID}}/run"
+                hx-target="#run-{{.ID}}" hx-swap="innerHTML">Ejecutar</button>
+        <a href="/ui/macros/{{.ID}}/edit" class="btn-secondary">Editar</a>
+        <form method="post" action="/ui/macros/{{.ID}}/delete"
+              data-confirm="Se borrará la macro {{.ID}}."
+              data-confirm-ok="Borrar">
+          <button type="submit" class="btn-danger">Borrar</button>
+        </form>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="muted">
+  No hay macros todavía. <a href="/ui/macros/new">Crea una</a> para tener un botón
+  «encender sala» que un frontend dispare con un solo endpoint.
+</p>
+{{end}}
+{{end}}

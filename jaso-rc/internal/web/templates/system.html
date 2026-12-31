@@ -1,0 +1,63 @@
+{{define "content"}}
+<h1>Sistema</h1>
+
+{{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
+{{if .OK}}<div class="banner banner-ok">{{.OK}}</div>{{end}}
+
+<div class="cards">
+  <section class="card">
+    <h2>HTTP</h2>
+    <dl>
+      <dt>Escucha</dt><dd>{{.System.HTTP.Listen}}</dd>
+      <dt>Puerto</dt><dd>{{.System.HTTP.Port}}</dd>
+      <dt>Nivel de log</dt><dd>{{.System.LogLevel}}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Drivers disponibles</h2>
+    <ul>
+      {{range .Drivers}}<li><code>{{.}}</code></li>{{end}}
+    </ul>
+  </section>
+</div>
+<p class="muted">Configuración del sistema en modo lectura (se edita en <code>system.yaml</code>).</p>
+
+<section class="card">
+  <h2>Copia de seguridad</h2>
+  <p class="muted">
+    La copia incluye <strong>pasarelas, equipos y catálogo de productos</strong>: todo lo que
+    se administra desde esta UI. No incluye <code>system.yaml</code>, que describe esta máquina
+    (escucha, puerto, log) y no el montaje.
+  </p>
+  <div class="btns">
+    <a href="/ui/system/backup" class="btn-link">Descargar copia</a>
+  </div>
+
+  <h3 class="sub">Restaurar copia</h3>
+  <p class="muted">
+    Sustituye la configuración actual por la del fichero. Se valida entera antes de aplicarse:
+    si la copia es inválida, no se toca nada. Los equipos y pasarelas actuales se
+    <strong>pierden</strong>.
+  </p>
+  <form method="post" action="/ui/system/restore" enctype="multipart/form-data" class="inline-form"
+        data-confirm="Los equipos y pasarelas actuales se sustituirán por los de la copia. Se perderá lo que no esté en el fichero."
+        data-confirm-ok="Restaurar">
+    <input type="file" name="backup" accept=".yaml,.yml" required>
+    <button type="submit" class="btn-link">Restaurar</button>
+  </form>
+</section>
+
+<section class="card card-danger">
+  <h2>Zona peligrosa</h2>
+  <p class="muted">
+    <strong>Reset del sistema</strong>: borra <strong>todos los equipos y todas las pasarelas</strong>,
+    y deja la instalación vacía. Sus endpoints dejan de publicarse de inmediato. El catálogo de
+    productos se conserva. No se puede deshacer: descarga antes una copia.
+  </p>
+  <form method="post" action="/ui/system/reset"
+        data-confirm="Se borrarán todos los equipos y todas las pasarelas. Esta acción no se puede deshacer."
+        data-confirm-ok="Borrar todo">
+    <button type="submit" class="btn-danger">Borrar equipos y pasarelas</button>
+  </form>
+</section>
+{{end}}

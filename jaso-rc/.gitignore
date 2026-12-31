@@ -1,0 +1,16 @@
+# Binarios compilados
+/jaso-rc
+/bin/
+
+# Configuración local con datos reales (usar configs/*.yaml como plantilla)
+/configs/*.local.yaml
+
+# Certificado y clave TLS (los genera `jaso-rc -gen-cert`). La clave privada
+# permite suplantar al servidor: nunca debe entrar en el repositorio.
+*.pem
+*.key
+*.crt
+
+# Artefactos de Go
+*.test
+*.out

@@ -1,0 +1,26 @@
+{{define "login"}}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jaso-rc · Entrar</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-page">
+  <main class="login-box">
+    <div class="brand">jaso-rc</div>
+    <p class="muted">Control de equipos AV</p>
+
+    {{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
+
+    <form class="form" method="post" action="/login">
+      <input type="hidden" name="next" value="{{.Next}}">
+      <label>
+        Contraseña
+        <input type="password" name="password" autocomplete="current-password" autofocus required>
+      </label>
+      <button type="submit">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>{{end}}

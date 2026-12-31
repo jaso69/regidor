@@ -1,0 +1,38 @@
+# Configuración de la máquina, para el despliegue con systemd.
+# Se instala en /etc/jaso-rc/system.yaml y NO la reescribe la aplicación.
+#
+# Los equipos, pasarelas y catálogo viven aparte, en /var/lib/jaso-rc/, porque sí
+# los reescribe la UI.
+system:
+  http:
+    # La IP concreta de la LAN, no 0.0.0.0: así el servicio no aparece en
+    # interfaces donde no pinta nada (VPN, red de gestión).
+    listen: "0.0.0.0"
+    # El 443 funciona sin ser root gracias a AmbientCapabilities en la unidad.
+    port: 443
+
+    # IMPRESCINDIBLE en producción: desde qué redes se aceptan peticiones (API y
+    # UI). Vacío = cualquiera que alcance el puerto, y se avisa al arrancar.
+    allow_cidrs:
+      - "192.168.1.0/24"   # ← ajusta a la LAN de los paneles
+      - "127.0.0.1/32"
+
+    # Lo genera install.sh, o a mano:
+    #   jaso-rc -gen-cert "192.168.1.10,jaso-rc.local" \
+    #     -cert-out /etc/jaso-rc/tls-cert.pem -key-out /etc/jaso-rc/tls-key.pem
+    tls:
+      cert_file: "/etc/jaso-rc/tls-cert.pem"
+      key_file: "/etc/jaso-rc/tls-key.pem"
+
+  # Un token por panel, para poder revocar uno sin tocar los demás.
+  #   jaso-rc -gen-token "panel-sala-1"
+  api:
+    tokens: []
+
+  # Contraseña de administrador de la UI.
+  #   jaso-rc -gen-password
+  ui:
+    password_hash: ""
+    # session_ttl: "12h"
+
+  log_level: "info"

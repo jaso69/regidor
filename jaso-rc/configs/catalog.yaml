@@ -1,0 +1,472 @@
+# Base de datos de productos (tipo → marca → modelo → driver).
+# Gestionada por jaso-rc. Editable en caliente.
+#
+# Cada modelo fija el driver y unos valores por defecto (puerto, transporte y
+# comandos) que prerellenan el formulario de alta de equipos. El integrador solo
+# tiene que indicar el host (IP) del equipo concreto.
+categories:
+  - id: proyector
+    label: Proyector
+    brands:
+      - id: nec
+        label: NEC
+        models:
+          - id: np-pa653u
+            label: NP-PA653U
+            driver: pjlink
+            defaults:
+              port: 4352
+              transport: tcp
+              commands:
+                power_on: "POWR 1"
+                power_off: "POWR 0"
+                input_hdmi1: "INPT 31"
+                input_hdmi2: "INPT 32"
+                mute_on: "AVMT 31"
+                mute_off: "AVMT 30"
+      - id: barco
+        label: Barco
+        models:
+          - id: g62-w11
+            label: G62-W11
+            driver: pjlink
+            defaults:
+              port: 4352
+              transport: tcp
+              commands:
+                power_on: "POWR 1"
+                power_off: "POWR 0"
+                input_hdmi1: "INPT 31"
+      - id: epson
+        label: Epson
+        models:
+          - id: eb-pu2010w
+            label: EB-PU2010W
+            driver: pjlink
+            defaults:
+              port: 4352
+              transport: tcp
+              commands:
+                power_on: "POWR 1"
+                power_off: "POWR 0"
+                input_hdmi1: "INPT 31"
+      - id: generico-pjlink
+        label: Genérico (PJLink)
+        # Cualquier proyector que hable PJLink Clase 1 (Epson, NEC, Panasonic,
+        # Sony, Christie, Optoma, ViewSonic, Hitachi…). Solo hay que dar de alta
+        # la IP. El valor de cada comando es el cuerpo PJLink; el driver añade el
+        # marco "%1…\r" y la autenticación.
+        #
+        # Códigos de entrada (INPT): primer dígito = tipo (1=RGB, 2=vídeo,
+        # 3=digital/HDMI, 4=almacenamiento, 5=red), segundo = nº de conector.
+        # Algunos proyectores mapean sus dos HDMI como 31/32 y otros como 31/33:
+        # confírmalo en la sala con input_query.
+        models:
+          - id: pjlink-clase1
+            label: PJLink Clase 1
+            driver: pjlink
+            defaults:
+              port: 4352
+              transport: tcp
+              commands:
+                power_on: "POWR 1"
+                power_off: "POWR 0"
+                power_query: "POWR ?"
+                input_rgb1: "INPT 11"
+                input_rgb2: "INPT 12"
+                input_video1: "INPT 21"
+                input_hdmi1: "INPT 31"
+                input_hdmi2: "INPT 32"
+                input_digital3: "INPT 33"
+                input_network1: "INPT 51"
+                input_query: "INPT ?"
+                mute_av_on: "AVMT 31"
+                mute_av_off: "AVMT 30"
+                mute_video_on: "AVMT 11"
+                mute_video_off: "AVMT 10"
+                mute_audio_on: "AVMT 21"
+                mute_audio_off: "AVMT 20"
+                mute_query: "AVMT ?"
+                error_query: "ERST ?"
+                lamp_query: "LAMP ?"
+                name_query: "NAME ?"
+                manufacturer: "INF1 ?"
+                model_query: "INF2 ?"
+                class_query: "CLSS ?"
+
+  - id: monitor
+    label: Monitor / Display
+    brands:
+      - id: lg
+        label: LG
+        models:
+          - id: 55uh5f
+            label: 55UH5F-H
+            driver: generic-tcp
+            defaults:
+              port: 9761
+              transport: tcp
+              commands:
+                power_on: "ka 01 01\r"
+                power_off: "ka 01 00\r"
+          # Control externo LG por RS-232 (9600 8N1; rellena serial_port y baud al
+          # dar de alta el equipo). El mismo juego de comandos vale por IP con
+          # generic-tcp al puerto 9761.
+          #
+          # Formato: [c1][c2] [ID] [dato]<CR>, con el ID del set en 2 dígitos hex
+          # ("01"; "00" controla todos a la vez) y el dato en hex ASCII. Enviar el
+          # dato "ff" CONSULTA el valor actual en vez de fijarlo.
+          #
+          # OJO: el mute está invertido (00 silencia, 01 quita el silencio).
+          # Los códigos de entrada "xb" varían entre gamas: confírmalos en la sala.
+          - id: lg-signage-rs232
+            label: LG Signage (control externo)
+            driver: generic-serial
+            defaults:
+              transport: serial
+              commands:
+                power_on: "ka 01 01\r"
+                power_off: "ka 01 00\r"
+                power_query: "ka 01 ff\r"
+                input_hdmi1: "xb 01 90\r"
+                input_hdmi2: "xb 01 91\r"
+                input_hdmi3: "xb 01 92\r"
+                input_dp: "xb 01 c0\r"
+                volume_query: "kf 01 ff\r"
+                mute_on: "ke 01 00\r"
+                mute_off: "ke 01 01\r"
+                # 'value' en hex 00–64 (= 0–100).
+                volume_set: "kf 01 %v\r"
+      - id: philips
+        label: Philips
+        # Displays profesionales Philips por SICP (TCP 5000). El valor de cada
+        # comando es el cuerpo SICP en hex (código + datos); el driver monta el
+        # marco (MsgSize/Control/Group), calcula el checksum y lee el ACK.
+        # Monitor ID por defecto = 1 (ajústalo con network.monitor_id si procede).
+        models:
+          - id: 55bdl4051d
+            label: 55BDL4051D (D-Line)
+            driver: philips-sicp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands: &philips_sicp_commands
+                power_on: "18 02"
+                power_off: "18 01"
+                input_hdmi1: "AC 0D"
+                input_hdmi2: "AC 06"
+                input_hdmi3: "AC 0F"
+                input_displayport1: "AC 0A"
+                input_mediaplayer: "AC 16"
+                volume_mute_on: "47 01"
+                volume_mute_off: "47 00"
+                backlight_off: "72 01"
+                backlight_on: "72 00"
+          - id: 43bdl4051t
+            label: 43BDL4051T (táctil)
+            driver: philips-sicp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands: *philips_sicp_commands
+          - id: 55bdl4150d
+            label: 55BDL4150D (Himalaya 2.0)
+            driver: philips-sicp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands: *philips_sicp_commands
+          - id: 55bdl3050q
+            label: 55BDL3050Q (Q-Line)
+            driver: philips-sicp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands: *philips_sicp_commands
+          - id: 55bdl5057p
+            label: 55BDL5057P (P-Line)
+            driver: philips-sicp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands: *philips_sicp_commands
+      - id: samsung
+        label: Samsung
+        # Displays profesionales Samsung por MDC (TCP 1515). El valor de cada
+        # comando es el código MDC seguido de sus datos, en hex ("11 01" =
+        # encender, "11" solo = consultar); el driver monta la trama
+        # [0xAA][CMD][ID][LEN][DATA][CHECKSUM], calcula el checksum y lee el ACK.
+        #
+        # El id de display por defecto es 0xFE (broadcast: llega a cualquier
+        # display). En daisy-chain, fija el de cada equipo con network.monitor_id.
+        #
+        # En volume_set, "%v" es un byte que llega en el parámetro 'value' de la
+        # petición, en DECIMAL 0–100 (.../volume_set?value=50).
+        models:
+          - id: qm55b
+            label: QM55B (serie QM)
+            driver: samsung-mdc
+            defaults:
+              port: 1515
+              transport: tcp
+              commands: &samsung_mdc_commands
+                power_on: "11 01"
+                power_off: "11 00"
+                power_query: "11"
+                mute_on: "13 01"
+                mute_off: "13 00"
+                volume_set: "12 %v"
+                volume_query: "12"
+                input_hdmi1: "14 21"
+                input_hdmi2: "14 23"
+          - id: qb65r
+            label: QB65R (serie QB)
+            driver: samsung-mdc
+            defaults:
+              port: 1515
+              transport: tcp
+              commands: *samsung_mdc_commands
+          - id: qm55b-serie
+            label: QM55B (por RS-232)
+            driver: generic-serial
+            # El driver nativo samsung-mdc es solo de red. Por serie, la trama va
+            # como cadena cruda con escapes: aquí el id de display está fijado a
+            # 0xFE (broadcast) y el checksum va calculado a mano, así que este
+            # modelo NO admite otro id ni volumen parametrizable. Si necesitas
+            # eso por serie, usa la IP del display.
+            #
+            # Comillas SIMPLES a propósito: el \xHH de YAML es Unicode (daría
+            # C2 AA en vez del byte AA); entre simples lo traduce el driver.
+            defaults:
+              transport: serial
+              commands:
+                power_on: '\xAA\x11\xFE\x01\x01\x11'
+                power_off: '\xAA\x11\xFE\x01\x00\x10'
+
+  - id: pantalla-led
+    label: Pantalla LED
+    brands:
+      - id: novastar
+        label: Novastar
+        models:
+          - id: vx1000
+            label: VX1000
+            driver: generic-tcp
+            defaults:
+              port: 5200
+              transport: tcp
+              commands:
+                blackout_on: "BLACKOUT ON\r"
+                blackout_off: "BLACKOUT OFF\r"
+      - id: absen
+        label: Absen
+        models:
+          - id: absenicon
+            label: Absenicon C
+            driver: generic-tcp
+            defaults:
+              port: 4001
+              transport: tcp
+              commands: {}
+
+  - id: tela-proyeccion
+    label: Tela de proyección
+    brands:
+      - id: screenint
+        label: Screen International
+        models:
+          - id: motor-rs232
+            label: Pantalla motorizada (control IP)
+            driver: generic-tcp
+            defaults:
+              port: 4999
+              transport: tcp
+              commands:
+                down: "DOWN\r"
+                up: "UP\r"
+                stop: "STOP\r"
+
+  - id: audio
+    label: Audio / DSP
+    brands:
+      - id: biamp
+        label: Biamp
+        # DSP Tesira controlado por TTP (Tesira Text Protocol): ASCII por Telnet
+        # (23) o RS-232, sintaxis «EtiquetaInstancia comando atributo [índice]
+        # [valor]» terminada en CR. Responde «+OK» o «-ERR».
+        #
+        # Las etiquetas de instancia (Level1, Mute1…) las define el integrador en
+        # el proyecto Tesira de cada sala: los comandos de abajo son PLANTILLAS,
+        # no nombres fijos. Ajústalos al diseño de la sala al dar de alta el
+        # equipo. Además son sensibles a mayúsculas: Level1 ≠ level1.
+        #
+        # Usa sesión persistente (persistent) porque al abrir el socket Tesira
+        # envía un texto de bienvenida antes de aceptar comandos: con la sesión
+        # persistente ese banner se descarta una sola vez al conectar, en lugar
+        # de contaminar la respuesta de cada comando.
+        models:
+          - id: tesira
+            label: Tesira
+            driver: generic-tcp
+            defaults:
+              port: 23
+              transport: tcp
+              persistent: true
+              commands:
+                level_set: "Level1 set level 1 %v\r"
+                level_get: "Level1 get level 1\r"
+                level_up: "Level1 increment level 1 1.0\r"
+                level_down: "Level1 decrement level 1 1.0\r"
+                mute_on: "Mute1 set mute 1 true\r"
+                mute_off: "Mute1 set mute 1 false\r"
+                mute_toggle: "Mute1 toggle mute 1\r"
+                preset_recall: "DEVICE recallPreset 1001\r"
+                start_audio: "DEVICE startAudio\r"
+      - id: qsc
+        label: QSC
+        # Core Q-SYS controlado por QRC: JSON-RPC 2.0 sobre TCP (1710) con cada
+        # petición terminada en byte NULL (\x00), no en CR. Las cadenas van entre
+        # comillas SIMPLES a propósito: así el YAML deja el «\x00» intacto y es
+        # drivers.Unescape quien lo traduce al byte 0x00 (entre comillas dobles,
+        # el YAML lo interpretaría como Unicode U+0000).
+        #
+        # Un Core no tiene comandos de fábrica tipo power/input: se controlan los
+        # «named controls» que el integrador define en Q-SYS Designer. Los Name de
+        # abajo (MainGain, MainMute, Sala1…) son PLANTILLAS de ejemplo: sustitúyelos
+        # por los del diseño de cada sala. Un Name inexistente devuelve error JSON-RPC.
+        #
+        # No usa sesión persistente: el Core cierra la conexión tras 60 s sin
+        # tráfico, así que se conecta por comando y el límite nunca llega a aplicar
+        # (ver el comando keepalive, útil solo si algún día se usa sesión abierta).
+        models:
+          - id: core110f
+            label: Q-SYS Core 110f
+            driver: generic-tcp
+            defaults:
+              port: 1710
+              transport: tcp
+              commands:
+                gain_set: '{"jsonrpc":"2.0","method":"Control.Set","params":{"Name":"MainGain","Value":%v},"id":1}\x00'
+                mute_on: '{"jsonrpc":"2.0","method":"Control.Set","params":{"Name":"MainMute","Value":true},"id":1}\x00'
+                mute_off: '{"jsonrpc":"2.0","method":"Control.Set","params":{"Name":"MainMute","Value":false},"id":1}\x00'
+                control_get: '{"jsonrpc":"2.0","method":"Control.Get","params":["MainGain"],"id":1}\x00'
+                snapshot_load: '{"jsonrpc":"2.0","method":"Snapshot.Load","params":{"Name":"Sala1","Bank":1},"id":1}\x00'
+                status: '{"jsonrpc":"2.0","method":"StatusGet","params":0,"id":1}\x00'
+                keepalive: '{"jsonrpc":"2.0","method":"NoOp","params":{},"id":1}\x00'
+      - id: midas
+        label: Midas / Behringer
+        # Mesas de mezcla digitales familia M32 / X32 controladas por OSC sobre
+        # UDP (puerto 10023). El valor de cada comando es la dirección OSC y, tras
+        # ella, sus argumentos con prefijo de tipo (i:entero, f:float 0.0–1.0,
+        # s:cadena). El hueco «%v» toma el valor del parámetro 'value' de la
+        # petición en tiempo de ejecución (p. ej. faders: .../main_fader?value=0.5).
+        models:
+          - id: m32
+            label: Midas M32
+            driver: midas-x32
+            defaults:
+              port: 10023
+              transport: udp
+              commands: &midas_x32_commands
+                main_mute_on: "/main/st/mix/on i:0"
+                main_mute_off: "/main/st/mix/on i:1"
+                main_fader: "/main/st/mix/fader f:%v"
+                ch1_mute_on: "/ch/01/mix/on i:0"
+                ch1_mute_off: "/ch/01/mix/on i:1"
+                ch1_fader: "/ch/01/mix/fader f:%v"
+                scene_recall: "/load s:scene i:%v"
+          - id: m32r
+            label: Midas M32R
+            driver: midas-x32
+            defaults:
+              port: 10023
+              transport: udp
+              commands: *midas_x32_commands
+          - id: m32c
+            label: Midas M32C (Core)
+            driver: midas-x32
+            defaults:
+              port: 10023
+              transport: udp
+              commands: *midas_x32_commands
+          - id: x32
+            label: Behringer X32
+            driver: midas-x32
+            defaults:
+              port: 10023
+              transport: udp
+              commands: *midas_x32_commands
+          - id: x32rack
+            label: Behringer X32 Rack
+            driver: midas-x32
+            defaults:
+              port: 10023
+              transport: udp
+              commands: *midas_x32_commands
+
+  - id: controlador
+    label: Controlador / Matriz
+    brands:
+      - id: extron
+        label: Extron
+        models:
+          - id: dtp-crosspoint
+            label: DTP CrossPoint
+            driver: generic-tcp
+            defaults:
+              port: 23
+              transport: tcp
+              commands: {}
+          # Extron SIS (Simple Instruction Set) por Telnet 23 (o serie 9600 8N1).
+          # Los ties se hacen con caracteres de teclado y se EJECUTAN AL INSTANTE:
+          # no llevan CR, por eso estas cadenas no terminan en \r.
+          #
+          # Sintaxis: {entrada}*{salida} + símbolo de plano — ! = audio+vídeo,
+          # % = solo vídeo, $ = solo audio, & = RGB. Admite 1-3 dígitos (01*02).
+          # Los ties toman 'value' (p. ej. .../tie_all?value=1*2 ata la entrada 1
+          # a la salida 2). "1*!" mandaría la entrada 1 a todas las salidas.
+          - id: extron-sis
+            label: Matriz SIS (genérica)
+            driver: generic-tcp
+            defaults:
+              port: 23
+              transport: tcp
+              commands:
+                tie_all: "%v!"
+                tie_video: "%v%"
+                tie_audio: "%v$"
+                query_info: "I"
+                query_ties: "0*!"
+      - id: kramer
+        label: Kramer
+        models:
+          - id: vs-88
+            label: VS-88
+            driver: generic-tcp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands: {}
+          # Kramer Protocol 3000 por Telnet 5000 (o 23 según modelo; serie a
+          # 115200 o 9600). Formato "#COMANDO parám<CR>"; la respuesta acaba en
+          # CR LF. Máximo 64 caracteres por cadena.
+          #
+          # #ROUTE usa capa,salida,entrada (capa 1 = vídeo, 2 = audio en muchos
+          # modelos): .../route_video?value=1,2 → salida 1 ← entrada 2. Los
+          # switchers pequeños aceptan además la forma corta "#AV 2>1".
+          # No todos los modelos traen #POWER.
+          - id: kramer-p3000
+            label: Protocol 3000 (genérico)
+            driver: generic-tcp
+            defaults:
+              port: 5000
+              transport: tcp
+              commands:
+                route_video: "#ROUTE 1,%v\r"
+                switch: "#AV %v\r"
+                power_on: "#POWER 1\r"
+                power_off: "#POWER 0\r"
+                display_off: "#VMUTE 1\r"
+                model_query: "#MODEL?\r"
+                version_query: "#VERSION?\r"
+                reset: "#RESET\r"

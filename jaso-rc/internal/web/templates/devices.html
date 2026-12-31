@@ -1,0 +1,28 @@
+{{define "content"}}
+<div class="head-row">
+  <h1>Equipos</h1>
+  <a href="/ui/devices/new" class="btn-link">+ Nuevo equipo</a>
+</div>
+<p class="muted">{{len .Devices}} equipo(s) configurado(s).</p>
+
+<table class="grid">
+  <thead>
+    <tr><th>ID</th><th>Driver</th><th>Red</th><th>Estado</th><th>Comandos</th></tr>
+  </thead>
+  <tbody>
+    {{range .Devices}}
+    <tr>
+      <td><a href="/ui/devices/{{.ID}}"><strong>{{.ID}}</strong></a></td>
+      <td><code>{{.Driver}}</code></td>
+      <td class="muted">{{.Location}}</td>
+      <td>
+        <span hx-get="/ui/devices/{{.ID}}/status" hx-trigger="load, every 10s" hx-swap="innerHTML">
+          <span class="badge badge-unknown">…</span>
+        </span>
+      </td>
+      <td>{{len .Commands}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}

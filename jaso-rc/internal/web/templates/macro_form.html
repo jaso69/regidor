@@ -1,0 +1,82 @@
+{{define "content"}}
+<p><a href="/ui/macros" class="back">← Macros</a></p>
+<h1>{{if .IsNew}}Nueva macro{{else}}Editar {{.Form.ID}}{{end}}</h1>
+
+{{if .Error}}<div class="err banner">✗ {{.Error}}</div>{{end}}
+
+<form method="post" action="{{.Action}}" class="card form">
+  <div class="row">
+    <label>ID
+      <input name="id" value="{{.Form.ID}}" {{if not .IsNew}}readonly{{end}} required
+             placeholder="p.ej. encender-sala">
+    </label>
+    <label>Nombre <span class="muted">(opcional)</span>
+      <input name="name" value="{{.Form.Name}}" placeholder="Encender sala">
+    </label>
+  </div>
+
+  <label>Si un paso falla
+    <select name="on_error">
+      <option value="continue" {{if not .Form.AbortOnError}}selected{{end}}>
+        Continuar con el resto de pasos (recomendado)
+      </option>
+      <option value="abort" {{if .Form.AbortOnError}}selected{{end}}>
+        Cortar la macro en el primer fallo
+      </option>
+    </select>
+  </label>
+  <p class="muted">
+    En una sala, que el proyector no conteste no suele ser motivo para dejar la
+    pantalla subida y el audio en mute: por eso <code>continuar</code> es lo normal.
+    La ejecución se marca «con fallos» y el detalle dice qué paso falló.
+  </p>
+
+  {{if .Devices}}
+  <label>Comandos disponibles <span class="muted">(pulsa para añadirlos como paso)</span></label>
+  <div class="catalog">
+    {{range .Devices}}{{$dev := .ID}}
+    <p class="muted"><strong>{{$dev}}</strong></p>
+    <div class="chips">
+      {{range .Commands}}<button type="button" class="chip step-chip" data-step="{{$dev}}: {{.}}">+ {{.}}</button>
+      {{end}}
+    </div>
+    {{end}}
+    <div class="chips">
+      <button type="button" class="chip step-chip" data-step="esperar: 1000">+ esperar 1 s</button>
+    </div>
+  </div>
+  {{else}}
+  <p class="muted">No hay equipos configurados: una macro necesita equipos a los que dar órdenes.</p>
+  {{end}}
+
+  <label>Pasos <span class="muted">(uno por línea, en orden)</span></label>
+  <textarea id="steps" name="steps" rows="8" required
+            placeholder="proyector: power_on&#10;esperar: 3000&#10;proyector: input_hdmi1&#10;midas: main_mute_off">{{.StepsText}}</textarea>
+  <p class="muted">
+    Cada línea es <code>equipo: comando</code>, con parámetros opcionales
+    (<code>dali-sala: dim value=128</code>), o una espera en milisegundos
+    (<code>esperar: 3000</code>), útil cuando un equipo tarda en arrancar antes de
+    aceptar la siguiente orden.
+  </p>
+
+  <div class="btns">
+    <button type="submit">{{if .IsNew}}Crear macro{{else}}Guardar cambios{{end}}</button>
+    <a href="/ui/macros" class="btn-secondary">Cancelar</a>
+  </div>
+</form>
+
+<script>
+(function () {
+  // Un chip añade su paso al final de la lista, que es donde el usuario está
+  // construyendo la secuencia.
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.step-chip');
+    if (!btn) return;
+    var ta = document.getElementById('steps');
+    if (ta.value.length && !ta.value.endsWith('\n')) ta.value += '\n';
+    ta.value += btn.dataset.step + '\n';
+    ta.scrollTop = ta.scrollHeight;
+  });
+})();
+</script>
+{{end}}

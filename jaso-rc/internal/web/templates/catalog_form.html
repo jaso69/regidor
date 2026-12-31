@@ -1,0 +1,68 @@
+{{define "content"}}
+{{$f := .Form}}
+<p><a href="/ui/catalog" class="back">← Catálogo</a></p>
+<h1>
+  {{if .IsNew}}Nueva {{else}}Editar {{end}}
+  {{if eq $f.Kind "category"}}categoría{{else if eq $f.Kind "brand"}}marca{{else}}modelo{{end}}
+</h1>
+
+{{if $f.Error}}<div class="err banner">✗ {{$f.Error}}</div>{{end}}
+
+<form method="post" action="{{$f.Action}}" class="card form">
+  <label>ID
+    <input name="id" value="{{$f.ID}}" required
+           placeholder="{{if eq $f.Kind "category"}}p.ej. proyector{{else if eq $f.Kind "brand"}}p.ej. nec{{else}}p.ej. np-pa653u{{end}}">
+  </label>
+  <label>Nombre
+    <input name="label" value="{{$f.Label}}" required
+           placeholder="{{if eq $f.Kind "category"}}Proyector{{else if eq $f.Kind "brand"}}NEC{{else}}NP-PA653U{{end}}">
+  </label>
+
+  {{if eq $f.Kind "model"}}
+  <div id="driver-wrap">
+    <label>Driver
+      <select name="driver" hx-get="/ui/driver-catalog" hx-trigger="load, change" hx-target="#catalog" hx-swap="innerHTML">
+        {{range .Drivers}}<option value="{{.}}" {{if eq . $f.Driver}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+  </div>
+
+  <div class="row">
+    <label>Puerto
+      <input name="port" type="number" min="1" max="65535" value="{{if $f.Port}}{{$f.Port}}{{end}}" required>
+    </label>
+    <label>Transporte
+      <select name="transport">
+        <option value="tcp" {{if eq $f.Transport "tcp"}}selected{{end}}>tcp</option>
+        <option value="udp" {{if eq $f.Transport "udp"}}selected{{end}}>udp</option>
+      </select>
+    </label>
+  </div>
+
+  <label>Comandos por defecto <span class="muted">(una línea por comando: <code>nombre: texto a enviar</code>; usa \r o \n)</span></label>
+  <div id="catalog" class="catalog"></div>
+  <textarea id="commands" name="commands" rows="6" placeholder="power_on: POWR 1">{{$f.CommandsText}}</textarea>
+  {{end}}
+
+  <div class="btns">
+    <button type="submit">{{if .IsNew}}Crear{{else}}Guardar cambios{{end}}</button>
+    <a href="/ui/catalog" class="btn-secondary">Cancelar</a>
+  </div>
+</form>
+
+{{if eq $f.Kind "model"}}
+<script>
+// Al pulsar un comando del catálogo del driver, lo añade al textarea (si no está).
+document.getElementById('catalog').addEventListener('click', function (e) {
+  var btn = e.target.closest('.chip');
+  if (!btn) return;
+  var ta = document.querySelector('textarea[name="commands"]');
+  var line = btn.dataset.name + ': ' + btn.dataset.value;
+  var existing = ta.value.split('\n').map(function (l) { return l.trim(); });
+  if (existing.indexOf(line.trim()) !== -1) return;
+  if (ta.value.length && !ta.value.endsWith('\n')) ta.value += '\n';
+  ta.value += line + '\n';
+});
+</script>
+{{end}}
+{{end}}

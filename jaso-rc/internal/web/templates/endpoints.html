@@ -1,0 +1,83 @@
+{{define "methods"}}{{range .}}<span class="method method-{{.}}">{{.}}</span> {{end}}{{end}}
+{{define "content"}}
+<h1>Endpoints</h1>
+<p class="muted">
+  {{.Total}} ruta(s) HTTP generada(s) automáticamente a partir de los equipos
+  configurados. Cualquier software externo (panel táctil, web, otro sistema de
+  control) puede consumirlas sin recompilar. Base: <code>{{.BaseURL}}</code>
+</p>
+
+<section class="card">
+  <h2>Generales</h2>
+  <table class="grid endpoints">
+    <thead>
+      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+    </thead>
+    <tbody>
+      {{range .Global}}
+      <tr>
+        <td class="nowrap">{{template "methods" .Methods}}</td>
+        <td><code>{{.Path}}</code></td>
+        <td class="muted">{{.Desc}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</section>
+
+{{if not .Devices}}
+<p class="muted">No hay equipos configurados todavía. <a href="/ui/devices/new">Crea uno</a> para publicar sus endpoints.</p>
+{{end}}
+
+{{range .Macros}}
+<section class="card">
+  <h2><a href="/ui/macros">{{.Name}}</a> <span class="muted">· macro</span></h2>
+  <table class="grid endpoints">
+    <thead>
+      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+    </thead>
+    <tbody>
+      {{range .Endpoints}}
+      <tr{{if .Command}} class="cmd-row"{{end}}>
+        <td class="nowrap">{{template "methods" .Methods}}</td>
+        <td><code>{{.Path}}</code></td>
+        <td class="muted">{{.Desc}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+{{range .Devices}}
+<section class="card">
+  <h2><a href="/ui/devices/{{.ID}}">{{.ID}}</a> <span class="muted">· <code>{{.Driver}}</code></span></h2>
+  <table class="grid endpoints">
+    <thead>
+      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+    </thead>
+    <tbody>
+      {{range .Endpoints}}
+      <tr{{if .Command}} class="cmd-row"{{end}}>
+        <td class="nowrap">{{template "methods" .Methods}}</td>
+        <td><code>{{.Path}}</code></td>
+        <td class="muted">{{.Desc}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+<p class="muted">
+  Ejecutar un comando admite <code>POST</code> (uso programático, parámetros en
+  cuerpo JSON) y <code>GET</code> (integraciones simples, parámetros en la query).
+  Ejemplo: <code>curl {{.BaseURL}}/api/devices/…/commands/on</code>
+</p>
+<p class="muted">
+  Una <a href="/ui/macros">macro</a> encadena varios equipos en una sola llamada
+  («encender sala»). Devuelve <code>202</code> al instante con el id de la
+  ejecución y sigue en segundo plano: el estado se consulta en
+  <code>/api/macros/…/status</code> hasta que deja de decir <code>running</code>.
+</p>
+{{end}}

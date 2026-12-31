@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="head-row">
+  <h1>Pasarelas</h1>
+  <a href="/ui/gateways/new" class="btn-link">+ Nueva pasarela</a>
+</div>
+<p class="muted">
+  Pasarelas compartidas (p. ej. TCP↔DALI): dan acceso a un bus con muchas cargas.
+  Las cargas (luminarias, grupos) se dan de alta como <a href="/ui/devices">equipos</a>
+  que referencian una pasarela. {{len .Gateways}} pasarela(s) configurada(s).
+</p>
+
+{{if .Gateways}}
+<table class="grid">
+  <thead>
+    <tr><th>ID</th><th>Driver</th><th>Red</th><th></th></tr>
+  </thead>
+  <tbody>
+    {{range .Gateways}}
+    <tr>
+      <td><strong>{{.ID}}</strong></td>
+      <td><code>{{.Driver}}</code></td>
+      <td class="muted">{{.Host}}:{{.Port}}</td>
+      <td class="actions">
+        <a href="/ui/gateways/{{.ID}}/edit" class="btn-secondary">Editar</a>
+        <form method="post" action="/ui/gateways/{{.ID}}/delete"
+              data-confirm="Se borrará la pasarela {{.ID}}. Fallará si alguna carga DALI la está usando."
+              data-confirm-ok="Borrar">
+          <button type="submit" class="btn-danger">Borrar</button>
+        </form>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="muted">No hay pasarelas. Crea una para integrar un bus DALI.</p>
+{{end}}
+{{end}}

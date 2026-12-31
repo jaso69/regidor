@@ -1,0 +1,46 @@
+{{define "layout"}}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jaso-rc · {{.Title}}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/confirm.js" defer></script>
+  <script src="/static/catalog.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">jaso-rc</div>
+    <nav>
+      <a href="/ui/devices" class="{{if eq .Nav "devices"}}active{{end}}">Equipos</a>
+      <a href="/ui/macros" class="{{if eq .Nav "macros"}}active{{end}}">Macros</a>
+      <a href="/ui/gateways" class="{{if eq .Nav "gateways"}}active{{end}}">Pasarelas</a>
+      <a href="/ui/catalog" class="{{if eq .Nav "catalog"}}active{{end}}">Catálogo</a>
+      <a href="/ui/endpoints" class="{{if eq .Nav "endpoints"}}active{{end}}">Endpoints</a>
+      <a href="/ui/system" class="{{if eq .Nav "system"}}active{{end}}">Sistema</a>
+    </nav>
+    {{if .LoginEnabled}}
+    <form method="post" action="/logout" class="logout">
+      <button type="submit" class="btn-secondary">Salir</button>
+    </form>
+    {{end}}
+  </header>
+  <main>
+    {{template "content" .}}
+  </main>
+
+  {{/* Diálogo único de confirmación: lo dispara cualquier formulario con
+       data-confirm (ver /static/confirm.js). */}}
+  <dialog id="confirm-dialog" class="confirm">
+    <form method="dialog">
+      <h2>Confirmar acción</h2>
+      <p id="confirm-text"></p>
+      <div class="confirm-actions">
+        <button value="cancel" class="btn-secondary" autofocus>Cancelar</button>
+        <button value="ok" id="confirm-ok" class="btn-danger">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>{{end}}

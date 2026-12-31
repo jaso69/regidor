@@ -1,0 +1,25 @@
+# Macros: secuencias de comandos sobre varios equipos. Gestionado por jaso-rc.
+#
+# Cada paso es O un comando (device + command, con params opcionales) O una espera
+# (wait_ms). on_error: continue (por defecto) ejecuta el resto de la escena aunque
+# un equipo falle; abort corta en el primer fallo.
+macros:
+    - id: encender-sala
+      name: Encender sala
+      on_error: continue
+      steps:
+        - device: epson
+          command: power_on
+        - wait_ms: 3000
+        - device: epson
+          command: input_hdmi1
+        - device: midas
+          command: main_mute_off
+    - id: apagar-sala
+      name: Apagar sala
+      on_error: continue
+      steps:
+        - device: midas
+          command: ch1_mute_on
+        - device: epson
+          command: power_off
