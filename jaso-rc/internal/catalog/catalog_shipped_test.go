@@ -1,10 +1,23 @@
 package catalog
 
 import (
-	"strings"
 	"testing"
 
 	"jaso-rc/internal/drivers"
+	_ "jaso-rc/internal/drivers/casambi"
+	_ "jaso-rc/internal/drivers/daliluces"
+	_ "jaso-rc/internal/drivers/extron"
+	_ "jaso-rc/internal/drivers/genericserial"
+	_ "jaso-rc/internal/drivers/generictcp"
+	_ "jaso-rc/internal/drivers/kramer"
+	_ "jaso-rc/internal/drivers/lgsignage"
+	_ "jaso-rc/internal/drivers/midasx32"
+	_ "jaso-rc/internal/drivers/novastar"
+	_ "jaso-rc/internal/drivers/philipssicp"
+	_ "jaso-rc/internal/drivers/pjlink"
+	_ "jaso-rc/internal/drivers/qsys"
+	_ "jaso-rc/internal/drivers/samsungmdc"
+	_ "jaso-rc/internal/drivers/tesira"
 )
 
 // shippedPath es el catálogo que se distribuye con el programa.
@@ -23,61 +36,36 @@ func TestCatalogoDistribuidoParsea(t *testing.T) {
 	}
 }
 
-// TestAudioQSysYBiampLleganAlCable comprueba lo que de verdad importa de las
-// entradas de audio: que las cadenas del catálogo, tras pasar por RenderPayload
-// (que es lo que hace el driver genérico al enviar), acaban con el terminador que
-// espera cada protocolo. Un error de comillas en el YAML se ve aquí.
-func TestAudioQSysYBiampLleganAlCable(t *testing.T) {
+// TestCadaModeloEsDeSuDriver comprueba lo que de verdad importa: que cada comando que se entrega es uno
+// de los que el driver publica (o, en los genéricos, que se puede enviar).
+func TestCadaModeloEsDeSuDriver(t *testing.T) {
 	s, err := Load(shippedPath)
 	if err != nil {
-		t.Fatalf("cargando %s: %v", shippedPath, err)
+		t.Fatal(err)
 	}
-
-	t.Run("Q-SYS termina en byte nulo", func(t *testing.T) {
-		m, ok := s.Model("audio", "qsc", "core110f")
-		if !ok {
-			t.Fatal("falta el modelo audio/qsc/core110f")
-		}
-		if len(m.Defaults.Commands) == 0 {
-			t.Fatal("el Core Q-SYS no tiene comandos en el catálogo")
-		}
-		for name, raw := range m.Defaults.Commands {
-			// value solo lo usa gain_set (%v); el resto lo ignora.
-			got, err := drivers.RenderPayload(raw, map[string]any{"value": -12})
-			if err != nil {
-				t.Fatalf("%s: RenderPayload: %v", name, err)
-			}
-			if !strings.HasSuffix(got, "\x00") {
-				t.Fatalf("%s = %q: QRC exige terminador NULL", name, got)
-			}
-			// El NUL debe ser un byte 0 real, no los caracteres "\x00" del YAML.
-			if strings.Contains(got, `\x00`) {
-				t.Fatalf("%s = %q: el \\x00 llegó sin traducir (¿comillas dobles en el YAML?)", name, got)
-			}
-		}
-	})
-
-	t.Run("Biamp termina en CR y usa sesión persistente", func(t *testing.T) {
-		m, ok := s.Model("audio", "biamp", "tesira")
-		if !ok {
-			t.Fatal("falta el modelo audio/biamp/tesira")
-		}
-		if len(m.Defaults.Commands) == 0 {
-			t.Fatal("el Tesira no tiene comandos en el catálogo")
-		}
-		// Sin sesión persistente, el banner de bienvenida contaminaría la
-		// respuesta de cada comando (ver drainGreeting en drivers/netconn.go).
-		if !m.DeviceDefaults().Persistent {
-			t.Fatal("Tesira debe heredar persistent: true del catálogo")
-		}
-		for name, raw := range m.Defaults.Commands {
-			got, err := drivers.RenderPayload(raw, map[string]any{"value": -12})
-			if err != nil {
-				t.Fatalf("%s: RenderPayload: %v", name, err)
-			}
-			if !strings.HasSuffix(got, "\r") {
-				t.Fatalf("%s = %q: TTP exige terminador CR", name, got)
+	for _, c := range s.Categories() {
+		for _, b := range c.Brands {
+			for _, m := range b.Models {
+				if _, err := drivers.Get(m.Driver); err != nil {
+					t.Errorf("%s: %v", m.ID, err)
+				}
+				conocidos := map[string]string{}
+				for _, g := range drivers.Points(m.Driver) {
+					for _, p := range g.List() {
+						for n, v := range p.Commands {
+							conocidos[n] = v
+						}
+					}
+				}
+				for n, v := range m.Defaults.Commands {
+					if _, err := drivers.RenderPayload(v, map[string]any{"value": 50}); err != nil {
+						t.Errorf("%s %s: %v", m.ID, n, err)
+					}
+					if len(conocidos) > 0 && conocidos[n] != v {
+						t.Errorf("%s %s = %q, y el driver tiene %q", m.ID, n, v, conocidos[n])
+					}
+				}
 			}
 		}
-	})
+	}
 }

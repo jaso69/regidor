@@ -1,13 +1,9 @@
 // Package lunatone implementa dali.DaliBus contra la pasarela Lunatone DALI-2
 // IoT, que expone el bus mediante una API REST/JSON sobre HTTP.
 //
-// ESQUELETO / EN CONSTRUCCIÓN. La estructura (cliente HTTP, contexto, timeouts,
-// codificación/decodificación JSON, mapeo nivel-de-arco ↔ porcentaje) es real y
-// definitiva, pero los PATHS y el FORMATO EXACTO del cuerpo JSON están marcados
-// con "TODO(verificar)": deben confirmarse contra el OpenAPI/Swagger que la
-// propia pasarela publica en su IP (típicamente http://<ip>/docs o /swagger).
-// El diseño es agnóstico a esos paths: cuando se conozcan, solo cambian las
-// constantes de ruta y las etiquetas de los structs de payload.
+// Según la «DALI-2 IoT API Documentation» de Lunatone (2022-04-06): POST /broadcast/control,
+// /group/{n}/control y /device/{id}/control con {"dimmable": 0–100} o {"scene": 0–15}. Las luminarias
+// se piden con GET /devices, y su id no es la dirección DALI.
 package lunatone
 
 import (
@@ -15,9 +11,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"jaso-rc/internal/drivers/dali"
@@ -48,6 +47,11 @@ func (driver) Open(cfg dali.GatewayConfig) (dali.DaliBus, error) {
 type Bus struct {
 	baseURL string
 	http    *http.Client
+
+	mu     sync.Mutex
+	luces  []dali.Light
+	ids    map[int]int // dirección DALI → id de la pasarela
+	leidas time.Time
 }
 
 var _ dali.DaliBus = (*Bus)(nil)
@@ -74,10 +78,8 @@ func (b *Bus) SetLevel(ctx context.Context, t dali.Target, level uint8) error {
 	if err := t.Validate(); err != nil {
 		return err
 	}
-	// TODO(verificar): la API REST de Lunatone trabaja en porcentaje (0–100);
-	// convertimos el nivel de arco DALI a porcentaje. Confirmar si el endpoint
-	// admite además el valor de arco crudo (sería más fiel).
-	body := controlRequest{Dimmable: &dimmable{Value: arcToPercent(level)}}
+	pct := arcToPercent(level)
+	body := controlRequest{Dimmable: &pct}
 	return b.control(ctx, t, body)
 }
 
@@ -94,22 +96,75 @@ func (b *Bus) RecallScene(ctx context.Context, t dali.Target, scene uint8) error
 	if scene > 15 {
 		return fmt.Errorf("escena fuera de rango (0-15): %d", scene)
 	}
-	// TODO(verificar): forma exacta del control de escena en la API.
 	s := int(scene)
 	return b.control(ctx, t, controlRequest{Scene: &s})
 }
 
-// QueryLevel devuelve el nivel de arco actual del destino.
+// Lights devuelve las luminarias registradas en la pasarela. Se guardan un momento: el estado de un mando
+// las pide una vez por cada luz.
+func (b *Bus) Lights(ctx context.Context) ([]dali.Light, error) {
+	l, _, err := b.lista(ctx, time.Second)
+	return l, err
+}
+
+func (b *Bus) lista(ctx context.Context, vale time.Duration) ([]dali.Light, map[int]int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.luces != nil && time.Since(b.leidas) < vale {
+		return b.luces, b.ids, nil
+	}
+	var r struct {
+		Devices []struct {
+			ID       int
+			Name     string
+			Address  *int
+			Groups   []int
+			Features struct {
+				Dimmable   *struct{ Status float64 }
+				Switchable *struct{ Status bool }
+			}
+		}
+	}
+	if err := b.doJSON(ctx, http.MethodGet, "/devices", nil, &r); err != nil {
+		return nil, nil, err
+	}
+	b.luces, b.ids, b.leidas = []dali.Light{}, map[int]int{}, time.Now()
+	for _, d := range r.Devices {
+		if d.Address == nil {
+			return nil, nil, fmt.Errorf("la pasarela no dice las direcciones: hay que actualizarla a la versión 1.2 o posterior")
+		}
+		l := dali.Light{Address: *d.Address, Name: d.Name, Groups: d.Groups}
+		switch {
+		case d.Features.Dimmable != nil:
+			l.Level = percentToArc(d.Features.Dimmable.Status)
+		case d.Features.Switchable != nil && d.Features.Switchable.Status:
+			l.Level = dali.LevelMax
+		}
+		b.luces, b.ids[l.Address] = append(b.luces, l), d.ID
+	}
+	return b.luces, b.ids, nil
+}
+
+// QueryLevel devuelve el nivel del destino; en un grupo o en todas, el de la que más luce.
 func (b *Bus) QueryLevel(ctx context.Context, t dali.Target) (uint8, error) {
 	if err := t.Validate(); err != nil {
 		return 0, err
 	}
-	var st deviceState
-	if err := b.doJSON(ctx, http.MethodGet, targetPath(t), nil, &st); err != nil {
+	luces, err := b.Lights(ctx)
+	if err != nil {
 		return 0, err
 	}
-	// TODO(verificar): campo de nivel en la respuesta. Asumimos porcentaje.
-	return percentToArc(st.Dimmable.Value), nil
+	nivel, hay := uint8(0), false
+	for _, l := range luces {
+		if t.Kind == dali.KindShort && l.Address != int(t.Value) || t.Kind == dali.KindGroup && !slices.Contains(l.Groups, int(t.Value)) {
+			continue
+		}
+		nivel, hay = max(nivel, l.Level), true
+	}
+	if !hay {
+		return 0, fmt.Errorf("la pasarela no tiene ninguna luminaria en %s", t)
+	}
+	return nivel, nil
 }
 
 // QueryStatus devuelve un estado legible del destino.
@@ -117,17 +172,11 @@ func (b *Bus) QueryStatus(ctx context.Context, t dali.Target) (map[string]any, e
 	if err := t.Validate(); err != nil {
 		return nil, err
 	}
-	var st deviceState
-	if err := b.doJSON(ctx, http.MethodGet, targetPath(t), nil, &st); err != nil {
+	level, err := b.QueryLevel(ctx, t)
+	if err != nil {
 		return map[string]any{"reachable": false, "error": err.Error()}, nil
 	}
-	level := percentToArc(st.Dimmable.Value)
-	return map[string]any{
-		"reachable": true,
-		"target":    t.String(),
-		"level":     level,
-		"power":     level > 0,
-	}, nil
+	return map[string]any{"reachable": true, "target": t.String(), "level": level, "power": level > 0}, nil
 }
 
 // Close no tiene nada que liberar (HTTP sin estado); cierra conexiones ociosas.
@@ -138,11 +187,28 @@ func (b *Bus) Close() error {
 
 // --- Plumbing HTTP ---
 
-// control envía una petición de control (POST) al destino con el cuerpo dado.
+// control manda una orden al destino.
 func (b *Bus) control(ctx context.Context, t dali.Target, body controlRequest) error {
-	// TODO(verificar): ¿el control va a POST <targetPath> o a un subrecurso
-	// tipo <targetPath>/control? Ajustar aquí cuando se conozca el OpenAPI.
-	return b.doJSON(ctx, http.MethodPost, targetPath(t)+"/control", body, nil)
+	ruta := "/broadcast"
+	switch t.Kind {
+	case dali.KindGroup:
+		ruta = "/group/" + strconv.Itoa(int(t.Value))
+	case dali.KindShort:
+		_, ids, err := b.lista(ctx, time.Minute)
+		if err != nil {
+			return err
+		}
+		id, ok := ids[int(t.Value)]
+		if !ok {
+			return fmt.Errorf("la pasarela no tiene la luminaria %d: búscala («scan») en su página", t.Value)
+		}
+		ruta = "/device/" + strconv.Itoa(id)
+	}
+	err := b.doJSON(ctx, http.MethodPost, ruta+"/control", body, nil)
+	b.mu.Lock()
+	b.leidas = time.Now().Add(-time.Second) // lo que se sabía del nivel ya no vale; los ids, sí
+	b.mu.Unlock()
+	return err
 }
 
 // doJSON ejecuta una petición HTTP con cuerpo JSON opcional y decodifica la
@@ -185,42 +251,10 @@ func (b *Bus) doJSON(ctx context.Context, method, path string, in, out any) erro
 	return nil
 }
 
-// targetPath traduce un Target al recurso REST de la pasarela.
-//
-// TODO(verificar): nombres exactos de los recursos ("devices"/"device",
-// "groups"/"group", broadcast) según el OpenAPI de la pasarela.
-func targetPath(t dali.Target) string {
-	switch t.Kind {
-	case dali.KindShort:
-		return "/devices/" + strconv.Itoa(int(t.Value))
-	case dali.KindGroup:
-		return "/groups/" + strconv.Itoa(int(t.Value))
-	case dali.KindBroadcast:
-		return "/broadcast"
-	default:
-		return "/"
-	}
-}
-
-// --- Tipos de payload (provisionales) ---
-
-// controlRequest es el cuerpo de una petición de control. TODO(verificar) la
-// forma exacta contra el OpenAPI: aquí modelamos "fijar nivel atenuable" y
-// "activar escena" como campos opcionales mutuamente excluyentes.
+// controlRequest es el ControlData de la API: lo que no va no se toca.
 type controlRequest struct {
-	Dimmable *dimmable `json:"dimmable,omitempty"`
-	Scene    *int      `json:"scene,omitempty"`
-}
-
-type dimmable struct {
-	Value int `json:"value"` // porcentaje 0–100
-}
-
-// deviceState es la parte de la respuesta de estado que nos interesa.
-type deviceState struct {
-	Dimmable struct {
-		Value int `json:"value"` // porcentaje 0–100
-	} `json:"dimmable"`
+	Dimmable *int `json:"dimmable,omitempty"` // tanto por ciento
+	Scene    *int `json:"scene,omitempty"`
 }
 
 // --- Conversión nivel de arco (0–254) ↔ porcentaje (0–100) ---
@@ -228,19 +262,12 @@ type deviceState struct {
 // Mapeo lineal en porcentaje: la curva logarítmica real la aplica la pasarela.
 
 func arcToPercent(level uint8) int {
-	if level >= dali.LevelMax {
-		return 100
+	if level == 0 {
+		return 0
 	}
-	return int(level) * 100 / int(dali.LevelMax)
+	return max(1, (int(level)*100+127)/int(dali.LevelMax)) // al mínimo sigue encendida
 }
 
-func percentToArc(pct int) uint8 {
-	switch {
-	case pct <= 0:
-		return 0
-	case pct >= 100:
-		return dali.LevelMax
-	default:
-		return uint8(pct * int(dali.LevelMax) / 100)
-	}
+func percentToArc(pct float64) uint8 {
+	return uint8(math.Round(max(0, min(100, pct)) * float64(dali.LevelMax) / 100))
 }

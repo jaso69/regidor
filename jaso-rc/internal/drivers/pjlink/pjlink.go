@@ -58,6 +58,68 @@ func (Driver) Catalog() []drivers.CommandSpec {
 	}
 }
 
+// entradas son los códigos INPT, por el nombre con que se dan de alta.
+var entradas = []drivers.Point{
+	drivers.Input("input_hdmi1", "HDMI 1", "INPT 31"), drivers.Input("input_hdmi2", "HDMI 2", "INPT 32"),
+	drivers.Input("input_hdmi3", "Digital 3", "INPT 33"), drivers.Input("input_hdmi4", "Digital 4", "INPT 34"),
+	drivers.Input("input_hdmi5", "Digital 5", "INPT 35"), drivers.Input("input_hdmi6", "Digital 6", "INPT 36"),
+	drivers.Input("input_rgb1", "VGA 1", "INPT 11"), drivers.Input("input_rgb2", "VGA 2", "INPT 12"), drivers.Input("input_rgb3", "VGA 3", "INPT 13"),
+	drivers.Input("input_video1", "Vídeo 1", "INPT 21"), drivers.Input("input_video2", "Vídeo 2", "INPT 22"),
+	drivers.Input("input_usb1", "USB 1", "INPT 41"), drivers.Input("input_usb2", "USB 2", "INPT 42"),
+	drivers.Input("input_network1", "Red 1", "INPT 51"), drivers.Input("input_network2", "Red 2", "INPT 52"),
+}
+
+// Hint: los proyectores de ahora vienen con contraseña.
+func (Driver) Hint() string {
+	return "En el proyector tienen que estar activados PJLink y el control en reposo. Muchos traen contraseña de PJLink de fábrica: si la tiene, ponla aquí."
+}
+
+// Points son las funciones y las entradas del proyector.
+func (Driver) Points() []drivers.PointGroup {
+	return []drivers.PointGroup{
+		{ID: "f", Label: "Funciones", Fixed: []drivers.Point{
+			drivers.Func("power", "Encender y apagar", "power_on", "POWR 1", "power_off", "POWR 0"),
+			drivers.Func("mute", "Tapar imagen y sonido", "mute_on", "AVMT 31", "mute_off", "AVMT 30"),
+			drivers.Func("mute_video", "Tapar solo la imagen", "mute_video_on", "AVMT 11", "mute_video_off", "AVMT 10"),
+			drivers.Func("mute_audio", "Silenciar solo el sonido", "mute_audio_on", "AVMT 21", "mute_audio_off", "AVMT 20"),
+		}},
+		{ID: "input", Label: "Entradas", Fixed: entradas, Auto: true},
+	}
+}
+
+// Reports: si está encendido y qué entrada tiene.
+func (Driver) Reports(v string) bool {
+	return v == "POWR 1" || strings.HasPrefix(v, "INPT ") && !strings.Contains(v, "?")
+}
+
+// PointNames pregunta qué entradas tiene el proyector y, en los de clase 2, cómo se llaman.
+func (d Driver) PointNames(ctx context.Context, cfg drivers.DeviceConfig) (map[string]string, error) {
+	x, err := d.Connect(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	c := x.(*conn)
+	r, err := c.exchange(ctx, "INST ?")
+	if err != nil {
+		return nil, err
+	}
+	nombres, clase2 := map[string]string{}, true
+	for _, codigo := range strings.Fields(r) {
+		for _, p := range entradas {
+			if p.Commands[p.ID] != "INPT "+codigo {
+				continue
+			}
+			nombres[p.ID] = ""
+			if clase2 {
+				n, err := c.exchange(ctx, "%2INNM ?"+codigo)
+				clase2 = err == nil
+				nombres[p.ID] = strings.TrimSpace(n)
+			}
+		}
+	}
+	return nombres, nil
+}
+
 // Connect valida la configuración y prepara una Conn. No abre socket todavía:
 // PJLink usa una conexión efímera por comando (el proyector suele cerrarla tras
 // responder), así que cada Do/Status abre y cierra la suya.
@@ -131,6 +193,13 @@ func (c *conn) Status(ctx context.Context) (map[string]any, error) {
 	if v, err := c.exchange(ctx, "NAME ?"); err == nil {
 		status["name"] = v
 	}
+	drivers.Active(status, c.cfg.Commands, func(v string) (bool, bool) {
+		if v == "POWR 1" {
+			return true, status["power"] == "on" || status["power"] == "warmup"
+		}
+		codigo, es := strings.CutPrefix(v, "INPT ")
+		return es && status["input"] != nil && codigo != "?", status["input"] == codigo
+	})
 	return status, nil
 }
 
@@ -159,7 +228,10 @@ func (c *conn) exchange(ctx context.Context, body string) (string, error) {
 		return "", err
 	}
 
-	line := prefix + "%1" + body + "\r"
+	if !strings.HasPrefix(body, "%") {
+		body = "%1" + body // clase 1, que la entienden todos
+	}
+	line := prefix + body + "\r"
 	if _, err := nc.Write([]byte(line)); err != nil {
 		return "", fmt.Errorf("enviando comando: %w", err)
 	}

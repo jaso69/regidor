@@ -97,6 +97,31 @@ func (Driver) Catalog() []drivers.CommandSpec {
 	}
 }
 
+// Points son las funciones y las entradas del display.
+func (Driver) Points() []drivers.PointGroup {
+	return []drivers.PointGroup{
+		{ID: "f", Label: "Funciones", Fixed: []drivers.Point{
+			drivers.Func("power", "Encender y apagar", "power_on", "11 01", "power_off", "11 00"),
+			drivers.Func("volume_set", "Volumen", "volume_set", "12 %v"),
+			drivers.Func("mute", "Silenciar", "mute_on", "13 01", "mute_off", "13 00"),
+		}},
+		{ID: "input", Label: "Entradas", Fixed: []drivers.Point{
+			drivers.Input("input_hdmi1", "HDMI 1", "14 21"), drivers.Input("input_hdmi2", "HDMI 2", "14 23"),
+			drivers.Input("input_hdmi3", "HDMI 3", "14 31"), drivers.Input("input_hdmi4", "HDMI 4", "14 33"),
+			drivers.Input("input_displayport1", "DisplayPort", "14 25"), drivers.Input("input_dvi1", "DVI", "14 18"),
+			drivers.Input("input_vga", "PC (VGA)", "14 14"), drivers.Input("input_magicinfo", "MagicInfo", "14 60"),
+		}},
+	}
+}
+
+// Level: el volumen.
+func (Driver) Level(v string) (drivers.Level, bool) {
+	return drivers.Level{Max: 100, Step: 1, Reported: true}, v == "12 %v"
+}
+
+// Reports: si está encendido y qué entrada tiene.
+func (Driver) Reports(v string) bool { return v == "11 01" || strings.HasPrefix(v, "14 ") }
+
 // Connect valida la configuración (incluidos los cuerpos hex de cada comando) y
 // devuelve una Conn lista para usar. La conexión es efímera por comando.
 func (Driver) Connect(_ context.Context, cfg drivers.DeviceConfig) (drivers.Conn, error) {
@@ -201,6 +226,35 @@ func (c *conn) Status(ctx context.Context) (map[string]any, error) {
 			st["power"] = "on"
 		}
 	}
+	if st["power"] != "on" {
+		drivers.Active(st, c.cfg.Commands, func(v string) (bool, bool) { return v == "11 01" && st["power"] == "off", false })
+		return st, nil
+	}
+	// El estado general (0x00): encendido, volumen, silencio, entrada…
+	entrada := -1
+	if resp, err := c.send(ctx, 0x00, nil); err == nil {
+		if r, err := parseResponse(resp); err == nil && r.ack && r.cmd == 0x00 && len(r.val) >= 4 {
+			for n, v := range c.cfg.Commands {
+				if v == "12 %v" {
+					st[n] = int(r.val[1])
+				}
+			}
+			st["mute"] = r.val[2] == 1
+			entrada = int(r.val[3])
+		}
+	}
+	drivers.Active(st, c.cfg.Commands, func(v string) (bool, bool) {
+		b, err := parseBody(v)
+		if err != nil || len(b.data) != 1 {
+			return false, false
+		}
+		if b.cmd == cmdPower {
+			return b.data[0].val == 1, true
+		}
+		puesta := int(b.data[0].val)
+		// HDMI 1 con un ordenador se anuncia como «HDMI1_PC» (22), y así las demás.
+		return b.cmd == 0x14 && entrada >= 0, puesta == entrada || (puesta == 0x21 || puesta == 0x23 || puesta == 0x31 || puesta == 0x33) && puesta+1 == entrada
+	})
 	return st, nil
 }
 

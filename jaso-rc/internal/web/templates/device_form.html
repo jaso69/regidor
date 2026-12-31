@@ -5,14 +5,14 @@
 {{if .Error}}<div class="err banner">✗ {{.Error}}</div>{{end}}
 
 <form method="post" action="{{.Action}}" class="card form">
-  <label>ID
+  <label>Nombre
     <input name="id" value="{{.Form.ID}}" {{if not .IsNew}}readonly{{end}} required
            placeholder="p.ej. proyector-sala1">
   </label>
 
   <!-- Atajo: elegir un producto del catálogo fija el driver y prerellena campos -->
   <fieldset class="catalog-picker">
-    <legend>Producto <span class="muted">(opcional — atajo del catálogo)</span></legend>
+    <legend>Producto <span class="muted">(rellena lo demás; si no está, elige el driver a mano)</span></legend>
     <label>Tipo de equipo
       <select name="category" hx-get="/ui/catalog/brands" hx-target="#cat-brand" hx-swap="innerHTML" hx-trigger="change">
         <option value="__generico__" selected>Genérico (elegir driver a mano)</option>
@@ -52,6 +52,9 @@
          así que no se edita a mano; lo fija el catálogo al elegir modelo (cat-apply)
          y este campo lo conserva al editar el equipo. -->
     <input type="hidden" id="persistent" name="persistent" value="{{if .Form.Network.Persistent}}1{{end}}">
+    <label id="password-field">Contraseña del equipo
+      <input name="password" type="password" autocomplete="off" placeholder="{{if .Form.Network.Password}}guardada: déjalo en blanco{{else}}solo si la pide{{end}}">
+    </label>
     <!-- Id de display: solo los drivers que direccionan el equipo además de por
          host/puerto (Philips SICP, Samsung MDC). -->
     <label id="monitor-id-field" hidden>Id de display
@@ -59,7 +62,7 @@
              value="{{if .Form.Network.MonitorID}}{{.Form.Network.MonitorID}}{{end}}"
              placeholder="0 = por defecto">
       <span class="muted">Dirección del equipo (0–255). Vacío = el valor por
-        defecto del driver: 1 en Philips SICP, broadcast (254) en Samsung MDC.</span>
+        defecto del driver: 1 en Philips y LG, broadcast (254) en Samsung MDC.</span>
     </label>
   </div>
 
@@ -138,8 +141,11 @@
   <!-- Catálogo de comandos del driver (chips), para equipos de red/serie -->
   <div id="catalog" class="catalog">{{template "driver-catalog" .InitialCatalog}}</div>
 
+  <details id="commands-box" open>
+  <summary>Comandos escritos a mano</summary>
   <label>Comandos <span class="muted">(una línea por comando: <code>nombre: texto</code>, o solo <code>texto</code> para enviarlo tal cual; usa \r o \n)</span></label>
   <textarea id="commands" name="commands" rows="6" placeholder="power_on: PWR ON\r">{{.CommandsText}}</textarea>
+  </details>
 
   <div class="btns">
     <button type="submit">{{if .IsNew}}Crear equipo{{else}}Guardar cambios{{end}}</button>
@@ -197,9 +203,18 @@
     show('net-address', isNet);
     show('transport-field', isNet);
     show('timeout-field', isNet || isSerial); // red y serie usan timeout
+    show('password-field', isNet);
     show('monitor-id-field', isNet && usesMonitorID());
     show('serial-fields', isSerial);
     show('dali-fields', isDali);
+    // Con la cuadrícula de una mesa, los comandos escritos son cosa de quien sabe el protocolo.
+    var points = document.querySelector('#catalog .points');
+    var box = document.getElementById('commands-box');
+    if (box.dataset.points !== String(!!points)) {
+      box.dataset.points = String(!!points);
+      box.open = !points;
+      box.classList.toggle('plain', !points);
+    }
     show('catalog', isNet || isSerial); // en DALI se usan los verbos de dali-fields
 
     // Obligatoriedad: host/puerto solo en red directa.
@@ -232,6 +247,20 @@
   });
   document.body.addEventListener('htmx:afterSwap', function () { window.applyDriver(); });
   window.applyDriver();
+
+  // Escribir un nombre es querer ese canal.
+  document.addEventListener('input', function (e) {
+    var p = e.target.closest('.point');
+    if (!p || e.target.type === 'checkbox' || !e.target.value.trim()) return;
+    p.querySelector('[type=checkbox]').checked = true;
+    count(e.target);
+  });
+  document.addEventListener('change', function (e) { if (e.target.name === 'point') count(e.target); });
+  function count(el) {
+    var d = el.closest('details');
+    var n = d && d.querySelectorAll('[name=point]:checked').length;
+    if (d) d.querySelector('[data-count]').textContent = n ? n + ' marcados' : '';
+  }
 
   // Al pulsar un chip de comando (driver-catalog o verbos DALI), lo añade al textarea.
   document.addEventListener('click', function (e) {

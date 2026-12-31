@@ -37,7 +37,7 @@
     {{range .Devices}}{{$dev := .ID}}
     <p class="muted"><strong>{{$dev}}</strong></p>
     <div class="chips">
-      {{range .Commands}}<button type="button" class="chip step-chip" data-step="{{$dev}}: {{.}}">+ {{.}}</button>
+      {{range .Commands}}<button type="button" class="chip step-chip" data-step="{{$dev}}: {{.}}" title="{{.}}">+ {{etiqueta .}}</button>
       {{end}}
     </div>
     {{end}}

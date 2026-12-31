@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"jaso-rc/internal/catalog"
+	"jaso-rc/internal/controls"
 	"jaso-rc/internal/drivers"
 )
 
@@ -50,9 +51,19 @@ func (s *Server) catalogApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	net := m.DeviceDefaults()
-	// El campo de comandos parte vacío: el usuario elige, con los chips, solo los
-	// comandos que necesita de entre los que ofrece el producto (más los extras
-	// que publique el driver). El driver deducido se fija en el selector principal
+	propios := map[string]string{}
+	for n, v := range m.Defaults.Commands {
+		if !controls.Internal(n) {
+			propios[n] = v
+		}
+	}
+	// Los de los elementos no: se eligen en la cuadrícula.
+	elegidos, propios := separarElementos(m.Driver, propios, nil)
+	if len(elegidos.marcados) == 0 {
+		elegidos = deInicio(m.Driver)
+	}
+	// Los comandos del producto entran ya puestos, menos las consultas y los restablecer.
+	// Con los chips se añaden otros (también los que publique el driver). El driver deducido se fija en el selector principal
 	// (driver-select) vía swap out-of-band, para que sus campos (red/serie/DALI) se
 	// ajusten como si el usuario lo hubiera elegido a mano.
 	s.partial(w, "cat-apply", map[string]any{
@@ -64,8 +75,8 @@ func (s *Server) catalogApply(w http.ResponseWriter, r *http.Request) {
 		"Port":           net.Port,
 		"Transport":      net.Transport,
 		"Persistent":     net.Persistent,
-		"CommandsText":   "",
-		"CatalogData":    map[string]any{"Catalog": modelChips(m)},
+		"CommandsText":   commandsToText(propios),
+		"CatalogData":    catalogData(m.Driver, modelChips(m), elegidos),
 	})
 }
 

@@ -24,6 +24,10 @@ type Persistent struct {
 	addr    string
 	timeout time.Duration
 
+	// Hello, si está, hace lo que toque al abrir —contraseña, negociación— en vez de solo tragarse el
+	// saludo del equipo.
+	Hello func(nc net.Conn, br *bufio.Reader) error
+
 	mu sync.Mutex // serializa los intercambios y protege nc/br
 	nc net.Conn
 	br *bufio.Reader
@@ -68,6 +72,9 @@ func (p *Persistent) Exchange(ctx context.Context, fn func(nc net.Conn, br *bufi
 	return lastErr
 }
 
+// Timeout es lo que se espera por cada intercambio.
+func (p *Persistent) Timeout() time.Duration { return p.timeout }
+
 // ensure devuelve la conexión abriéndola si hace falta. Al abrirla descarta el
 // saludo inicial del equipo, si lo hay (ver drainGreeting).
 func (p *Persistent) ensure(ctx context.Context) (net.Conn, *bufio.Reader, error) {
@@ -80,7 +87,15 @@ func (p *Persistent) ensure(ctx context.Context) (net.Conn, *bufio.Reader, error
 		return nil, nil, fmt.Errorf("conectando a %s: %w", p.addr, err)
 	}
 	br := bufio.NewReader(nc)
-	drainGreeting(nc, br)
+	if p.Hello != nil {
+		if err := p.Hello(nc, br); err != nil {
+			_ = nc.Close()
+			return nil, nil, err
+		}
+		_ = nc.SetDeadline(time.Time{})
+	} else {
+		drainGreeting(nc, br)
+	}
 	p.nc = nc
 	p.br = br
 	return p.nc, p.br, nil

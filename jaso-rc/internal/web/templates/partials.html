@@ -84,11 +84,39 @@ Driver <strong>{{.Driver}}</strong> (deducido del modelo {{.ModelLabel}}).
 <div id="catalog" class="catalog" hx-swap-oob="true">{{template "driver-catalog" .CatalogData}}</div>
 {{end}}
 
+{{/* points: los elementos de un equipo que tiene muchos iguales (una mesa). Se marcan los que se
+     van a manejar; sus comandos los pone el driver al guardar (web_points.go). */}}
+{{define "points"}}
+<div class="points">
+  <h2>¿Qué vas a manejar?</h2>
+  <p class="muted">{{if .Matrix}}Marca las entradas y las salidas que se usan: el mando tendrá, por cada salida, un botón por entrada.{{else}}Marca lo que tiene que salir en el mando.{{end}} El nombre es el que se verá en el botón.</p>
+  {{with .Hint}}<p class="hint">{{.}}</p>{{end}}
+  {{if .CanRead}}<button type="button" class="btn-link" hx-post="/ui/point-names" hx-include="closest form" hx-target="#catalog" hx-swap="innerHTML" hx-disabled-elt="this">Leer del equipo</button>
+  <span class="muted">{{if .Finds}}Busca los bloques que tiene su proyecto.{{else}}Mira qué tiene y con qué nombres.{{end}}</span>{{end}}
+  {{with .Note}}<p class="ok">✓ {{.}}</p>{{end}}
+  {{with .Error}}<p class="err">✗ {{.}}</p>{{end}}
+  {{range .Groups}}
+  {{if .Single}}{{range .Points}}
+  <label class="point single"><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}> <span>{{.Label}}</span></label>
+  {{end}}{{else}}
+  <details {{if .Open}}open{{end}}>
+    <summary>{{.Label}} <span class="muted" data-count>{{if .Count}}{{.Count}} marcados{{end}}</span></summary>
+    <div class="point-grid">
+      {{range .Points}}{{if .NoName}}<label class="point wide"><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}> <span>{{.Label}}</span></label>
+      {{else}}<div class="point"><label title="{{.Label}}"{{if not (or .Number .Def)}} class="named"{{end}}><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}>{{if not .Def}} <span>{{or .Number .Label}}</span>{{end}}</label><input name="point_name_{{.ID}}" value="{{.Name}}" placeholder="{{.Label}}" maxlength="24" aria-label="Nombre de {{.Label}}">{{if .Def}}<input type="hidden" name="point_def_{{.ID}}" value="{{.Def}}">{{end}}</div>
+      {{end}}{{end}}
+    </div>
+  </details>
+  {{end}}{{end}}
+</div>
+{{end}}
+
 {{define "driver-catalog"}}
-{{if .Catalog}}
-<p class="muted">Comandos disponibles — pulsa para añadir los que necesites:</p>
+{{if .Points}}{{template "points" .Points}}
+{{else if .Catalog}}
+<p class="muted">Comandos disponibles — pulsa para añadir otros:</p>
 <div class="chips">
-  {{range .Catalog}}<button type="button" class="chip" data-name="{{.Name}}" data-value="{{.Value}}" title="{{.Description}}">+ {{.Name}}</button>
+  {{range .Catalog}}<button type="button" class="chip" data-name="{{.Name}}" data-value="{{.Value}}" title="{{.Name}}{{with .Description}}: {{.}}{{end}}">+ {{etiqueta .Name}}</button>
   {{end}}
 </div>
 {{else}}

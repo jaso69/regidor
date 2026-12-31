@@ -2,6 +2,7 @@ package drivers
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -80,7 +81,8 @@ func hexDigit(c byte) (byte, error) {
 
 // RenderPayload prepara la cadena cruda de un comando para enviarla: traduce sus
 // escapes y sustituye el hueco "%v" por el parámetro 'value' de la petición,
-// siguiendo la misma convención que el driver midas-x32.
+// siguiendo la misma convención que el driver midas-x32. "%x" es el mismo valor en
+// hexadecimal, con dos cifras (LG lo pide así).
 //
 // Sirve a los drivers genéricos (TCP y serie), que envían la cadena del catálogo
 // tal cual. Un comando sin escapes ni huecos se envía exactamente igual que antes
@@ -90,12 +92,19 @@ func RenderPayload(raw string, params map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !strings.Contains(payload, "%v") {
+	if !strings.Contains(payload, "%v") && !strings.Contains(payload, "%x") {
 		return payload, nil
 	}
 	v, ok := params["value"]
 	if !ok {
 		return "", fmt.Errorf("este comando requiere el parámetro 'value'")
+	}
+	if strings.Contains(payload, "%x") {
+		n, err := strconv.ParseFloat(fmt.Sprint(v), 64)
+		if err != nil || n < 0 || n > 255 {
+			return "", fmt.Errorf("el valor va de 0 a 255: %v", v)
+		}
+		payload = strings.ReplaceAll(payload, "%x", fmt.Sprintf("%02x", int(n+0.5)))
 	}
 	// ReplaceAll recorre la plantilla original, así que un 'value' que contenga
 	// "%v" no se vuelve a expandir.

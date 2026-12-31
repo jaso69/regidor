@@ -2,7 +2,6 @@ package lunatone
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,63 +23,50 @@ func newTestBus(t *testing.T, h http.HandlerFunc) *Bus {
 	return b
 }
 
-func TestSetLevelIssuesControlPost(t *testing.T) {
-	var gotPath, gotMethod, gotBody string
+// Lo que contesta GET /devices, con la forma del manual: el id no es la dirección.
+const lista = `{"devices":[
+ {"id":12,"name":"Pizarra","address":5,"line":0,"groups":[2],"features":{"switchable":{"status":true},"dimmable":{"status":50.0}}},
+ {"id":13,"name":"Fondo","address":7,"groups":[2,3],"features":{"switchable":{"status":false},"dimmable":{"status":0.0}}},
+ {"id":14,"name":"Rele","address":9,"groups":[],"features":{"switchable":{"status":true}}}]}`
+
+func TestOrdenes(t *testing.T) {
+	var pedido string
 	b := newTestBus(t, func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotMethod = r.URL.Path, r.Method
-		body, _ := io.ReadAll(r.Body)
-		gotBody = string(body)
-		w.WriteHeader(http.StatusOK)
-	})
-
-	if err := b.SetLevel(context.Background(), dali.ShortAddr(5), dali.LevelMax); err != nil {
-		t.Fatalf("SetLevel: %v", err)
-	}
-	if gotMethod != http.MethodPost {
-		t.Errorf("método = %s, quería POST", gotMethod)
-	}
-	if gotPath != "/devices/5/control" {
-		t.Errorf("path = %s, quería /devices/5/control", gotPath)
-	}
-	if !strings.Contains(gotBody, `"value":100`) {
-		t.Errorf("cuerpo = %s, quería porcentaje 100", gotBody)
-	}
-}
-
-func TestGroupAndBroadcastPaths(t *testing.T) {
-	var gotPath string
-	b := newTestBus(t, func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		w.WriteHeader(http.StatusOK)
-	})
-
-	_ = b.RecallScene(context.Background(), dali.GroupAddr(2), 4)
-	if gotPath != "/groups/2/control" {
-		t.Errorf("grupo path = %s, quería /groups/2/control", gotPath)
-	}
-	_ = b.Off(context.Background(), dali.Broadcast())
-	if gotPath != "/broadcast/control" {
-		t.Errorf("broadcast path = %s, quería /broadcast/control", gotPath)
-	}
-}
-
-func TestQueryLevelParsesResponse(t *testing.T) {
-	b := newTestBus(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/devices/7" {
-			t.Errorf("query inesperada: %s %s", r.Method, r.URL.Path)
+		if r.Method == http.MethodGet && r.URL.Path == "/devices" {
+			_, _ = io.WriteString(w, lista)
+			return
 		}
-		_ = json.NewEncoder(w).Encode(deviceState{Dimmable: struct {
-			Value int `json:"value"`
-		}{Value: 50}})
+		cuerpo, _ := io.ReadAll(r.Body)
+		pedido = r.Method + " " + r.URL.Path + " " + strings.TrimSpace(string(cuerpo))
+		w.WriteHeader(http.StatusNoContent)
 	})
-
-	lvl, err := b.QueryLevel(context.Background(), dali.ShortAddr(7))
-	if err != nil {
-		t.Fatalf("QueryLevel: %v", err)
+	ctx := context.Background()
+	for _, c := range []struct {
+		f      func() error
+		quiero string
+	}{
+		{func() error { return b.SetLevel(ctx, dali.ShortAddr(5), dali.LevelMax) }, `POST /device/12/control {"dimmable":100}`},
+		{func() error { return b.SetLevel(ctx, dali.GroupAddr(2), 1) }, `POST /group/2/control {"dimmable":1}`},
+		{func() error { return b.Off(ctx, dali.Broadcast()) }, `POST /broadcast/control {"dimmable":0}`},
+		{func() error { return b.RecallScene(ctx, dali.GroupAddr(2), 0) }, `POST /group/2/control {"scene":0}`},
+	} {
+		if err := c.f(); err != nil || pedido != c.quiero {
+			t.Errorf("%s (%v), quería %s", pedido, err, c.quiero)
+		}
 	}
-	// 50% ≈ 127 en arco (0–254).
-	if lvl != 127 {
-		t.Errorf("nivel = %d, quería ~127", lvl)
+	if err := b.Off(ctx, dali.ShortAddr(40)); err == nil {
+		t.Error("una luminaria que la pasarela no tiene es un error")
+	}
+	for _, c := range []struct {
+		t      dali.Target
+		quiero uint8
+	}{{dali.ShortAddr(5), 127}, {dali.ShortAddr(7), 0}, {dali.ShortAddr(9), 254}, {dali.GroupAddr(2), 127}, {dali.GroupAddr(3), 0}} {
+		if n, err := b.QueryLevel(ctx, c.t); err != nil || n != c.quiero {
+			t.Errorf("%s = %d (%v), quería %d", c.t, n, err, c.quiero)
+		}
+	}
+	if _, err := b.QueryLevel(ctx, dali.GroupAddr(9)); err == nil {
+		t.Error("un grupo sin luminarias no tiene nivel")
 	}
 }
 

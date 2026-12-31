@@ -171,6 +171,8 @@ type Device struct {
 	Driver   string            `yaml:"driver"`
 	Network  Network           `yaml:"network"`
 	Commands map[string]string `yaml:"commands"`
+	// Labels son los nombres de los elementos elegidos (drivers.Point), por id: ch5 → «Atril».
+	Labels map[string]string `yaml:"labels,omitempty"`
 	// Gateway, si no está vacío, es el id de la pasarela (ver Gateway) sobre la
 	// que vive esta carga. Cuando se fija, Network deja de ser obligatoria.
 	Gateway string `yaml:"gateway,omitempty"`

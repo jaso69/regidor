@@ -12,6 +12,7 @@ import (
 	"jaso-rc/internal/drivers"
 	"jaso-rc/internal/drivers/daliload"
 	"jaso-rc/internal/drivers/genericserial"
+	"jaso-rc/internal/drivers/lgsignage"
 	"jaso-rc/internal/drivers/philipssicp"
 	"jaso-rc/internal/drivers/samsungmdc"
 )
@@ -31,7 +32,7 @@ type driverOption struct {
 // de tipo "network", pero solo dos usan ID.
 func driverUsesMonitorID(name string) bool {
 	switch name {
-	case philipssicp.Name, samsungmdc.Name:
+	case philipssicp.Name, samsungmdc.Name, lgsignage.Name:
 		return true
 	default:
 		return false
@@ -176,8 +177,9 @@ func (s *Server) renderForm(w http.ResponseWriter, form config.Device, cmdsText 
 	if !isNew {
 		action = "/ui/devices/" + form.ID
 	}
-	if cmdsText == "" && len(form.Commands) > 0 {
-		cmdsText = commandsToText(form.Commands)
+	elegidos, resto := separarElementos(form.Driver, form.Commands, form.Labels)
+	if conCuadricula(form.Driver) || (cmdsText == "" && len(form.Commands) > 0) {
+		cmdsText = commandsToText(resto)
 	}
 	mode, val := daliFormFields(form.Dali)
 	gws := gatewayIDs(s.reg.Gateways())
@@ -187,6 +189,7 @@ func (s *Server) renderForm(w http.ResponseWriter, form config.Device, cmdsText 
 	selDriver := form.Driver
 	if selDriver == "" && len(opts) > 0 {
 		selDriver = opts[0].Name
+		elegidos = deInicio(selDriver)
 	}
 	s.render(w, "device_form.html", map[string]any{
 		"Title": "Editar equipo", "Nav": "devices",
@@ -195,7 +198,7 @@ func (s *Server) renderForm(w http.ResponseWriter, form config.Device, cmdsText 
 		"DriverOptions":  opts,
 		"DriverSelected": selDriver,
 		"DriverOOB":      false,
-		"InitialCatalog": map[string]any{"Catalog": drivers.Catalog(selDriver)},
+		"InitialCatalog": catalogData(selDriver, drivers.Catalog(selDriver), elegidos),
 		"Categories":     s.cat.Categories(),
 		"Gateways":       gws,
 		"DaliMode":       mode, "DaliValue": val,
@@ -215,7 +218,10 @@ func preserveUnmanaged(prev config.Device, next *config.Device) {
 	if next.Gateway != "" {
 		return
 	}
-	next.Network.Password = prev.Network.Password
+	// La contraseña no se devuelve al navegador: en blanco es que no se cambia.
+	if next.Network.Password == "" {
+		next.Network.Password = prev.Network.Password
+	}
 	if !driverUsesMonitorID(next.Driver) {
 		next.Network.MonitorID = prev.Network.MonitorID
 	}
@@ -315,6 +321,7 @@ func parseDeviceForm(r *http.Request) (config.Device, string, error) {
 			Host:       strings.TrimSpace(r.FormValue("host")),
 			Transport:  strings.TrimSpace(r.FormValue("transport")),
 			Persistent: r.FormValue("persistent") != "",
+			Password:   strings.TrimSpace(r.FormValue("password")),
 		}
 		for _, f := range []struct {
 			name string
@@ -335,7 +342,7 @@ func parseDeviceForm(r *http.Request) (config.Device, string, error) {
 			}
 		}
 	}
-	return d, cmdsText, nil
+	return d, cmdsText, ponerElementos(r, &d)
 }
 
 // atoiField lee un campo entero opcional del formulario en *dst. Si el campo está

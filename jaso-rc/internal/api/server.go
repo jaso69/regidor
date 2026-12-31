@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"jaso-rc/internal/controls"
 	"jaso-rc/internal/core"
 	"jaso-rc/internal/drivers/genericserial"
 	"jaso-rc/internal/httpsec"
@@ -91,6 +92,8 @@ type deviceView struct {
 	Host     string   `json:"host"`
 	Port     int      `json:"port"`
 	Commands []string `json:"commands"`
+	// Los comandos que tienen sentido en un mando, con su nombre para una persona.
+	Controls []controls.Control `json:"controls"`
 }
 
 func toView(d *core.Device) deviceView {
@@ -100,6 +103,7 @@ func toView(d *core.Device) deviceView {
 		Host:     d.Cfg.Network.Host,
 		Port:     d.Cfg.Network.Port,
 		Commands: d.Commands(),
+		Controls: controls.Of(d.Cfg.Driver, d.Cfg.Commands, d.Cfg.Labels),
 	}
 }
 

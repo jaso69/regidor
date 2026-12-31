@@ -99,6 +99,19 @@ type DaliBus interface {
 	Close() error
 }
 
+// Light es una luminaria del bus.
+type Light struct {
+	Address int
+	Name    string
+	Groups  []int
+	Level   uint8
+}
+
+// Lister lo implementan las pasarelas que saben qué luminarias hay.
+type Lister interface {
+	Lights(ctx context.Context) ([]Light, error)
+}
+
 // GatewayConfig son los datos que el núcleo pasa para abrir una pasarela. Es un
 // modelo neutro respecto al fabricante (paralelo a drivers.DeviceConfig, pero
 // para un bus compartido en vez de un equipo suelto).

@@ -30,13 +30,21 @@ import (
 	"jaso-rc/internal/web"
 
 	// Registro de drivers disponibles (import por efecto init()).
+	_ "jaso-rc/internal/drivers/casambi"
+	_ "jaso-rc/internal/drivers/daliluces"
+	_ "jaso-rc/internal/drivers/extron"
 	_ "jaso-rc/internal/drivers/genericserial" // equipos por RS-232 (serie)
 	_ "jaso-rc/internal/drivers/generictcp"
+	_ "jaso-rc/internal/drivers/kramer"
+	_ "jaso-rc/internal/drivers/lgsignage"
 	_ "jaso-rc/internal/drivers/lunatone" // driver de pasarela DALI (Lunatone)
 	_ "jaso-rc/internal/drivers/midasx32" // mesas de audio Midas M32 / Behringer X32 (OSC/UDP)
+	_ "jaso-rc/internal/drivers/novastar"
 	_ "jaso-rc/internal/drivers/philipssicp"
 	_ "jaso-rc/internal/drivers/pjlink"
+	_ "jaso-rc/internal/drivers/qsys"
 	_ "jaso-rc/internal/drivers/samsungmdc" // displays profesionales Samsung (MDC)
+	_ "jaso-rc/internal/drivers/tesira"
 )
 
 func main() {

@@ -41,6 +41,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,23 +62,76 @@ func init() {
 // Driver crea conexiones a mesas Midas M32 / Behringer X32.
 type Driver struct{}
 
-// Catalog publica comandos OSC habituales para que la UI los ofrezca. Son
-// ejemplos representativos y editables: la mesa tiene cientos de parámetros
-// (32 canales, 16 buses, 6 matrices, DCAs, efectos…) siguiendo el mismo patrón.
-func (Driver) Catalog() []drivers.CommandSpec {
+// strip son los comandos de un elemento con fader y silencio. En la mesa «on» es que suena.
+func strip(id, fader, on string) []drivers.CommandSpec {
 	return []drivers.CommandSpec{
-		{Name: "main_mute_on", Value: "/main/st/mix/on i:0", Description: "Silenciar el máster L/R"},
-		{Name: "main_mute_off", Value: "/main/st/mix/on i:1", Description: "Quitar silencio del máster L/R"},
-		{Name: "main_fader", Value: "/main/st/mix/fader f:%v", Description: "Fader del máster L/R (value: 0.0–1.0)"},
-		{Name: "ch1_mute_on", Value: "/ch/01/mix/on i:0", Description: "Silenciar el canal 1"},
-		{Name: "ch1_mute_off", Value: "/ch/01/mix/on i:1", Description: "Quitar silencio del canal 1"},
-		{Name: "ch1_fader", Value: "/ch/01/mix/fader f:%v", Description: "Fader del canal 1 (value: 0.0–1.0)"},
-		{Name: "dca1_fader", Value: "/dca/1/fader f:%v", Description: "Fader del DCA 1 (value: 0.0–1.0)"},
-		{Name: "scene_recall", Value: "/load s:scene i:%v", Description: "Cargar una escena (value: 0–99)"},
-		{Name: "mute_group1_on", Value: "/config/mute/1 i:1", Description: "Activar el grupo de mute 1"},
-		{Name: "mute_group1_off", Value: "/config/mute/1 i:0", Description: "Desactivar el grupo de mute 1"},
-		{Name: "info", Value: "/info", Description: "Información de la consola (modelo y firmware)"},
+		{Name: id + "_fader", Value: fader + " f:%v"},
+		{Name: id + "_mute_on", Value: on + " i:0"},
+		{Name: id + "_mute_off", Value: on + " i:1"},
 	}
+}
+
+func mix(id, base string) []drivers.CommandSpec { return strip(id, base+"/mix/fader", base+"/mix/on") }
+
+// Points son los elementos de la mesa, iguales en toda la familia M32/X32. Las direcciones están
+// contrastadas con el emulador de X32 de P. Maillot (github.com/pmaillot/X32-Behringer).
+func (Driver) Points() []drivers.PointGroup {
+	return []drivers.PointGroup{
+		{ID: "main", Label: "General", Item: "General", Commands: mix("main", "/main/st")},
+		{ID: "ch", Label: "Canales", Item: "Canal", From: 1, To: 32, Commands: mix("ch{n}", "/ch/{nn}"), NameQuery: "/ch/{nn}/config/name"},
+		{ID: "dca", Label: "DCA", Item: "DCA", From: 1, To: 8, Commands: strip("dca{n}", "/dca/{n}/fader", "/dca/{n}/on"), NameQuery: "/dca/{n}/config/name"},
+		{ID: "bus", Label: "Buses (monitores y efectos)", Item: "Bus", From: 1, To: 16, Commands: mix("bus{n}", "/bus/{nn}"), NameQuery: "/bus/{nn}/config/name"},
+		{ID: "aux", Label: "Entradas auxiliares y USB", Item: "Aux", From: 1, To: 8, Commands: mix("aux{n}", "/auxin/{nn}"), NameQuery: "/auxin/{nn}/config/name"},
+		{ID: "fx", Label: "Retornos de efectos", Item: "Efecto", From: 1, To: 8, Commands: mix("fx{n}", "/fxrtn/{nn}"), NameQuery: "/fxrtn/{nn}/config/name"},
+		{ID: "mtx", Label: "Matrices", Item: "Matriz", From: 1, To: 6, Commands: mix("mtx{n}", "/mtx/{nn}"), NameQuery: "/mtx/{nn}/config/name"},
+		{ID: "mono", Label: "Mono / subgraves", Item: "Mono", Commands: mix("mono", "/main/m")},
+		{ID: "mute_group", Label: "Grupos de silencio", Item: "Grupo", From: 1, To: 6, Commands: []drivers.CommandSpec{
+			{Name: "mute_group{n}_on", Value: "/config/mute/{n} i:1"},
+			{Name: "mute_group{n}_off", Value: "/config/mute/{n} i:0"},
+		}},
+		{ID: "scene_", Label: "Escenas", Item: "Escena", From: 0, To: 99, NameQuery: "/-show/showfile/scene/{nnn}/name", Commands: []drivers.CommandSpec{
+			{Name: "scene_{n}", Value: "/load s:scene i:{n}"},
+		}},
+	}
+}
+
+// Level: los faders.
+func (Driver) Level(v string) (drivers.Level, bool) {
+	return drivers.Level{Max: 1, Step: 0.005, Display: "db", Reported: true}, strings.HasSuffix(v, "/fader f:%v")
+}
+
+// PointNames lee de la mesa los nombres que le ha puesto el técnico.
+func (d Driver) PointNames(ctx context.Context, cfg drivers.DeviceConfig) (map[string]string, error) {
+	cfg.Commands = nil
+	nueva, err := d.Connect(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	c := nueva.(*conn)
+	ids := map[string]string{} // dirección → id
+	direcciones := []string{"/info"}
+	for _, g := range d.Points() {
+		for _, p := range g.List() {
+			if p.Query != "" {
+				ids[p.Query] = p.ID
+				direcciones = append(direcciones, p.Query)
+			}
+		}
+	}
+	valores, err := c.preguntar(ctx, direcciones)
+	if err != nil {
+		return nil, err
+	}
+	if len(valores) == 0 {
+		return nil, fmt.Errorf("la mesa no responde en %s", c.addr)
+	}
+	nombres := map[string]string{}
+	for dir, v := range valores {
+		if nombre, ok := v[0].(string); ok && ids[dir] != "" && strings.TrimSpace(nombre) != "" {
+			nombres[ids[dir]] = strings.TrimSpace(nombre)
+		}
+	}
+	return nombres, nil
 }
 
 // Connect valida la configuración (incluida la sintaxis OSC de cada comando) y
@@ -153,24 +207,126 @@ func (c *conn) Do(ctx context.Context, command string, params map[string]any) (d
 	return drivers.Result{Raw: strings.TrimSpace(addr + " " + formatArgs(args))}, nil
 }
 
-// Status consulta "/info" para reportar alcanzabilidad y, si responde, el modelo
-// y la versión de firmware de la consola.
+// Status dice si la mesa responde y cómo están los faders y silencios configurados: un nivel con el
+// nombre de su comando (ch5_fader: 0.75) y un silencio con el del elemento (ch5_mute: true).
 func (c *conn) Status(ctx context.Context) (map[string]any, error) {
-	packet, _ := oscCommand{address: "/info"}.encode(nil)
-	resp, err := c.send(ctx, packet, true)
+	type lectura struct {
+		clave    string
+		silencio bool
+		// callado es el valor que significa silencio: 0 en un canal, 1 en un grupo de silencio.
+		callado int32
+	}
+	leer := map[string][]lectura{}
+	direcciones := []string{"/info"}
+	for nombre, spec := range c.cfg.Commands {
+		cmd, err := parseCommand(spec)
+		if err != nil || len(cmd.args) != 1 {
+			continue
+		}
+		var l lectura
+		arg := cmd.args[0]
+		if arg.placeholder && arg.typ == 'f' {
+			l = lectura{clave: nombre}
+		} else if base, ok := strings.CutSuffix(nombre, "_on"); ok && arg.typ == 'i' && !arg.placeholder {
+			l = lectura{clave: base, silencio: true, callado: arg.ival}
+		} else {
+			continue
+		}
+		if leer[cmd.address] == nil {
+			direcciones = append(direcciones, cmd.address)
+		}
+		leer[cmd.address] = append(leer[cmd.address], l)
+	}
+	valores, err := c.preguntar(ctx, direcciones)
 	if err != nil {
 		return map[string]any{"reachable": false, "error": err.Error()}, nil
 	}
-	if len(resp) == 0 {
+	if len(valores) == 0 {
 		return map[string]any{"reachable": false, "error": "sin respuesta"}, nil
 	}
 	st := map[string]any{"reachable": true}
-	// /info ,ssss <server_version> <server_name> <console_model> <console_version>
-	if _, args, err := parseMessage(resp); err == nil && len(args) >= 4 {
-		st["model"] = fmt.Sprint(args[2])
-		st["firmware"] = fmt.Sprint(args[3])
+	// /info ,ssss <versión> <nombre del servidor> <modelo> <firmware>
+	if info := valores["/info"]; len(info) >= 4 {
+		st["model"], st["firmware"] = fmt.Sprint(info[2]), fmt.Sprint(info[3])
+	}
+	for dir, lecturas := range leer {
+		if len(valores[dir]) == 0 {
+			continue
+		}
+		for _, l := range lecturas {
+			switch v := valores[dir][0].(type) {
+			case float32:
+				if !l.silencio {
+					// Con tres decimales: la mesa tiene 1024 pasos.
+					st[l.clave] = math.Round(float64(v)*1000) / 1000
+				}
+			case int32:
+				if l.silencio {
+					st[l.clave] = v == l.callado
+				}
+			}
+		}
 	}
 	return st, nil
+}
+
+// preguntar consulta varias direcciones por un mismo socket y devuelve los argumentos de cada
+// respuesta. Lo que no llega no viene: por UDP se pierden, y se insiste una vez.
+func (c *conn) preguntar(ctx context.Context, direcciones []string) (map[string][]any, error) {
+	d := net.Dialer{Timeout: c.timeout}
+	nc, err := d.DialContext(ctx, "udp", c.addr)
+	if err != nil {
+		return nil, fmt.Errorf("conectando a %s: %w", c.addr, err)
+	}
+	defer nc.Close()
+	valores := map[string][]any{}
+	buf := make([]byte, 1024)
+	for intento := 0; intento < 2; intento++ {
+		var faltan []string
+		for _, dir := range direcciones {
+			if _, ok := valores[dir]; !ok {
+				faltan = append(faltan, dir)
+			}
+		}
+		// De pocas en pocas, para no desbordar a la mesa.
+		for tanda := range slices.Chunk(faltan, 20) {
+			pendientes := map[string]bool{}
+			for _, dir := range tanda {
+				paquete, _ := oscCommand{address: dir}.encode(nil)
+				if _, err := nc.Write(paquete); err != nil {
+					return nil, fmt.Errorf("enviando a %s: %w", c.addr, err)
+				}
+				pendientes[dir] = true
+			}
+			for len(pendientes) > 0 {
+				// La primera respuesta puede tardar; en cuanto la mesa habla, las demás van seguidas.
+				espera := c.timeout
+				if len(valores) > 0 {
+					espera = min(c.timeout, 250*time.Millisecond)
+				}
+				fin := time.Now().Add(espera)
+				if limite, ok := ctx.Deadline(); ok && limite.Before(fin) {
+					fin = limite
+				}
+				_ = nc.SetReadDeadline(fin)
+				n, err := nc.Read(buf)
+				if err != nil {
+					break
+				}
+				if dir, args, err := parseMessage(buf[:n]); err == nil && pendientes[dir] && len(args) > 0 {
+					valores[dir] = args
+					delete(pendientes, dir)
+				}
+			}
+			if len(valores) == 0 {
+				break // no hay nadie: no se insiste con las demás tandas
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return valores, nil
 }
 
 // Close no hace nada: la conexión UDP es efímera por comando.

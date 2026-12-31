@@ -16,6 +16,7 @@ import (
 
 	"jaso-rc/internal/catalog"
 	"jaso-rc/internal/config"
+	"jaso-rc/internal/controls"
 	"jaso-rc/internal/core"
 	"jaso-rc/internal/drivers"
 	"jaso-rc/internal/drivers/genericserial"
@@ -44,12 +45,15 @@ type Server struct {
 // pageFiles son las plantillas de página completas (cada una define "content").
 var pageFiles = []string{"devices.html", "device.html", "system.html", "device_form.html", "endpoints.html", "catalog.html", "catalog_form.html", "gateways.html", "gateway_form.html", "macros.html", "macro_form.html"}
 
+// funciones de las plantillas. etiqueta: el nombre de un comando para una persona.
+var funciones = template.FuncMap{"etiqueta": controls.Label}
+
 // New crea el servidor web y pre-compila las plantillas empotradas. Cada página
 // se compila una vez (layout + su contenido); no se clona en tiempo de petición,
 // porque html/template prohíbe Clone tras la primera ejecución.
 func New(reg *core.Manager, runner *core.Runner, cat *catalog.Store, sys config.System, auth *httpsec.UIAuth, log *slog.Logger) (*Server, error) {
 	// Base con el layout, que cada página completa con su bloque "content".
-	base, err := template.ParseFS(templatesFS, "templates/layout.html")
+	base, err := template.New("layout.html").Funcs(funciones).ParseFS(templatesFS, "templates/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +71,7 @@ func New(reg *core.Manager, runner *core.Runner, cat *catalog.Store, sys config.
 		}
 		pages[pf] = t
 	}
-	partials, err := template.ParseFS(templatesFS, "templates/partials.html")
+	partials, err := template.New("partials.html").Funcs(funciones).ParseFS(templatesFS, "templates/partials.html")
 	if err != nil {
 		return nil, err
 	}
@@ -107,6 +111,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/devices/{id}/status", s.statusBadge)
 	mux.HandleFunc("POST /ui/devices/{id}/commands/{cmd}", s.runCommand)
 	mux.HandleFunc("GET /ui/driver-catalog", s.driverCatalog)
+	mux.HandleFunc("POST /ui/point-names", s.pointNames)
 	mux.HandleFunc("GET /ui/serial-ports", serialPorts)
 	mux.HandleFunc("GET /ui/catalog/brands", s.catalogBrands)
 	mux.HandleFunc("GET /ui/catalog/models", s.catalogModels)
@@ -196,6 +201,8 @@ type deviceView struct {
 	Gateway  string // no vacío si es una carga DALI
 	Location string
 	Commands []string
+	// Controls son los botones que se pueden probar: los que no piden un valor.
+	Controls []controls.Control
 }
 
 func toView(d *core.Device) deviceView {
@@ -204,6 +211,14 @@ func toView(d *core.Device) deviceView {
 		Host: d.Cfg.Network.Host, Port: d.Cfg.Network.Port,
 		Gateway:  d.Cfg.Gateway,
 		Commands: d.Commands(),
+	}
+	for _, c := range controls.Of(d.Cfg.Driver, d.Cfg.Commands, d.Cfg.Labels) {
+		if c.Kind == controls.Button {
+			v.Controls = append(v.Controls, c)
+		} else if c.Mute != nil {
+			v.Controls = append(v.Controls, controls.Control{Command: c.Mute.On, Label: "Silenciar " + c.Label},
+				controls.Control{Command: c.Mute.Off, Label: "Activar " + c.Label})
+		}
 	}
 	switch {
 	case d.Cfg.Gateway != "":
@@ -298,9 +313,8 @@ func (s *Server) runCommand(w http.ResponseWriter, r *http.Request) {
 // indicado, para que el formulario los ofrezca como botones. Si el driver no
 // publica catálogo, devuelve un fragmento vacío.
 func (s *Server) driverCatalog(w http.ResponseWriter, r *http.Request) {
-	s.partial(w, "driver-catalog", map[string]any{
-		"Catalog": drivers.Catalog(r.URL.Query().Get("driver")),
-	})
+	driver := r.URL.Query().Get("driver")
+	s.partial(w, "driver-catalog", catalogData(driver, drivers.Catalog(driver), deInicio(driver)))
 }
 
 func (s *Server) partial(w http.ResponseWriter, name string, data map[string]any) {

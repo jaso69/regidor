@@ -20,8 +20,8 @@ Es la parte de [Regidor](../README.md) que habla con los equipos.
   variable de entorno**.
 - **Macros**: secuencias sobre varios equipos («encender sala») que un panel
   dispara con **un solo endpoint**, ejecutadas en segundo plano.
-- **Drivers reales**: PJLink, Philips SICP, Midas M32 / Behringer X32 (OSC), TCP
-  crudo, RS-232 y cargas DALI a través de pasarela.
+- **Drivers**: PJLink, Philips SICP, Samsung MDC, LG, NovaStar VX, Extron SIS, Kramer, Midas M32 /
+  Behringer X32 (OSC), Biamp Tesira, Q-SYS, Casambi (Lithernet), DALI (Lunatone), TCP crudo y RS-232.
 - **API HTTP** con endpoints generados a partir de los equipos configurados,
   protegida por **token** (con `readonly` opcional) y **lista blanca de redes**.
 - **Login de la UI** con contraseña bcrypt, cookie de sesión y freno a la fuerza bruta.
@@ -243,6 +243,14 @@ PROY_PW=micontraseña go run ./cmd/jaso-rc
 | `pjlink` | TCP (4352) | Cuerpo PJLink (`POWR 1`); el driver monta el marco y hace la auth MD5 |
 | `philips-sicp` | TCP (5000) | Cuerpo SICP en hex (`18 02`); el driver monta marco y checksum XOR |
 | `midas-x32` | OSC/UDP (10023) | Dirección OSC + argumentos tipados (`/main/st/mix/fader f:%v`) |
+| `lg-signage` | TCP (9761) | Orden y dato en hex: `ka 01`, `kf %v` (0–100) |
+| `novastar-vx` | TCP (5200) | `brightness %v`, `mode normal\|freeze\|black`, `input <capa> <conector>`, `preset <n>` |
+| `extron-sis` | TCP (23) | SIS: `3*1!` lleva la entrada 3 a la salida 1 |
+| `kramer-matriz` | TCP (5000) | `route <entrada> <salida>`, `preset <n>` o una orden `#…\r` del Protocolo 3000 |
+| `biamp-tesira` | TCP (23) | `fader "Bloque" <canal> <mín> <máx>`, `mute "Bloque" <canal> on\|off`, `preset <n>` o TTP |
+| `qsys-core` | TCP (1710) | `fader "Componente" "gain" <mín> <máx>`, `mute … on\|off`, `set … <valor>` o JSON-RPC |
+| `casambi-lithernet` | UDP (10009) | `all`, `group <n>`, `unit <n>` o `scene <n>`, y `level`, `on` u `off` |
+| `dali-lunatone` | HTTP (80) | `all`, `group <n>` o `light <n>`, y un verbo de `dali-load`: la línea entera en un equipo |
 | `dali-load` | vía pasarela | Verbo DALI: `off`, `max`, `level [n]`, `scene <n>` |
 | `lunatone-dali2` | HTTP | *(driver de pasarela, no de equipo)* |
 
@@ -281,6 +289,10 @@ curl -H "Authorization: Bearer $TOK" -X POST localhost:8080/api/devices/proyecto
 # Paneles que solo saben abrir una URL y no pueden poner cabeceras:
 curl "localhost:8080/api/devices/midas/commands/main_fader?value=0.5&token=$TOK"
 ```
+
+Cada equipo trae también `controls`: los comandos que tienen sentido en un mando, ordenados, con su nombre para una
+persona y su tipo (`button`, o `slider` con `min`, `max` y `step`). Fuera quedan las consultas, los restablecer y los que
+piden un valor de rango desconocido (`internal/controls`).
 
 El `{cmd}` es el **nombre lógico** configurado (`power_on`, `on`, `dim`…), no el
 protocolo interno; el driver lo traduce.
@@ -529,5 +541,5 @@ jaso-rc/
 
 ## Sin comprobar
 
-Las direcciones REST de la pasarela DALI de Lunatone (`TODO(verificar)` en `lunatone.go`) solo se han probado contra una
-pasarela simulada. Antes de usarla en una sala hay que confirmarlas con el equipo real.
+Los drivers de NovaStar, Extron, Kramer, Tesira, Q-SYS, LG, Casambi y DALI están escritos con el protocolo que publica cada
+fabricante y probados contra equipos simulados, no con los de verdad. Antes de usarlos en una sala hay que confirmarlos allí.
