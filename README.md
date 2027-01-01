@@ -7,6 +7,19 @@ abre en su propia ventana. Forma parte de [StudioAV-OS](https://studioav-os.com)
 
 **En desarrollo.** Todavía no se ha probado con una tablet ni con los equipos de una sala real.
 
+## English
+
+Regidor is AV room control from a tablet: projectors, displays, audio, cameras and lights in a single control panel, run by
+a Linux PC. It builds the panel from the devices in the room, you adapt it to your needs, and it opens in an Android app or
+any browser. Free and open source, GPL-3.0.
+
+- **Download:** `.deb` for Ubuntu and `.rpm` for Fedora, in [Releases](https://github.com/jaso69/regidor/releases/latest).
+- **More information and screenshots:** [studioav-os.com/en/regidor](https://studioav-os.com/en/regidor/)
+- **Language:** the interface, the manual and the rest of this README are in Spanish only for now.
+- **Status:** in development. It has not yet been tested with the devices of a real room.
+
+Part of [StudioAV-OS](https://studioav-os.com/en/), a Linux distribution for auditoriums and control rooms. Issues in English are welcome.
+
 ## Cómo se usa
 
 Abre **Regidor**. La primera vez se pone en marcha, y desde entonces arranca con el equipo. No pide contraseña a quien está
