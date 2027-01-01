@@ -1,5 +1,6 @@
 import { type StatusSnapshot, type Trigger, type Widget } from "@jaso-panel/shared";
 import { useEffect, useRef, useState } from "react";
+import { tr } from "../idioma.js";
 
 type SliderWidget = Extract<Widget, { kind: "slider" }>;
 
@@ -14,7 +15,7 @@ const PASSING_PX = 8;
 export function faderDb(f: number): string {
   if (f <= 0) return "−∞ dB";
   const db = f >= 0.5 ? f * 40 - 30 : f >= 0.25 ? f * 80 - 50 : f >= 0.0625 ? f * 160 - 70 : f * 480 - 90;
-  const text = Math.abs(db) < 0.05 ? "0" : Math.abs(db) < 9.95 ? db.toFixed(1).replace(".", ",") : db.toFixed(0);
+  const text = Math.abs(db) < 0.05 ? "0" : Math.abs(db) < 9.95 ? db.toFixed(1).replace(".", tr(",", ".")) : db.toFixed(0);
   return `${db >= 0.05 ? "+" : ""}${text.replace("-", "−")} dB`;
 }
 
@@ -147,7 +148,7 @@ export function Strip({ widget, vertical, disabled, snapshot, send }: StripProps
             });
           }}
         >
-          {light ? (muted ? "Encender" : "Apagar") : muted ? "Silenciado" : "Silenciar"}
+          {light ? (muted ? tr("Encender", "Turn on") : tr("Apagar", "Turn off")) : muted ? tr("Silenciado", "Muted") : tr("Silenciar", "Mute")}
         </button>
       )}
     </div>

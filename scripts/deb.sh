@@ -59,7 +59,11 @@ Depends: systemd, python3, python3-gi, gir1.2-gtk-4.0 (>= 4.12), gir1.2-webkit-6
 Section: misc
 Priority: optional
 Homepage: https://github.com/jaso69/regidor
-Description: control de sala desde una tablet
+Description: room control from a tablet
+ Regidor controls the projectors, displays, sound and lights of a room from a panel
+ drawn to suit it, which opens in the browser of a tablet.
+ It is installed turned off: it turns on when you open it for the first time.
+ .
  Regidor maneja los proyectores, las pantallas, el sonido y las luces de una sala
  desde un mando que se dibuja a medida y se abre en el navegador de una tablet.
  Se instala apagado: se enciende al abrirlo por primera vez.

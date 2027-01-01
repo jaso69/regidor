@@ -1,25 +1,25 @@
 {{define "login"}}<!doctype html>
-<html lang="es">
+{{if en}}<html lang="en">{{else}}<html lang="es">{{end}}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>jaso-rc · Entrar</title>
+  <title>jaso-rc {{if en}}· Log in{{else}}· Entrar{{end}}</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body class="login-page">
   <main class="login-box">
     <div class="brand">jaso-rc</div>
-    <p class="muted">Control de equipos AV</p>
+    <p class="muted">{{if en}}AV device control{{else}}Control de equipos AV{{end}}</p>
 
-    {{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
+    {{if .Error}}<div class="banner">{{m .Error}}</div>{{end}}
 
     <form class="form" method="post" action="/login">
       <input type="hidden" name="next" value="{{.Next}}">
       <label>
-        Contraseña
+        {{if en}}Password{{else}}Contraseña{{end}}
         <input type="password" name="password" autocomplete="current-password" autofocus required>
       </label>
-      <button type="submit">Entrar</button>
+      <button type="submit">{{if en}}Log in{{else}}Entrar{{end}}</button>
     </form>
   </main>
 </body>

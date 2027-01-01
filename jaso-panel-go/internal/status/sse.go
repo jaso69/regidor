@@ -7,6 +7,10 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"regidor-idioma"
+
+	"jaso-panel/internal/traduce"
 )
 
 // Valores del protocolo SSE. Son variables y no constantes para que los tests puedan
@@ -72,6 +76,10 @@ func (f *Flujo) Enviar(evento string, datos any) error {
 	cuerpo, err := json.Marshal(datos)
 	if err != nil {
 		return fmt.Errorf("no se pudo serializar el marco %q: %w", evento, err)
+	}
+
+	if idioma.En(f.w) {
+		cuerpo = traduce.JSON(cuerpo)
 	}
 
 	f.mu.Lock()

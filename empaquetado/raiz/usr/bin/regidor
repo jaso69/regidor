@@ -2,9 +2,9 @@
 """Regidor: lo pone en marcha si hace falta y lo enseña en su ventana, sin contraseña para quien está delante.
 
   regidor            abrirlo
-  regidor --apagar   pararlo; las tablets dejan de manejar la sala
+  regidor --apagar   pararlo; las tablets dejan de manejar la sala (o --off)
 """
-import os, sys, time
+import os, re, sys, time
 
 if os.path.exists("/proc/driver/nvidia/version"):
     # Con el controlador de NVIDIA la página puede salir en blanco.
@@ -22,7 +22,12 @@ AYUDANTE = "/usr/libexec/regidor/ayudante"
 COMO_ROOT = [AYUDANTE] if os.geteuid() == 0 else ["pkexec", AYUDANTE]
 CASA = "http://127.0.0.1/"
 VERSION = "@VERSION@"  # la pone scripts/deb.sh
-PESTANAS = [("equipos", "Equipos"), ("mandos", "Mandos"), ("tablets", "Tablets"), ("ajustes", "Ajustes")]
+PESTANAS = [("equipos", "Equipos", "Devices"), ("mandos", "Mandos", "Panels"), ("tablets", "Tablets", "Tablets"), ("ajustes", "Ajustes", "Settings")]
+AYUDA = """Regidor: starts it if needed and shows it in its window, with no password for whoever is at the computer.
+
+  regidor         open it
+  regidor --off   stop it; the tablets stop controlling the room
+"""
 
 # Los colores y las formas de las ventanas de StudioAV-OS.
 CSS = """
@@ -45,6 +50,55 @@ button.p:checked { background: #2f3b50; color: #fff; }
 """
 
 
+class Idioma:
+    """Español o inglés: el del sistema, o el que se elija con el botón de arriba, que se recuerda."""
+
+    fichero = os.path.join(GLib.get_user_config_dir(), "regidor", "idioma")
+
+    def __init__(self):
+        try:
+            with open(self.fichero) as f:
+                elegido = f.read().strip()
+        except OSError:
+            elegido = ""
+        sistema = next((l for l in GLib.get_language_names() if l != "C"), "es")
+        self.en = elegido == "en" if elegido in ("es", "en") else re.split("[_.@]", sistema)[0] not in ("es", "ca", "gl", "eu", "ast", "an")
+
+    def cambiar(self):
+        self.en = not self.en
+        try:
+            os.makedirs(os.path.dirname(self.fichero), exist_ok=True)
+            with open(self.fichero, "w") as f:
+                f.write("en\n" if self.en else "es\n")
+        except OSError as e:
+            print(e, file=sys.stderr)
+
+
+IDIOMA = Idioma()
+
+
+def tr(es, en):
+    return en if IDIOMA.en else es
+
+
+# Lo que puede contestar el ayudante, que corre como root y no sabe quién mira.
+FALLOS = [
+    (r"No responde (\S+)\. Para ver por qué: (.*)", r"\1 is not responding. To see why: \2"),
+    (r"No ha arrancado (\S+)\. Para ver por qué: (.*)", r"\1 did not start. To see why: \2"),
+    (r"Otro programa de este equipo está usando el puerto (\d+), que Regidor necesita\.", r"Another program on this computer is using port \1, which Regidor needs."),
+    (r"El cortafuegos de este equipo tiene una regla que cierra el puerto 80\. Regidor no la cambia: hay que quitarla a mano\.",
+     "This computer's firewall has a rule that closes port 80. Regidor does not change it: it must be removed by hand."),
+    (r"El cortafuegos de este equipo sigue sin dejar entrar a las tablets\.", "This computer's firewall still does not let the tablets in."),
+]
+
+
+def fallo(texto):
+    if IDIOMA.en:
+        for es, en in FALLOS:
+            texto = re.sub(es, en, texto)
+    return texto
+
+
 def letrero(texto="", *clases, **p):
     return Gtk.Label(label=texto, css_classes=list(clases), xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, **p)
 
@@ -61,7 +115,7 @@ def ayudante(orden, listo):
 
     def fin(p, r):
         _, salida, error = p.communicate_utf8_finish(r)
-        listo(p.get_exit_status() if p.get_if_exited() else 1, salida.strip(), error.strip())
+        listo(p.get_exit_status() if p.get_if_exited() else 1, salida.strip(), fallo(error.strip()))
 
     p.communicate_utf8_async(None, None, fin)
 
@@ -96,7 +150,7 @@ class Aviso(Gtk.Box):
             elif codigo == 126:  # ha cerrado la ventana de la contraseña
                 cerrar()
             else:
-                self.poner(mal, error, boton("Cerrar", cerrar), boton("Volver a probar", repetir, "fuerte"))
+                self.poner(mal, error, boton(tr("Cerrar", "Close"), cerrar), boton(tr("Volver a probar", "Try again"), repetir, "fuerte"))
 
         ayudante(orden, listo)
 
@@ -107,15 +161,22 @@ class Franja(Gtk.Box):
     def __init__(self):
         super().__init__(spacing=12, css_classes=["franja"], visible=False)
         self.texto = letrero("", hexpand=True)
-        self.si = boton("Permitir las tablets", self.permitir, "fuerte")
-        for h in (self.texto, self.si, boton("Ahora no", lambda: self.set_visible(False))):
+        self.si = boton("", self.permitir, "fuerte")
+        self.no = boton("", lambda: self.set_visible(False))
+        for h in (self.texto, self.si, self.no):
             self.append(h)
+        self.poner_idioma()
+
+    def poner_idioma(self):
+        self.texto.set_label(tr("El cortafuegos de este equipo no deja entrar a las tablets.", "This computer's firewall does not let the tablets in."))
+        self.si.set_label(tr("Permitir las tablets", "Allow the tablets"))
+        self.no.set_label(tr("Ahora no", "Not now"))
 
     def mirar(self):
         def listo(codigo, salida, error):
             if codigo:
                 print(error, file=sys.stderr)
-            self.texto.set_label("El cortafuegos de este equipo no deja entrar a las tablets.")
+            self.poner_idioma()
             self.set_visible(codigo == 0 and salida == "cerrado")
 
         ayudante("tablets", listo)
@@ -126,7 +187,7 @@ class Franja(Gtk.Box):
             if codigo == 0:
                 self.set_visible(False)
             elif codigo != 126:  # 126: ha cerrado la ventana de la contraseña
-                self.texto.set_label(error or "No se ha podido cambiar el cortafuegos.")
+                self.texto.set_label(error or tr("No se ha podido cambiar el cortafuegos.", "The firewall could not be changed."))
 
         self.si.set_sensitive(False)
         ayudante("permitir", listo)
@@ -137,13 +198,13 @@ class Apagar(Gtk.ApplicationWindow):
         super().__init__(application=app, title="Regidor", default_width=460, default_height=230, resizable=False, icon_name=ID)
         self.aviso = Aviso()
         self.set_child(self.aviso)
-        self.aviso.poner("¿Apagar Regidor?", "Las tablets dejarán de manejar la sala. La configuración se conserva.",
-                         boton("Cancelar", self.close), boton("Apagar", self.apagar, "fuerte"))
+        self.aviso.poner(tr("¿Apagar Regidor?", "Turn Regidor off?"), tr("Las tablets dejarán de manejar la sala. La configuración se conserva.", "The tablets will stop controlling the room. The settings are kept."),
+                         boton(tr("Cancelar", "Cancel"), self.close), boton(tr("Apagar", "Turn off"), self.apagar, "fuerte"))
 
     def apagar(self):
-        self.aviso.poner("Apagando…", espera=True)
-        self.aviso.pedir("apagar", lambda _: self.aviso.poner("Regidor está apagado", "Para volver a encenderlo, ábrelo.", boton("Cerrar", self.close)),
-                         "No se ha podido apagar Regidor", self.apagar, self.close)
+        self.aviso.poner(tr("Apagando…", "Turning off…"), espera=True)
+        self.aviso.pedir("apagar", lambda _: self.aviso.poner(tr("Regidor está apagado", "Regidor is off"), tr("Para volver a encenderlo, ábrelo.", "To turn it on again, open it."), boton(tr("Cerrar", "Close"), self.close)),
+                         tr("No se ha podido apagar Regidor", "Regidor could not be turned off"), self.apagar, self.close)
 
 
 class Ventana(Gtk.ApplicationWindow):
@@ -159,22 +220,24 @@ class Ventana(Gtk.ApplicationWindow):
         cabecera.pack_start(nombre)
         self.pestanas = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
         self.botones, primero = {}, None
-        for clave, nombre in PESTANAS:
-            b = Gtk.ToggleButton(label=nombre, css_classes=["p"], group=primero)
+        for clave, *nombre in PESTANAS:
+            b = Gtk.ToggleButton(label=tr(*nombre), css_classes=["p"], group=primero)
             primero = primero or b
             b.connect("clicked", lambda b, c=clave: self.ir(c))
             self.botones[clave] = b
             self.pestanas.append(b)
         cabecera.set_title_widget(self.pestanas)
+        self.idioma = Gtk.Button(css_classes=["p"], valign=Gtk.Align.CENTER, margin_end=4)
+        self.idioma.connect("clicked", lambda _: self.cambiar_idioma())
+        cabecera.pack_end(self.idioma)
         self.set_titlebar(cabecera)
 
         # Nada se guarda en el disco: cada vez se entra con un pase nuevo.
         self.sesion = WebKit.NetworkSession.new_ephemeral()
         self.sesion.connect("download-started", self.descargar)
-        contenido = WebKit.UserContentManager()
-        contenido.add_script(WebKit.UserScript.new("document.documentElement.classList.add('ventana')", WebKit.UserContentInjectedFrames.TOP_FRAME,
-                                                   WebKit.UserScriptInjectionTime.START, None, None))
-        self.web = WebKit.WebView(network_session=self.sesion, user_content_manager=contenido, vexpand=True, hexpand=True)
+        self.contenido = WebKit.UserContentManager()
+        self.poner_idioma()
+        self.web = WebKit.WebView(network_session=self.sesion, user_content_manager=self.contenido, vexpand=True, hexpand=True)
         fondo = Gdk.RGBA()
         fondo.parse("#14161a")
         self.web.set_background_color(fondo)
@@ -182,7 +245,7 @@ class Ventana(Gtk.ApplicationWindow):
         self.web.connect("decide-policy", self.decidir)
         self.web.connect("load-changed", self.cargando)
         self.web.connect("load-failed", self.sin_pagina)
-        self.web.connect("web-process-terminated", lambda *a: self.mal("La ventana de Regidor se ha cerrado sola"))
+        self.web.connect("web-process-terminated", lambda *a: self.mal(tr("La ventana de Regidor se ha cerrado sola", "The Regidor window closed by itself")))
         self.web.connect("notify::uri", self.donde)
 
         self.aviso = Aviso(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, width_request=460)
@@ -199,10 +262,28 @@ class Ventana(Gtk.ApplicationWindow):
         self.connect("destroy", lambda _: GLib.source_remove(reloj))
         self.abrir()
 
+    def poner_idioma(self):
+        """Nada queda guardado en la página: se le dice cada vez, antes de que empiece."""
+        self.idioma.set_label(tr("EN", "ES"))
+        self.idioma.set_tooltip_text(tr("English", "Español"))
+        for clave, *nombre in PESTANAS:
+            self.botones[clave].set_label(tr(*nombre))
+        self.contenido.remove_all_scripts()
+        guion = f"document.documentElement.classList.add('ventana'); localStorage.setItem('idioma', '{tr('es', 'en')}')"
+        self.contenido.add_script(WebKit.UserScript.new(guion, WebKit.UserContentInjectedFrames.TOP_FRAME,
+                                                        WebKit.UserScriptInjectionTime.START, None, None))
+
+    def cambiar_idioma(self):
+        IDIOMA.cambiar()
+        self.poner_idioma()
+        self.franja.poner_idioma()
+        # Ella guarda lo que esté a medias antes de volver a cargarse.
+        self.web.evaluate_javascript("window.dispatchEvent(new Event('regidor-idioma'))", -1, None, None, None, None)
+
     def abrir(self):
         self.entrada = time.monotonic()
-        self.avisar("Abriendo Regidor…", espera=True)
-        self.aviso.pedir("abrir", self.web.load_uri, "No se ha podido abrir Regidor", self.abrir, self.close)
+        self.avisar(tr("Abriendo Regidor…", "Opening Regidor…"), espera=True)
+        self.aviso.pedir("abrir", self.web.load_uri, tr("No se ha podido abrir Regidor", "Regidor could not be opened"), self.abrir, self.close)
 
     def vigilar(self):
         """Si alguien apaga Regidor con la ventana abierta, hay que decirlo: la página no se entera."""
@@ -217,23 +298,27 @@ class Ventana(Gtk.ApplicationWindow):
                 self.fallos += 1  # a la primera puede estar reiniciándose
                 if self.fallos == 2 and self.hojas.get_visible_child_name() == "web":
                     self.fallos = 0
-                    self.mal("Regidor está apagado", "Las tablets no pueden manejar la sala hasta que se vuelva a abrir.")
+                    self.mal(tr("Regidor está apagado", "Regidor is off"), tr("Las tablets no pueden manejar la sala hasta que se vuelva a abrir.", "The tablets cannot control the room until it is opened again."))
 
         Gio.SocketClient(timeout=3).connect_to_host_async("127.0.0.1", 80, None, visto)
         return True
 
     def avisar(self, *a, **p):
         self.pestanas.set_sensitive(False)
+        self.idioma.set_visible(False)
         self.franja.set_visible(False)
         self.aviso.poner(*a, **p)
         self.hojas.set_visible_child_name("aviso")
 
-    def mal(self, titulo, detalle="Las tablets siguen funcionando."):
-        self.avisar(titulo, detalle, boton("Cerrar", self.close), boton("Volver a abrir", self.abrir, "fuerte"))
+    def mal(self, titulo, detalle=None):
+        if detalle is None:
+            detalle = tr("Las tablets siguen funcionando.", "The tablets keep working.")
+        self.avisar(titulo, detalle, boton(tr("Cerrar", "Close"), self.close), boton(tr("Volver a abrir", "Open again"), self.abrir, "fuerte"))
 
     def cargando(self, web, momento):
         if momento == WebKit.LoadEvent.FINISHED and (web.get_uri() or "").startswith(CASA + "editor"):
             self.pestanas.set_sensitive(True)
+            self.idioma.set_visible(True)
             if self.hojas.get_visible_child_name() != "web":
                 self.franja.mirar()
             self.hojas.set_visible_child_name("web")
@@ -243,7 +328,7 @@ class Ventana(Gtk.ApplicationWindow):
         # Cancelar una carga para empezar otra, o convertirla en descarga, no es un fallo.
         if error.matches(WebKit.NetworkError.quark(), WebKit.NetworkError.CANCELLED) or error.domain == "WebKitPolicyError":
             return False
-        self.mal("Regidor no contesta", "Puede que lo hayan apagado.")
+        self.mal(tr("Regidor no contesta", "Regidor is not responding"), tr("Puede que lo hayan apagado.", "It may have been turned off."))
         return True
 
     def donde(self, web, _):
@@ -253,7 +338,7 @@ class Ventana(Gtk.ApplicationWindow):
             if time.monotonic() - self.entrada > 10:
                 self.abrir()
             else:
-                self.mal("No se ha podido entrar en Regidor", "")
+                self.mal(tr("No se ha podido entrar en Regidor", "Could not log in to Regidor"), "")
             return
         for clave, b in self.botones.items():
             if ruta.startswith("editor/" + clave):
@@ -288,16 +373,16 @@ class Ventana(Gtk.ApplicationWindow):
                     d.cancel()
 
             d.set_allow_overwrite(True)  # el diálogo ya lo ha preguntado
-            Gtk.FileDialog(title="Guardar la copia", initial_name=nombre).save(self, None, elegido)
+            Gtk.FileDialog(title=tr("Guardar la copia", "Save the backup"), initial_name=nombre).save(self, None, elegido)
             return True
 
         def acabada(d):
             if self.copia:
-                self.decir("Copia guardada", self.copia)
+                self.decir(tr("Copia guardada", "Backup saved"), self.copia)
 
         def fallida(d, error):
             if self.copia:
-                self.decir("No se ha podido guardar la copia", error.message)
+                self.decir(tr("No se ha podido guardar la copia", "The backup could not be saved"), error.message)
             self.copia = None
 
         self.copia = None
@@ -306,7 +391,7 @@ class Ventana(Gtk.ApplicationWindow):
         descarga.connect("finished", acabada)
 
     def decir(self, titulo, detalle):
-        Gtk.AlertDialog(message=titulo, detail=detalle, buttons=["Aceptar"]).show(self)
+        Gtk.AlertDialog(message=titulo, detail=detalle, buttons=[tr("Aceptar", "OK")]).show(self)
 
 
 def letra(ajustes, *_):
@@ -334,6 +419,6 @@ class Regidor(Gtk.Application):
         self.get_active_window().present()
 
 
-if sys.argv[1:] not in ([], ["--apagar"]):
-    sys.exit(__doc__)
+if sys.argv[1:] not in ([], ["--apagar"], ["--off"]):
+    sys.exit(tr(__doc__, AYUDA))
 sys.exit(Regidor(bool(sys.argv[1:])).run())

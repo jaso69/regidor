@@ -1,9 +1,9 @@
 {{define "layout"}}<!doctype html>
-<html lang="es">
+{{if en}}<html lang="en">{{else}}<html lang="es">{{end}}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>jaso-rc · {{.Title}}</title>
+  <title>jaso-rc · {{m .Title}}</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/confirm.js" defer></script>
@@ -13,18 +13,18 @@
   <header class="topbar">
     {{if not .Integrated}}<div class="brand">jaso-rc</div>{{end}}
     <nav>
-      <a href="/ui/devices" class="{{if eq .Nav "devices"}}active{{end}}">Equipos</a>
+      <a href="/ui/devices" class="{{if eq .Nav "devices"}}active{{end}}">{{if en}}Devices{{else}}Equipos{{end}}</a>
       <a href="/ui/macros" class="{{if eq .Nav "macros"}}active{{end}}">Macros</a>
-      <a href="/ui/gateways" class="{{if eq .Nav "gateways"}}active{{end}}">Pasarelas</a>
-      <a href="/ui/catalog" class="{{if eq .Nav "catalog"}}active{{end}}">Catálogo</a>
+      <a href="/ui/gateways" class="{{if eq .Nav "gateways"}}active{{end}}">{{if en}}Gateways{{else}}Pasarelas{{end}}</a>
+      <a href="/ui/catalog" class="{{if eq .Nav "catalog"}}active{{end}}">{{if en}}Catalog{{else}}Catálogo{{end}}</a>
       {{if not .Integrated}}
       <a href="/ui/endpoints" class="{{if eq .Nav "endpoints"}}active{{end}}">Endpoints</a>
-      <a href="/ui/system" class="{{if eq .Nav "system"}}active{{end}}">Sistema</a>
+      <a href="/ui/system" class="{{if eq .Nav "system"}}active{{end}}">{{if en}}System{{else}}Sistema{{end}}</a>
       {{end}}
     </nav>
     {{if .LoginEnabled}}
     <form method="post" action="/logout" class="logout">
-      <button type="submit" class="btn-secondary">Salir</button>
+      <button type="submit" class="btn-secondary">{{if en}}Log out{{else}}Salir{{end}}</button>
     </form>
     {{end}}
   </header>
@@ -36,11 +36,11 @@
        data-confirm (ver /static/confirm.js). */}}
   <dialog id="confirm-dialog" class="confirm">
     <form method="dialog">
-      <h2>Confirmar acción</h2>
+      <h2>{{if en}}Confirm{{else}}Confirmar acción{{end}}</h2>
       <p id="confirm-text"></p>
       <div class="confirm-actions">
-        <button value="cancel" class="btn-secondary" autofocus>Cancelar</button>
-        <button value="ok" id="confirm-ok" class="btn-danger">Confirmar</button>
+        <button value="cancel" class="btn-secondary" autofocus>{{if en}}Cancel{{else}}Cancelar{{end}}</button>
+        <button value="ok" id="confirm-ok" class="btn-danger">{{if en}}Confirm{{else}}Confirmar{{end}}</button>
       </div>
     </form>
   </dialog>

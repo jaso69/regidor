@@ -1,9 +1,9 @@
 {{define "status-badge"}}
-{{if .Reachable}}<span class="badge badge-ok">Accesible</span>{{else}}<span class="badge badge-bad">Sin conexión</span>{{end}}
+{{if .Reachable}}<span class="badge badge-ok">{{if en}}Reachable{{else}}Accesible{{end}}</span>{{else}}<span class="badge badge-bad">{{if en}}Offline{{else}}Sin conexión{{end}}</span>{{end}}
 {{end}}
 
 {{define "cmd-result"}}
-{{if .OK}}<div class="ok">✓ {{.Command}} ejecutado{{if .Raw}} · respuesta: <code>{{.Raw}}</code>{{end}}</div>{{else}}<div class="err">✗ {{.Command}}: {{.Error}}</div>{{end}}
+{{if .OK}}<div class="ok">✓ {{.Command}} {{if en}}done{{else}}ejecutado{{end}}{{if .Raw}} {{if en}}· answer:{{else}}· respuesta:{{end}} <code>{{.Raw}}</code>{{end}}</div>{{else}}<div class="err">✗ {{.Command}}: {{m .Error}}</div>{{end}}
 {{end}}
 
 {{/* macro-run: estado de la última ejecución de una macro. Mientras la macro
@@ -12,15 +12,15 @@
 {{define "macro-run"}}
 {{if .Polling}}<span hx-get="/ui/macros/{{.MacroID}}/status" hx-trigger="every 1s" hx-target="#run-{{.MacroID}}" hx-swap="innerHTML">{{end}}
 {{if not .Run}}
-  <span class="muted">nunca ejecutada</span>
+  <span class="muted">{{if en}}never run{{else}}nunca ejecutada{{end}}</span>
 {{else if eq .Run.Status "running"}}
-  <span class="badge badge-unknown">Ejecutando… {{len .Run.Steps}} paso(s)</span>
+  <span class="badge badge-unknown">{{if en}}Running… {{len .Run.Steps}} step(s){{else}}Ejecutando… {{len .Run.Steps}} paso(s){{end}}</span>
 {{else if eq .Run.Status "ok"}}
-  <span class="badge badge-ok">✓ Correcta</span>
+  <span class="badge badge-ok">{{if en}}✓ OK{{else}}✓ Correcta{{end}}</span>
 {{else}}
-  <span class="badge badge-bad">{{if eq .Run.Status "aborted"}}✗ Cortada{{else}}✗ Con fallos{{end}}</span>
+  <span class="badge badge-bad">{{if eq .Run.Status "aborted"}}{{if en}}✗ Stopped{{else}}✗ Cortada{{end}}{{else}}{{if en}}✗ With failures{{else}}✗ Con fallos{{end}}{{end}}</span>
   <ul class="run-errors">
-    {{range .Failed}}<li>{{.}}</li>{{end}}
+    {{range .Failed}}<li>{{m .}}</li>{{end}}
   </ul>
 {{end}}
 {{if .Polling}}</span>{{end}}
@@ -42,13 +42,13 @@
      genérico solo limpia marca/modelo; el driver se elige en el selector principal. */}}
 {{define "cat-brands"}}
 {{if .Generic}}
-  <p class="muted">Modo genérico: elige el driver abajo.</p>
+  <p class="muted">{{if en}}Generic mode: choose the driver below.{{else}}Modo genérico: elige el driver abajo.{{end}}</p>
   <div id="cat-model" hx-swap-oob="true"></div>
 {{else}}
-  <label>Marca
+  {{if en}}<label>Brand{{else}}<label>Marca{{end}}
     <select name="brand" hx-get="/ui/catalog/models" hx-include="[name='category']" hx-target="#cat-model" hx-swap="innerHTML" hx-trigger="change">
-      <option value="">— Elegir marca —</option>
-      {{range .Brands}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+      <option value="">{{if en}}— Choose a brand —{{else}}— Elegir marca —{{end}}</option>
+      {{range .Brands}}<option value="{{.ID}}">{{m .Label}}</option>{{end}}
     </select>
   </label>
   <div id="cat-model" hx-swap-oob="true"></div>
@@ -57,10 +57,10 @@
 
 {{/* cat-models: respuesta al cambio de "Marca". Contenido → #cat-model. */}}
 {{define "cat-models"}}
-<label>Modelo
+{{if en}}<label>Model{{else}}<label>Modelo{{end}}
   <select name="model" hx-get="/ui/catalog/apply" hx-include="[name='category'], [name='brand']" hx-target="#cat-driver-note" hx-swap="innerHTML" hx-trigger="change">
-    <option value="">— Elegir modelo —</option>
-    {{range .Models}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+    <option value="">{{if en}}— Choose a model —{{else}}— Elegir modelo —{{end}}</option>
+    {{range .Models}}<option value="{{.ID}}">{{m .Label}}</option>{{end}}
   </select>
 </label>
 <div id="cat-driver-note" class="muted"></div>
@@ -72,7 +72,7 @@
 {{/* cat-apply: se elige un modelo. Nota → #cat-driver-note; el driver se fija en el
      selector principal y el resto se prerellena por OOB. */}}
 {{define "cat-apply"}}
-Driver <strong>{{.Driver}}</strong> (deducido del modelo {{.ModelLabel}}).
+Driver <strong>{{.Driver}}</strong> {{if en}}(from the model {{m .ModelLabel}}){{else}}(deducido del modelo {{m .ModelLabel}}){{end}}.
 {{template "driver-select" .}}
 <input id="port" name="port" type="number" min="1" max="65535" value="{{.Port}}" required hx-swap-oob="true">
 <select id="transport" name="transport" hx-swap-oob="true">
@@ -88,22 +88,22 @@ Driver <strong>{{.Driver}}</strong> (deducido del modelo {{.ModelLabel}}).
      van a manejar; sus comandos los pone el driver al guardar (web_points.go). */}}
 {{define "points"}}
 <div class="points">
-  <h2>¿Qué vas a manejar?</h2>
-  <p class="muted">{{if .Matrix}}Marca las entradas y las salidas que se usan: el mando tendrá, por cada salida, un botón por entrada.{{else}}Marca lo que tiene que salir en el mando.{{end}} El nombre es el que se verá en el botón.</p>
-  {{with .Hint}}<p class="hint">{{.}}</p>{{end}}
-  {{if .CanRead}}<button type="button" class="btn-link" hx-post="/ui/point-names" hx-include="closest form" hx-target="#catalog" hx-swap="innerHTML" hx-disabled-elt="this">Leer del equipo</button>
-  <span class="muted">{{if .Finds}}Busca los bloques que tiene su proyecto.{{else}}Mira qué tiene y con qué nombres.{{end}}</span>{{end}}
-  {{with .Note}}<p class="ok">✓ {{.}}</p>{{end}}
-  {{with .Error}}<p class="err">✗ {{.}}</p>{{end}}
+  <h2>{{if en}}What will you control?{{else}}¿Qué vas a manejar?{{end}}</h2>
+  <p class="muted">{{if .Matrix}}{{if en}}Tick the inputs and outputs in use: for each output, the panel will have one button per input.{{else}}Marca las entradas y las salidas que se usan: el mando tendrá, por cada salida, un botón por entrada.{{end}}{{else}}{{if en}}Tick what should appear on the panel.{{else}}Marca lo que tiene que salir en el mando.{{end}}{{end}} {{if en}}The name is the one shown on the button.{{else}}El nombre es el que se verá en el botón.{{end}}</p>
+  {{with .Hint}}<p class="hint">{{m .}}</p>{{end}}
+  {{if .CanRead}}<button type="button" class="btn-link" hx-post="/ui/point-names" hx-include="closest form" hx-target="#catalog" hx-swap="innerHTML" hx-disabled-elt="this">{{if en}}Read from the device{{else}}Leer del equipo{{end}}</button>
+  <span class="muted">{{if .Finds}}{{if en}}Finds the blocks in its project.{{else}}Busca los bloques que tiene su proyecto.{{end}}{{else}}{{if en}}Looks at what it has and the names.{{else}}Mira qué tiene y con qué nombres.{{end}}{{end}}</span>{{end}}
+  {{with .Note}}<p class="ok">✓ {{m .}}</p>{{end}}
+  {{with .Error}}<p class="err">✗ {{m .}}</p>{{end}}
   {{range .Groups}}
   {{if .Single}}{{range .Points}}
-  <label class="point single"><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}> <span>{{.Label}}</span></label>
+  <label class="point single"><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}> <span>{{m .Label}}</span></label>
   {{end}}{{else}}
   <details {{if .Open}}open{{end}}>
-    <summary>{{.Label}} <span class="muted" data-count>{{if .Count}}{{.Count}} marcados{{end}}</span></summary>
+    <summary>{{m .Label}} <span class="muted" data-count>{{if .Count}}{{if en}}{{.Count}} ticked{{else}}{{.Count}} marcados{{end}}{{end}}</span></summary>
     <div class="point-grid">
-      {{range .Points}}{{if .NoName}}<label class="point wide"><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}> <span>{{.Label}}</span></label>
-      {{else}}<div class="point"><label title="{{.Label}}"{{if not (or .Number .Def)}} class="named"{{end}}><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}>{{if not .Def}} <span>{{or .Number .Label}}</span>{{end}}</label><input name="point_name_{{.ID}}" value="{{.Name}}" placeholder="{{.Label}}" maxlength="24" aria-label="Nombre de {{.Label}}">{{if .Def}}<input type="hidden" name="point_def_{{.ID}}" value="{{.Def}}">{{end}}</div>
+      {{range .Points}}{{if .NoName}}<label class="point wide"><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}> <span>{{m .Label}}</span></label>
+      {{else}}<div class="point"><label title="{{m .Label}}"{{if not (or .Number .Def)}} class="named"{{end}}><input type="checkbox" name="point" value="{{.ID}}" {{if .Checked}}checked{{end}}>{{if not .Def}} <span>{{m (or .Number .Label)}}</span>{{end}}</label><input name="point_name_{{.ID}}" value="{{.Name}}" placeholder="{{m .Label}}" maxlength="24" {{if en}}aria-label="Name of {{m .Label}}"{{else}}aria-label="Nombre de {{m .Label}}"{{end}}>{{if .Def}}<input type="hidden" name="point_def_{{.ID}}" value="{{.Def}}">{{end}}</div>
       {{end}}{{end}}
     </div>
   </details>
@@ -114,12 +114,12 @@ Driver <strong>{{.Driver}}</strong> (deducido del modelo {{.ModelLabel}}).
 {{define "driver-catalog"}}
 {{if .Points}}{{template "points" .Points}}
 {{else if .Catalog}}
-<p class="muted">Comandos disponibles — pulsa para añadir otros:</p>
+<p class="muted">{{if en}}Available commands — press to add others:{{else}}Comandos disponibles — pulsa para añadir otros:{{end}}</p>
 <div class="chips">
-  {{range .Catalog}}<button type="button" class="chip" data-name="{{.Name}}" data-value="{{.Value}}" title="{{.Name}}{{with .Description}}: {{.}}{{end}}">+ {{etiqueta .Name}}</button>
+  {{range .Catalog}}<button type="button" class="chip" data-name="{{.Name}}" data-value="{{.Value}}" title="{{.Name}}{{with .Description}}: {{m .}}{{end}}">+ {{etiqueta .Name}}</button>
   {{end}}
 </div>
 {{else}}
-<p class="muted">Este driver no publica comandos predefinidos: escríbelos abajo (<code>nombre: texto a enviar</code>).</p>
+<p class="muted">{{if en}}This driver has no predefined commands: write them below (<code>name: text to send</code>).{{else}}Este driver no publica comandos predefinidos: escríbelos abajo (<code>nombre: texto a enviar</code>).{{end}}</p>
 {{end}}
 {{end}}

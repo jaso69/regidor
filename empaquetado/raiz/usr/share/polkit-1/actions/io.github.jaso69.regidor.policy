@@ -4,8 +4,10 @@
   <!-- Cada orden, su permiso: todas llevan argv1, porque pkexec se queda con la primera que le valga. -->
   <!-- Abrirlo y apagarlo. Sin contraseña para quien está delante del equipo; a distancia, con la de un administrador. -->
   <action id="io.github.jaso69.regidor">
-    <description>Manejar Regidor</description>
-    <message>Hace falta permiso para manejar Regidor</message>
+    <description>Control Regidor</description>
+    <description xml:lang="es">Manejar Regidor</description>
+    <message>Permission is needed to control Regidor</message>
+    <message xml:lang="es">Hace falta permiso para manejar Regidor</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -15,8 +17,10 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">abrir</annotate>
   </action>
   <action id="io.github.jaso69.regidor.apagar">
-    <description>Manejar Regidor</description>
-    <message>Hace falta permiso para manejar Regidor</message>
+    <description>Control Regidor</description>
+    <description xml:lang="es">Manejar Regidor</description>
+    <message>Permission is needed to control Regidor</message>
+    <message xml:lang="es">Hace falta permiso para manejar Regidor</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -27,8 +31,10 @@
   </action>
   <!-- Solo dice si el cortafuegos está cerrado. -->
   <action id="io.github.jaso69.regidor.tablets">
-    <description>Ver si las tablets pueden entrar en Regidor</description>
-    <message>Hace falta permiso para manejar Regidor</message>
+    <description>Check whether tablets can reach Regidor</description>
+    <description xml:lang="es">Ver si las tablets pueden entrar en Regidor</description>
+    <message>Permission is needed to control Regidor</message>
+    <message xml:lang="es">Hace falta permiso para manejar Regidor</message>
     <defaults>
       <allow_any>yes</allow_any>
       <allow_inactive>yes</allow_inactive>
@@ -39,8 +45,10 @@
   </action>
   <!-- El cortafuegos es de quien administra el equipo: siempre con contraseña. -->
   <action id="io.github.jaso69.regidor.permitir">
-    <description>Dejar entrar a las tablets</description>
-    <message>Hace falta permiso para cambiar el cortafuegos y dejar entrar a las tablets</message>
+    <description>Let the tablets in</description>
+    <description xml:lang="es">Dejar entrar a las tablets</description>
+    <message>Permission is needed to change the firewall and let the tablets in</message>
+    <message xml:lang="es">Hace falta permiso para cambiar el cortafuegos y dejar entrar a las tablets</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

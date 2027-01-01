@@ -1,20 +1,20 @@
 {{define "content"}}
 <div class="head-row">
   <h1>Macros</h1>
-  <a href="/ui/macros/new" class="btn-link">+ Nueva macro</a>
+  <a href="/ui/macros/new" class="btn-link">{{if en}}+ New macro{{else}}+ Nueva macro{{end}}</a>
 </div>
 <p class="muted">
-  Una macro es una secuencia de comandos sobre varios equipos («encender sala»:
+  {{if en}}A macro is a sequence of commands for several devices (“turn the room on”: projector on, screen down, audio unmuted) started with a single call. An external panel starts it with <code>POST /api/macros/&lt;id&gt;/run</code> and checks how it is going at <code>/api/macros/&lt;id&gt;/status</code>. {{len .Macros}} macro(s) set up.{{else}}Una macro es una secuencia de comandos sobre varios equipos («encender sala»:
   proyector encendido, pantalla abajo, audio sin mute) que se dispara con una sola
   llamada. Un panel externo la lanza con
   <code>POST /api/macros/&lt;id&gt;/run</code> y consulta cómo va en
-  <code>/api/macros/&lt;id&gt;/status</code>. {{len .Macros}} macro(s) configurada(s).
+  <code>/api/macros/&lt;id&gt;/status</code>. {{len .Macros}} macro(s) configurada(s).{{end}}
 </p>
 
 {{if .Macros}}
 <table class="grid">
   <thead>
-    <tr><th>Macro</th><th>Pasos</th><th>Si falla</th><th>Última ejecución</th><th></th></tr>
+    <tr><th>Macro</th><th>{{if en}}Steps{{else}}Pasos{{end}}</th><th>{{if en}}If it fails{{else}}Si falla{{end}}</th><th>{{if en}}Last run{{else}}Última ejecución{{end}}</th><th></th></tr>
   </thead>
   <tbody>
     {{range .Macros}}
@@ -34,12 +34,12 @@
       </td>
       <td class="actions">
         <button hx-post="/ui/macros/{{.ID}}/run"
-                hx-target="#run-{{.ID}}" hx-swap="innerHTML">Ejecutar</button>
-        <a href="/ui/macros/{{.ID}}/edit" class="btn-secondary">Editar</a>
+                hx-target="#run-{{.ID}}" hx-swap="innerHTML">{{if en}}Run{{else}}Ejecutar{{end}}</button>
+        <a href="/ui/macros/{{.ID}}/edit" class="btn-secondary">{{if en}}Edit{{else}}Editar{{end}}</a>
         <form method="post" action="/ui/macros/{{.ID}}/delete"
-              data-confirm="Se borrará la macro {{.ID}}."
-              data-confirm-ok="Borrar">
-          <button type="submit" class="btn-danger">Borrar</button>
+              data-confirm="{{if en}}The macro {{.ID}} will be deleted.{{else}}Se borrará la macro {{.ID}}.{{end}}"
+              {{if en}}data-confirm-ok="Delete"{{else}}data-confirm-ok="Borrar"{{end}}>
+          <button type="submit" class="btn-danger">{{if en}}Delete{{else}}Borrar{{end}}</button>
         </form>
       </td>
     </tr>
@@ -48,8 +48,8 @@
 </table>
 {{else}}
 <p class="muted">
-  No hay macros todavía. <a href="/ui/macros/new">Crea una</a> para tener un botón
-  «encender sala» que un frontend dispare con un solo endpoint.
+  {{if en}}There are no macros yet. <a href="/ui/macros/new">Create one</a> to have a “turn the room on” button that a frontend can trigger with a single endpoint.{{else}}No hay macros todavía. <a href="/ui/macros/new">Crea una</a> para tener un botón
+  «encender sala» que un frontend dispare con un solo endpoint.{{end}}
 </p>
 {{end}}
 {{end}}

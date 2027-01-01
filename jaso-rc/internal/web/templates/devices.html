@@ -1,16 +1,16 @@
 {{define "content"}}
 <div class="head-row">
-  <h1>Equipos</h1>
-  <a href="/ui/devices/new" class="btn-link">+ Nuevo equipo</a>
+  <h1>{{if en}}Devices{{else}}Equipos{{end}}</h1>
+  <a href="/ui/devices/new" class="btn-link">{{if en}}+ New device{{else}}+ Nuevo equipo{{end}}</a>
 </div>
 {{if not .Devices}}
-<p class="muted">Todavía no hay ninguno. Añade el proyector, las pantallas, el sonido o las luces de la sala.</p>
+<p class="muted">{{if en}}There are none yet. Add the projector, the displays, the sound or the lights of the room.{{else}}Todavía no hay ninguno. Añade el proyector, las pantallas, el sonido o las luces de la sala.{{end}}</p>
 {{else}}
-<p class="muted">{{len .Devices}} equipo(s) configurado(s).</p>
+<p class="muted">{{len .Devices}} {{if en}}device(s) set up.{{else}}equipo(s) configurado(s).{{end}}</p>
 
 <table class="grid">
   <thead>
-    <tr><th>ID</th><th>Driver</th><th>Red</th><th>Estado</th><th>Comandos</th></tr>
+    <tr><th>ID</th><th>Driver</th><th>{{if en}}Network{{else}}Red{{end}}</th><th>{{if en}}Status{{else}}Estado{{end}}</th><th>{{if en}}Commands{{else}}Comandos{{end}}</th></tr>
   </thead>
   <tbody>
     {{range .Devices}}

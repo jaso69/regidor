@@ -35,6 +35,8 @@ import (
 	"jaso-panel/internal/status"
 	"jaso-panel/internal/store"
 	"jaso-panel/internal/web"
+
+	"regidor-idioma"
 )
 
 // minPasswordLen es una dureza deliberada respecto al original: un aparato que se
@@ -59,6 +61,7 @@ func run() error {
 	dirDatos := flag.String("data-dir", "", "directorio de datos (env: JASO_PANEL_DATA_DIR)")
 	editor := flag.Bool("editor", true,
 		"sirve el editor y su API; -editor=false deja solo el runtime (env: JASO_PANEL_EDITOR)")
+	flag.VisitAll(func(f *flag.Flag) { f.Usage = idioma.Sistema(f.Usage) })
 	flag.Parse()
 
 	if *mostrarVersion {
@@ -192,7 +195,7 @@ func asignarPassword(almacen *store.Store, log *slog.Logger) error {
 			}
 			password = strings.TrimRight(string(crudo), "\r\n")
 		} else {
-			fmt.Fprint(os.Stderr, "Contraseña del editor: ")
+			fmt.Fprint(os.Stderr, idioma.Sistema("Contraseña del editor: "))
 			crudo, err := term.ReadPassword(int(os.Stdin.Fd()))
 			fmt.Fprintln(os.Stderr)
 			if err != nil {

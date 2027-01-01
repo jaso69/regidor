@@ -4,6 +4,7 @@ import { anyOverlap, blocksOf, isStanding, isText } from "../runtime/adapt.js";
 import { buttonIcon } from "../icons/auto.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 import { BUTTON_H, GAP, INNER, MARGIN, SLIDER_H, allOf, blockWidth, controlWidget, controlsOf, deviceBlock, deviceChunks, isCover, isCross, matrixControls, matrixOf, powerCommand, type MatrixParts, type RoomDevice } from "./generate.js";
+import { tr } from "../idioma.js";
 
 /** Cambios en un mando ya hecho. Todo son funciones puras: reciben un mando y devuelven otro. */
 
@@ -75,7 +76,7 @@ export function applyNames(layout: Layout, entry: RoomDevice): Layout {
     if (w.kind === "matrix" && names && isOf(w, refOf(entry))) return withNames(w, names);
     if (!renamed.has(w.id) || (w.kind !== "button" && w.kind !== "slider")) return w;
     const { label } = controls.get(w.command)!;
-    if (w.kind === "button" && w.hold) return { ...w, label, hold: { ...w.hold, message: `${label} guardado` } };
+    if (w.kind === "button" && w.hold) return { ...w, label, hold: { ...w.hold, message: tr(`${label} guardado`, `${label} saved`) } };
     return { ...w, label };
   });
 }
@@ -209,7 +210,7 @@ export function placeWidgets(layout: Layout, pageIndex: number, widgets: Widget[
     const there = freeSpot(bigger, w, h, fromOf(page));
     if (there) return put(index, { ...page, canvas: fitCanvas(page.canvas, there.x + w + MARGIN, there.y + h + MARGIN) }, there);
   }
-  const page: Page = { id: newId(), title: `Página ${layout.pages.length + 1}`, columns: 6, canvas: fitCanvas(DEFAULT_CANVAS, w + 2 * MARGIN, h + 2 * MARGIN), widgets: [] };
+  const page: Page = { id: newId(), title: tr(`Página ${layout.pages.length + 1}`, `Page ${layout.pages.length + 1}`), columns: 6, canvas: fitCanvas(DEFAULT_CANVAS, w + 2 * MARGIN, h + 2 * MARGIN), widgets: [] };
   return put(layout.pages.length, page, { x: MARGIN, y: MARGIN });
 }
 
@@ -323,7 +324,7 @@ export function changeControl(w: Widget, room: RoomDevice[], entry: RoomDevice, 
   if (same.kind !== "button" || w.kind === "slider") return same;
   const auto = w.kind === "button" ? buttonIcon(w.label, w.command) : undefined;
   const icon = w.icon !== undefined && w.icon !== auto ? w.icon : (buttonIcon(label, control.command) ?? undefined);
-  return { ...same, icon, ...(w.confirm ? { confirm: w.confirm } : {}), ...(same.hold ? { hold: { ...same.hold, message: `${label} guardado` } } : {}) };
+  return { ...same, icon, ...(w.confirm ? { confirm: w.confirm } : {}), ...(same.hold ? { hold: { ...same.hold, message: tr(`${label} guardado`, `${label} saved`) } } : {}) };
 }
 
 /** Una opción suelta, con el tamaño con el que se arrastra al lienzo. En una mesa, como los faders que ya hay. */

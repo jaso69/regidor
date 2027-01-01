@@ -1,5 +1,4 @@
 import {
-  HOLD_MESSAGE_DEFAULT,
   actionOf,
   deviceRefsOf,
   failedSteps,
@@ -31,6 +30,7 @@ import { Strip } from "./Strip.js";
 import { PairScreen } from "./PairScreen.js";
 import { useDeviceStatus } from "./useDeviceStatus.js";
 import { usePressGesture, type GestureHandlers } from "./usePressGesture.js";
+import { tr } from "../idioma.js";
 
 export function Runtime() {
   const [credential, setCredential] = useState(readCredential);
@@ -83,11 +83,11 @@ export function Runtime() {
   // Credencial revocada desde el editor, o panel borrado. La tablet vuelve a pedir código.
   if (session.error instanceof ApiError && session.error.status === 401) {
     forgetCredential();
-    return <PairScreen onPaired={onPaired} message="Esta tablet ya no está conectada." />;
+    return <PairScreen onPaired={onPaired} message={tr("Esta tablet ya no está conectada.", "This tablet is no longer connected.")} />;
   }
 
-  if (session.isLoading) return <p className="centered muted">Cargando el mando…</p>;
-  if (session.error) return <p className="centered error">El equipo de la sala no responde. Se volverá a conectar solo.</p>;
+  if (session.isLoading) return <p className="centered muted">{tr("Cargando el mando…", "Loading the panel…")}</p>;
+  if (session.error) return <p className="centered error">{tr("El equipo de la sala no responde. Se volverá a conectar solo.", "The room computer is not responding. It will reconnect by itself.")}</p>;
 
   return <PanelView session={session.data!} credential={credential} onUnauthorized={desemparejar} />;
 }
@@ -132,7 +132,7 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
         <h1 className={page.canvas ? "sr-only" : undefined}>{session.layout.name}</h1>
         {/* Con el flujo caído lo que se ve en pantalla es del pasado. Hay que decirlo.
             Mientras se abre no se dice nada: un aviso que parpadea en cada carga no se lee. */}
-        {live.connected === false && <span className="badge warning offline">sin conexión</span>}
+        {live.connected === false && <span className="badge warning offline">{tr("sin conexión", "offline")}</span>}
         {session.layout.pages.length > 1 && (
           <nav className="tabs">
             {session.layout.pages.map((p, i) => (
@@ -145,19 +145,17 @@ function PanelView({ session, credential, onUnauthorized }: PanelViewProps) {
       </header>
 
       {panelReadonly && (
-        <p className="banner readonly">
-          Panel de solo lectura: muestra el estado de la sala, pero no permite controlar los equipos.
-        </p>
+        <p className="banner readonly">{tr("Panel de solo lectura: muestra el estado de la sala, pero no permite controlar los equipos.", "Read-only panel: it shows the status of the room, but cannot control the devices.")}</p>
       )}
 
       {page.widgets.length === 0 ? (
         <div className="empty">
           {layoutHasWidgets ? (
-            <p className="muted">Esta pestaña todavía no tiene controles.</p>
+            <p className="muted">{tr("Esta pestaña todavía no tiene controles.", "This tab has no controls yet.")}</p>
           ) : (
             <>
-              <p>Este panel aún no tiene controles.</p>
-              <p className="muted small">Añádelos desde el editor y aparecerán aquí solos.</p>
+              <p>{tr("Este panel aún no tiene controles.", "This panel has no controls yet.")}</p>
+              <p className="muted small">{tr("Añádelos desde el editor y aparecerán aquí solos.", "Add them in the editor and they will appear here by themselves.")}</p>
             </>
           )}
         </div>
@@ -239,9 +237,7 @@ function PageSurface({
             return children(withFont(w, box.font), { ...boxStyle(shown), ...(titled.has(w.id) ? { "--dot": "none" } : {}) }, box.vertical === true);
           })}
           {down.map(({ box }) => (
-            <span key={`${box.x} ${box.y}`} className="block-down" style={{ top: box.y, height: box.h, left: box.x + box.w - DOWN_W, width: DOWN_W }}>
-              No responde
-            </span>
+            <span key={`${box.x} ${box.y}`} className="block-down" style={{ top: box.y, height: box.h, left: box.x + box.w - DOWN_W, width: DOWN_W }}>{tr("No responde", "Not responding")}</span>
           ))}
         </div>
       </div>
@@ -417,7 +413,7 @@ function useConfirmation(widget: Widget, active: boolean | undefined, macro: Mac
         const { active: on, macro: m, warn: say } = now.current;
         // Sin noticias no se afirma nada; de un preset tampoco: hay cámaras que no lo dicen siempre.
         if (on !== false || family === "preset") return;
-        say(m ? `Sin confirmar: ${m.missing.map(deviceTitle).join(", ")}` : "Enviado, pero el equipo no confirma que lo haya hecho.");
+        say(m ? tr(`Sin confirmar: ${m.missing.map(deviceTitle).join(", ")}`, `Not confirmed: ${m.missing.map(deviceTitle).join(", ")}`) : tr("Enviado, pero el equipo no confirma que lo haya hecho.", "Sent, but the device does not confirm that it has done it."));
       },
       family === "power" || family === "macro" ? POWER_WAIT_MS : WAIT_MS,
     );
@@ -473,7 +469,7 @@ export function WidgetCell({
         // que no, en vez de callarlo o de fingir que todo salió.
         const fallidos = failedSteps(results);
         if (fallidos.length > 0) {
-          setError(`${fallidos.length} de ${results.length} no respondieron: ${fallidos[0]!.error.message}`);
+          setError(tr(`${fallidos.length} de ${results.length} no respondieron: ${fallidos[0]!.error.message}`, `${fallidos.length} of ${results.length} did not respond: ${fallidos[0]!.error.message}`));
           return false;
         }
         if (value === undefined && (trigger === undefined || trigger === "press")) wait();
@@ -481,7 +477,7 @@ export function WidgetCell({
       } catch (err) {
         // Un botón o un slider fallan con 502: no es «error del sistema», es «el equipo no
         // respondió». Es el fallo más común en producción: un proyector desenchufado.
-        setError(err instanceof ApiError ? err.message : "No se pudo ejecutar.");
+        setError(err instanceof ApiError ? err.message : tr("No se pudo ejecutar.", "It could not be done."));
         // El servidor marca `retryable` cuando el equipo puede volver: se ofrece reintentar,
         // en vez de dejar al operador pulsando a ciegas. No se reintenta solo: encolar detrás
         // del candado `busy` sin que nadie lo pida duplica comandos.
@@ -514,10 +510,10 @@ export function WidgetCell({
       }
       if (trigger === "hold") {
         navigator.vibrate?.(60);
-        const message = hold?.message || HOLD_MESSAGE_DEFAULT;
+        const message = hold?.message || tr("Guardado", "Saved");
         setNotice({ state: "sending", message });
         const ok = await run(undefined, "hold");
-        setNotice(ok ? { state: "done", message } : { state: "failed", message: "No se pudo guardar" });
+        setNotice(ok ? { state: "done", message } : { state: "failed", message: tr("No se pudo guardar", "Could not save") });
         return;
       }
       await run(undefined, "release");
@@ -566,7 +562,7 @@ export function WidgetCell({
   // Una flecha se pulsa a toques seguidos: ni se apaga ni parpadea entre uno y otro.
   const inFlight = (pending || busy) && !gesture.active && !momentary;
   const disabled = inFlight || brokenReason !== undefined || readonly;
-  const title = brokenReason ?? (readonly && explainReadonly ? "Este servidor es de solo lectura" : undefined);
+  const title = brokenReason ?? (readonly && explainReadonly ? tr("Este servidor es de solo lectura", "This server is read-only") : undefined);
 
   const upright = vertical ?? isStanding(widget);
   if (widget.kind === "slider" && (widget.mute || upright)) {
@@ -590,9 +586,7 @@ export function WidgetCell({
           <p className="error small failed">
             {error}
             {retry && (
-              <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
-                Reintentar
-              </button>
+              <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>{tr("Reintentar", "Retry")}</button>
             )}
           </p>
         )}
@@ -627,9 +621,7 @@ export function WidgetCell({
           <p className="error small failed">
             {error}
             {retry && (
-              <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
-                Reintentar
-              </button>
+              <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>{tr("Reintentar", "Retry")}</button>
             )}
           </p>
         )}
@@ -681,9 +673,7 @@ export function WidgetCell({
         <p className="error small failed">
           {error}
           {retry && (
-            <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>
-              Reintentar
-            </button>
+            <button className="link" disabled={disabled} onClick={() => void run(retry.value, retry.trigger)}>{tr("Reintentar", "Retry")}</button>
           )}
         </p>
       )}
@@ -735,8 +725,8 @@ function HoldNotice({ notice, onClose }: { notice: HoldNoticeState; onClose: () 
           {notice.state === "done" ? "✓" : notice.state === "failed" ? "!" : "…"}
         </span>
         <strong>{notice.message}</strong>
-        {notice.state === "sending" && <span className="muted small">Ya puedes soltar</span>}
-        {notice.state === "failed" && <span className="muted small">El equipo no lo confirmó. Inténtalo de nuevo.</span>}
+        {notice.state === "sending" && <span className="muted small">{tr("Ya puedes soltar", "You can let go now")}</span>}
+        {notice.state === "failed" && <span className="muted small">{tr("El equipo no lo confirmó. Inténtalo de nuevo.", "The device did not confirm it. Try again.")}</span>}
       </div>
     </div>,
     document.body,
@@ -788,21 +778,21 @@ function StatusCell({
 function Reachable({ snapshot, compact = false }: { snapshot: StatusSnapshot | undefined; compact?: boolean }) {
   // Todavía no se sabe nada de este equipo: no se afirma que esté bien ni que esté mal.
   if (!snapshot || snapshot.at === 0) {
-    return compact ? null : <span className="badge muted">sin datos</span>;
+    return compact ? null : <span className="badge muted">{tr("sin datos", "no data")}</span>;
   }
   if (snapshot.error) {
     return compact ? (
       <span className="dot bad" title={snapshot.error.message} />
     ) : (
-      <span className="badge bad">sin contacto</span>
+      <span className="badge bad">{tr("sin contacto", "no contact")}</span>
     );
   }
 
   const reachable = snapshot.status?.reachable;
-  if (reachable === undefined) return compact ? null : <span className="badge muted">sin datos</span>;
+  if (reachable === undefined) return compact ? null : <span className="badge muted">{tr("sin datos", "no data")}</span>;
 
-  if (compact) return reachable ? null : <span className="dot bad" title="El equipo no responde" />;
-  return <span className={reachable ? "badge ok" : "badge bad"}>{reachable ? "en línea" : "no responde"}</span>;
+  if (compact) return reachable ? null : <span className="dot bad" title={tr("El equipo no responde", "The device is not responding")} />;
+  return <span className={reachable ? "badge ok" : "badge bad"}>{reachable ? tr("en línea", "online") : tr("no responde", "not responding")}</span>;
 }
 
 /** `reachable` y `error` ya se pintan aparte; el resto del mapa va tal cual, en su orden. */
@@ -815,7 +805,7 @@ function visibleEntries(snapshot: StatusSnapshot | undefined, keys: string[] | u
 }
 
 function formatValue(value: unknown): string {
-  if (typeof value === "boolean") return value ? "sí" : "no";
+  if (typeof value === "boolean") return value ? tr("sí", "yes") : "no";
   if (typeof value === "string" || typeof value === "number") return String(value);
   return JSON.stringify(value);
 }

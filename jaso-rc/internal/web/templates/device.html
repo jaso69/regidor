@@ -1,30 +1,30 @@
 {{define "content"}}
-<p><a href="/ui/devices" class="back">← Equipos</a></p>
+<p><a href="/ui/devices" class="back">{{if en}}← Devices{{else}}← Equipos{{end}}</a></p>
 <div class="head-row">
   <h1>{{.Device.ID}}</h1>
   <div class="btns">
-    <a href="/ui/devices/{{.Device.ID}}/edit" class="btn-link">Editar</a>
+    <a href="/ui/devices/{{.Device.ID}}/edit" class="btn-link">{{if en}}Edit{{else}}Editar{{end}}</a>
     <form method="post" action="/ui/devices/{{.Device.ID}}/delete"
-          data-confirm="Se eliminará el equipo {{.Device.ID}} y dejarán de publicarse sus endpoints."
-          data-confirm-ok="Eliminar" style="display:inline">
-      <button type="submit" class="btn-danger">Eliminar</button>
+          data-confirm="{{if en}}The device {{.Device.ID}} will be deleted and its endpoints will no longer be published.{{else}}Se eliminará el equipo {{.Device.ID}} y dejarán de publicarse sus endpoints.{{end}}"
+          {{if en}}data-confirm-ok="Delete"{{else}}data-confirm-ok="Eliminar"{{end}} style="display:inline">
+      <button type="submit" class="btn-danger">{{if en}}Delete{{else}}Eliminar{{end}}</button>
     </form>
   </div>
 </div>
 
 <div class="cards">
   <section class="card">
-    <h2>{{if .Device.Gateway}}Carga DALI{{else}}Red{{end}}</h2>
+    <h2>{{if .Device.Gateway}}{{if en}}DALI load{{else}}Carga DALI{{end}}{{else}}{{if en}}Network{{else}}Red{{end}}{{end}}</h2>
     <dl>
       <dt>Driver</dt><dd><code>{{.Device.Driver}}</code></dd>
       {{if .Device.Gateway}}
-      <dt>Pasarela</dt><dd>{{.Device.Gateway}}</dd>
-      <dt>Destino</dt><dd><code>{{.Device.Location}}</code></dd>
+      <dt>{{if en}}Gateway{{else}}Pasarela{{end}}</dt><dd>{{.Device.Gateway}}</dd>
+      <dt>{{if en}}Target{{else}}Destino{{end}}</dt><dd><code>{{.Device.Location}}</code></dd>
       {{else}}
       <dt>Host</dt><dd>{{.Device.Host}}</dd>
-      <dt>Puerto</dt><dd>{{.Device.Port}}</dd>
+      <dt>{{if en}}Port{{else}}Puerto{{end}}</dt><dd>{{.Device.Port}}</dd>
       {{end}}
-      <dt>Estado</dt>
+      <dt>{{if en}}Status{{else}}Estado{{end}}</dt>
       <dd>
         <span hx-get="/ui/devices/{{.Device.ID}}/status" hx-trigger="load, every 10s" hx-swap="innerHTML">
           <span class="badge badge-unknown">…</span>
@@ -34,12 +34,12 @@
   </section>
 
   <section class="card">
-    <h2>Comandos</h2>
-    <p class="muted">Pulsa para ejecutar contra el equipo.</p>
+    <h2>{{if en}}Commands{{else}}Comandos{{end}}</h2>
+    <p class="muted">{{if en}}Press to run it on the device.{{else}}Pulsa para ejecutar contra el equipo.{{end}}</p>
     <div class="btns">
       {{range .Device.Controls}}
       <button hx-post="/ui/devices/{{$.Device.ID}}/commands/{{.Command}}"
-              hx-target="#cmd-result" hx-swap="innerHTML" title="{{.Command}}">{{.Label}}</button>
+              hx-target="#cmd-result" hx-swap="innerHTML" title="{{.Command}}">{{m .Label}}</button>
       {{end}}
     </div>
     <div id="cmd-result" class="result"></div>

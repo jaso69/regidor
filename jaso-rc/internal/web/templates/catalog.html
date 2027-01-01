@@ -1,52 +1,52 @@
 {{define "content"}}
 <div class="head-row">
   <div>
-    <h1>Catálogo de productos</h1>
-    <p class="muted">Base de datos tipo → marca → modelo que guía el alta de equipos.
-      {{len .Categories}} categoría(s).</p>
+    <h1>{{if en}}Product catalog{{else}}Catálogo de productos{{end}}</h1>
+    <p class="muted">{{if en}}Type → brand → model database that guides you when adding devices.{{else}}Base de datos tipo → marca → modelo que guía el alta de equipos.{{end}}
+      {{len .Categories}} {{if en}}categories.{{else}}categoría(s).{{end}}</p>
   </div>
-  <a href="/ui/catalog/category/new" class="btn-link">+ Nueva categoría</a>
+  <a href="/ui/catalog/category/new" class="btn-link">{{if en}}+ New category{{else}}+ Nueva categoría{{end}}</a>
 </div>
 
-{{if .Error}}<div class="err banner">✗ {{.Error}}</div>{{end}}
+{{if .Error}}<div class="err banner">✗ {{m .Error}}</div>{{end}}
 
 {{if .Categories}}
 <div class="tree-toolbar">
   <input type="search" id="cat-filter" class="filter"
-         placeholder="Filtrar por categoría, marca o modelo…" autocomplete="off">
+         placeholder="{{if en}}Filter by category, brand or model…{{else}}Filtrar por categoría, marca o modelo…{{end}}" autocomplete="off">
 </div>
 {{end}}
 
 {{range .Categories}}
-<details class="card cat-block" data-cat="{{.ID}}" data-search="{{.Label}} {{.ID}}">
+<details class="card cat-block" data-cat="{{.ID}}" data-search="{{m .Label}} {{.ID}}">
   <summary>
-    <span class="cat-title">{{.Label}}</span>
+    <span class="cat-title">{{m .Label}}</span>
     <code>{{.ID}}</code>
-    <span class="counts">{{len .Brands}} marca(s) · {{.ModelCount}} modelo(s)</span>
+    <span class="counts">{{len .Brands}} {{if en}}brand(s) ·{{else}}marca(s) ·{{end}} {{.ModelCount}} {{if en}}model(s){{else}}modelo(s){{end}}</span>
   </summary>
 
   <div class="cat-actions">
-    <a href="/ui/catalog/category/{{.ID}}/brand/new" class="qbtn qbtn-add">+ Marca</a>
-    <a href="/ui/catalog/category/{{.ID}}/edit" class="qbtn">Editar categoría</a>
+    <a href="/ui/catalog/category/{{.ID}}/brand/new" class="qbtn qbtn-add">{{if en}}+ Brand{{else}}+ Marca{{end}}</a>
+    <a href="/ui/catalog/category/{{.ID}}/edit" class="qbtn">{{if en}}Edit category{{else}}Editar categoría{{end}}</a>
     <form method="post" action="/ui/catalog/category/{{.ID}}/delete"
-          data-confirm="Se eliminará la categoría {{.ID}} con todas sus marcas y modelos."
-          data-confirm-ok="Eliminar">
-      <button type="submit" class="qbtn qbtn-danger">Eliminar categoría</button>
+          data-confirm="{{if en}}The category {{.ID}} will be deleted with all its brands and models.{{else}}Se eliminará la categoría {{.ID}} con todas sus marcas y modelos.{{end}}"
+          {{if en}}data-confirm-ok="Delete"{{else}}data-confirm-ok="Eliminar"{{end}}>
+      <button type="submit" class="qbtn qbtn-danger">{{if en}}Delete category{{else}}Eliminar categoría{{end}}</button>
     </form>
   </div>
 
   {{if .Brands}}
   {{$cat := .ID}}
   {{range .Brands}}
-  <div class="brand-block" data-search="{{.Label}} {{.ID}}">
+  <div class="brand-block" data-search="{{m .Label}} {{.ID}}">
     <div class="head-row">
-      <h3>{{.Label}} <code>{{.ID}}</code></h3>
+      <h3>{{m .Label}} <code>{{.ID}}</code></h3>
       <div class="row-actions">
-        <a href="/ui/catalog/category/{{$cat}}/brand/{{.ID}}/edit" class="qbtn">Editar</a>
+        <a href="/ui/catalog/category/{{$cat}}/brand/{{.ID}}/edit" class="qbtn">{{if en}}Edit{{else}}Editar{{end}}</a>
         <form method="post" action="/ui/catalog/category/{{$cat}}/brand/{{.ID}}/delete"
-              data-confirm="Se eliminará la marca {{.ID}} y todos sus modelos."
-              data-confirm-ok="Eliminar">
-          <button type="submit" class="qbtn qbtn-danger">Eliminar</button>
+              data-confirm="{{if en}}The brand {{.ID}} and all its models will be deleted.{{else}}Se eliminará la marca {{.ID}} y todos sus modelos.{{end}}"
+              {{if en}}data-confirm-ok="Delete"{{else}}data-confirm-ok="Eliminar"{{end}}>
+          <button type="submit" class="qbtn qbtn-danger">{{if en}}Delete{{else}}Eliminar{{end}}</button>
         </form>
       </div>
     </div>
@@ -54,23 +54,23 @@
     {{if .Models}}
     <table class="grid">
       <thead>
-        <tr><th>Modelo</th><th>ID</th><th>Driver</th><th>Red</th><th>Comandos</th><th></th></tr>
+        <tr><th>{{if en}}Model{{else}}Modelo{{end}}</th><th>ID</th><th>Driver</th><th>{{if en}}Network{{else}}Red{{end}}</th><th>{{if en}}Commands{{else}}Comandos{{end}}</th><th></th></tr>
       </thead>
       <tbody>
         {{range .Models}}
-        <tr data-search="{{.Label}} {{.ID}} {{.Driver}}">
-          <td><strong>{{.Label}}</strong></td>
+        <tr data-search="{{m .Label}} {{.ID}} {{.Driver}}">
+          <td><strong>{{m .Label}}</strong></td>
           <td><code>{{.ID}}</code></td>
           <td><code>{{.Driver}}</code></td>
           <td class="muted">{{.Defaults.Transport}}:{{.Defaults.Port}}</td>
           <td>{{len .Defaults.Commands}}</td>
           <td class="nowrap">
             <div class="row-actions">
-              <a href="/ui/catalog/category/{{$cat}}/brand/{{$brand}}/model/{{.ID}}/edit" class="qbtn">Editar</a>
+              <a href="/ui/catalog/category/{{$cat}}/brand/{{$brand}}/model/{{.ID}}/edit" class="qbtn">{{if en}}Edit{{else}}Editar{{end}}</a>
               <form method="post" action="/ui/catalog/category/{{$cat}}/brand/{{$brand}}/model/{{.ID}}/delete"
-                    data-confirm="Se eliminará el modelo {{.ID}} del catálogo."
-                    data-confirm-ok="Eliminar">
-                <button type="submit" class="qbtn qbtn-danger">Eliminar</button>
+                    data-confirm="{{if en}}The model {{.ID}} will be deleted from the catalog.{{else}}Se eliminará el modelo {{.ID}} del catálogo.{{end}}"
+                    {{if en}}data-confirm-ok="Delete"{{else}}data-confirm-ok="Eliminar"{{end}}>
+                <button type="submit" class="qbtn qbtn-danger">{{if en}}Delete{{else}}Eliminar{{end}}</button>
               </form>
             </div>
           </td>
@@ -79,14 +79,14 @@
       </tbody>
     </table>
     {{end}}
-    <a href="/ui/catalog/category/{{$cat}}/brand/{{$brand}}/model/new" class="add-row">+ Modelo</a>
+    <a href="/ui/catalog/category/{{$cat}}/brand/{{$brand}}/model/new" class="add-row">{{if en}}+ Model{{else}}+ Modelo{{end}}</a>
   </div>
   {{end}}
   {{else}}
-  <p class="muted empty">Sin marcas. Añade una con «+ Marca».</p>
+  <p class="muted empty">{{if en}}No brands. Add one with “+ Brand”.{{else}}Sin marcas. Añade una con «+ Marca».{{end}}</p>
   {{end}}
 </details>
 {{else}}
-<p class="muted">El catálogo está vacío. Empieza creando una categoría.</p>
+<p class="muted">{{if en}}The catalog is empty. Start by creating a category.{{else}}El catálogo está vacío. Empieza creando una categoría.{{end}}</p>
 {{end}}
 {{end}}

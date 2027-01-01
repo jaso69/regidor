@@ -27,7 +27,7 @@
     }
     pending = form;
     text.textContent = msg;
-    okBtn.textContent = form.getAttribute("data-confirm-ok") || "Confirmar";
+    okBtn.textContent = form.getAttribute("data-confirm-ok") || (document.documentElement.lang === "en" ? "Confirm" : "Confirmar");
     // returnValue sobrevive entre aperturas: sin limpiarlo, un Esc tras una
     // confirmación previa se leería como "ok" y ejecutaría la acción.
     dialog.returnValue = "";

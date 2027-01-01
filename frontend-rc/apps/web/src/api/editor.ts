@@ -10,6 +10,7 @@ import type {
   ServerView,
   WidgetProblem,
 } from "./types.js";
+import { tr } from "../idioma.js";
 
 export const auth = {
   login: (password: string) => api<{ ok: true }>("/api/auth/login", { method: "POST", body: { password } }),
@@ -46,7 +47,7 @@ export const backup = {
 async function sendBackup(file: File, query: string): Promise<BackupSummary> {
   const response = await fetch(`/api/backup${query}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: file });
   const body = (await response.json().catch(() => ({}))) as BackupSummary & { error?: string };
-  if (!response.ok) throw new ApiError(response.status, body.error ?? "No se ha podido leer la copia.");
+  if (!response.ok) throw new ApiError(response.status, body.error ?? tr("No se ha podido leer la copia.", "The backup could not be read."));
   return body;
 }
 
@@ -88,7 +89,7 @@ export const assets = {
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new ApiError(res.status, err.error ?? "no se pudo subir la imagen");
+      throw new ApiError(res.status, err.error ?? tr("no se pudo subir la imagen", "the image could not be uploaded"));
     }
     return (await res.json()) as AssetView;
   },

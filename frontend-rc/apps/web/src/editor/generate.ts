@@ -5,6 +5,7 @@ import { padBoxes, padOf } from "../pad.js";
 import { MATRIX_GAP, MATRIX_MID, matrixHeight, matrixSizes } from "../runtime/matrix.js";
 import { STRIP_MAX_W, STRIP_MIN, STRIP_W } from "../runtime/adapt.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
+import { tr } from "../idioma.js";
 
 /** Un equipo y el servidor que lo lleva. */
 export interface RoomDevice {
@@ -47,7 +48,7 @@ export function controlWidget(
   const action = (command: string) => ({ ref: { serverId, deviceId: device.id }, command });
   const gestures = {
     ...(control.release ? { release: action(control.release) } : {}),
-    ...(control.hold ? { hold: { message: `${control.label} guardado`, action: action(control.hold) } } : {}),
+    ...(control.hold ? { hold: { message: tr(`${control.label} guardado`, `${control.label} saved`), action: action(control.hold) } } : {}),
   };
   if (control.kind === "button") return { ...base, kind: "button", ...gestures, ...(icon ? { icon } : {}), ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
   return {
@@ -116,7 +117,7 @@ export function deviceChunks(device: DeviceView): Chunk[] {
   if (crosses.length > 0) {
     const others = controlsOf(device).filter((c) => !crosses.includes(c));
     const more = others.length > 0 ? deviceChunks({ ...device, controls: others }) : [];
-    return [{ title, controls: crosses }, ...more.map((c) => (c.title === title ? { ...c, title: `${title} · más` } : c))];
+    return [{ title, controls: crosses }, ...more.map((c) => (c.title === title ? { ...c, title: tr(`${title} · más`, `${title} · more`) } : c))];
   }
   const every = controlsOf(device);
   const groups = new Map<string, DeviceControl[]>();
@@ -221,7 +222,7 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
   padBoxes(pad.map((c) => c.command), { x: 0, y: TITLE_H + INNER, w: width, h: PAD_H }, INNER).forEach((box, i) => widgets.push(controlWidget(entry, pad[i]!, box)));
   if (saves) {
     widgets.push({
-      id: newId(), kind: "label", text: "Presets: toca para ir, mantén 2 s para guardar", x: 0, y: above - NOTE_H - INNER, w: width, h: NOTE_H,
+      id: newId(), kind: "label", text: tr("Presets: toca para ir, mantén 2 s para guardar", "Presets: tap to recall, hold 2 s to save"), x: 0, y: above - NOTE_H - INNER, w: width, h: NOTE_H,
       style: { fontSize: 14, color: "#98a2b0", align: "left" },
     });
   }
@@ -263,7 +264,7 @@ export function generateLayout(name: string, devices: RoomDevice[]): Layout {
   const pages: Page[] = [];
   let heights: number[] = [];
   const addPage = () => {
-    pages.push({ id: newId(), title: pages.length === 0 ? "Principal" : `Página ${pages.length + 1}`, columns: 6, canvas: DEFAULT_CANVAS, widgets: [] });
+    pages.push({ id: newId(), title: pages.length === 0 ? tr("Principal", "Main") : tr(`Página ${pages.length + 1}`, `Page ${pages.length + 1}`), columns: 6, canvas: DEFAULT_CANVAS, widgets: [] });
     heights = Array.from({ length: columns }, () => TOP);
   };
   addPage();
@@ -308,5 +309,5 @@ export function allOf(devices: RoomDevice[], to: "on" | "off"): Omit<Extract<Wid
   });
   if (steps.length < 2) return null;
   const base = { id: newId(), kind: "macro" as const, icon: "power", steps };
-  return to === "on" ? { ...base, label: "Encender todo" } : { ...base, label: "Apagar todo", confirm: "¿Apagar todos los equipos de la sala?" };
+  return to === "on" ? { ...base, label: tr("Encender todo", "All on") } : { ...base, label: tr("Apagar todo", "All off"), confirm: tr("¿Apagar todos los equipos de la sala?", "Turn off every device in the room?") };
 }

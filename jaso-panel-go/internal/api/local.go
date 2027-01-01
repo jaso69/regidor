@@ -18,6 +18,8 @@ import (
 	"jaso-panel/internal/auth"
 	"jaso-panel/internal/server"
 	"jaso-panel/internal/store"
+
+	"regidor-idioma"
 )
 
 // Lo que hace que Regidor sea un solo programa para quien lo usa:
@@ -219,6 +221,10 @@ func (a *App) control() http.Handler {
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(a.deps.Config.ControlURL)
 			p.Out.Header.Del("Cookie")
+			p.Out.Header.Set("Accept-Language", "es")
+			if idioma.Ingles(p.In) {
+				p.Out.Header.Set("Accept-Language", "en")
+			}
 			p.Out.Header.Set("Authorization", "Bearer "+a.deps.Config.ControlToken)
 		},
 		ModifyResponse: func(r *http.Response) error {
@@ -250,5 +256,9 @@ func aviso(w http.ResponseWriter, codigo int, texto string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.WriteHeader(codigo)
-	_, _ = io.WriteString(w, `<!doctype html><html lang="es"><meta charset="utf-8"><body style="background:#14161a;color:#e6e8ec;font:16px system-ui;padding:2rem">`+texto+`</body></html>`)
+	lengua := "es"
+	if idioma.En(w) {
+		lengua = "en"
+	}
+	_, _ = io.WriteString(w, `<!doctype html><html lang="`+lengua+`"><meta charset="utf-8"><body style="background:#14161a;color:#e6e8ec;font:16px system-ui;padding:2rem">`+idioma.Para(w, texto)+`</body></html>`)
 }

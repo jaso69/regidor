@@ -113,9 +113,14 @@ func (s *sala) foto() string {
 
 func (s *sala) limpia() {
 	s.t.Helper()
-	if quedan, _ := filepath.Glob(filepath.Join(s.app.deps.Config.DataDir, "copia-*")); len(quedan) != 0 {
-		s.t.Errorf("se han quedado temporales: %v", quedan)
+	// Se borran al acabar de contestar: la respuesta puede llegar un momento antes.
+	var quedan []string
+	for limite := time.Now().Add(2 * time.Second); time.Now().Before(limite); time.Sleep(5 * time.Millisecond) {
+		if quedan, _ = filepath.Glob(filepath.Join(s.app.deps.Config.DataDir, "copia-*")); len(quedan) == 0 {
+			return
+		}
 	}
+	s.t.Errorf("se han quedado temporales: %v", quedan)
 }
 
 func salaLlena(t *testing.T) (*sala, string, string) {

@@ -1,38 +1,38 @@
 {{define "content"}}
 <p><a href="/ui/macros" class="back">← Macros</a></p>
-<h1>{{if .IsNew}}Nueva macro{{else}}Editar {{.Form.ID}}{{end}}</h1>
+<h1>{{if .IsNew}}{{if en}}New macro{{else}}Nueva macro{{end}}{{else}}{{if en}}Edit {{.Form.ID}}{{else}}Editar {{.Form.ID}}{{end}}{{end}}</h1>
 
-{{if .Error}}<div class="err banner">✗ {{.Error}}</div>{{end}}
+{{if .Error}}<div class="err banner">✗ {{m .Error}}</div>{{end}}
 
 <form method="post" action="{{.Action}}" class="card form">
   <div class="row">
     <label>ID
       <input name="id" value="{{.Form.ID}}" {{if not .IsNew}}readonly{{end}} required
-             placeholder="p.ej. encender-sala">
+             placeholder="{{if en}}e.g. room-on{{else}}p.ej. encender-sala{{end}}">
     </label>
-    <label>Nombre <span class="muted">(opcional)</span>
-      <input name="name" value="{{.Form.Name}}" placeholder="Encender sala">
+    <label>{{if en}}Name <span class="muted">(optional)</span>{{else}}Nombre <span class="muted">(opcional)</span>{{end}}
+      <input name="name" value="{{.Form.Name}}" {{if en}}placeholder="Turn the room on"{{else}}placeholder="Encender sala"{{end}}>
     </label>
   </div>
 
-  <label>Si un paso falla
+  <label>{{if en}}If a step fails{{else}}Si un paso falla{{end}}
     <select name="on_error">
       <option value="continue" {{if not .Form.AbortOnError}}selected{{end}}>
-        Continuar con el resto de pasos (recomendado)
+        {{if en}}Continue with the other steps (recommended){{else}}Continuar con el resto de pasos (recomendado){{end}}
       </option>
       <option value="abort" {{if .Form.AbortOnError}}selected{{end}}>
-        Cortar la macro en el primer fallo
+        {{if en}}Stop the macro at the first failure{{else}}Cortar la macro en el primer fallo{{end}}
       </option>
     </select>
   </label>
   <p class="muted">
-    En una sala, que el proyector no conteste no suele ser motivo para dejar la
+    {{if en}}In a room, a projector that does not answer is rarely a reason to leave the screen up and the audio muted: that is why <code>continue</code> is the usual choice. The run is marked “with failures” and the details say which step failed.{{else}}En una sala, que el proyector no conteste no suele ser motivo para dejar la
     pantalla subida y el audio en mute: por eso <code>continuar</code> es lo normal.
-    La ejecución se marca «con fallos» y el detalle dice qué paso falló.
+    La ejecución se marca «con fallos» y el detalle dice qué paso falló.{{end}}
   </p>
 
   {{if .Devices}}
-  <label>Comandos disponibles <span class="muted">(pulsa para añadirlos como paso)</span></label>
+  <label>{{if en}}Available commands <span class="muted">(press to add them as a step)</span>{{else}}Comandos disponibles <span class="muted">(pulsa para añadirlos como paso)</span>{{end}}</label>
   <div class="catalog">
     {{range .Devices}}{{$dev := .ID}}
     <p class="muted"><strong>{{$dev}}</strong></p>
@@ -42,26 +42,26 @@
     </div>
     {{end}}
     <div class="chips">
-      <button type="button" class="chip step-chip" data-step="esperar: 1000">+ esperar 1 s</button>
+      <button type="button" class="chip step-chip" data-step="{{if en}}wait{{else}}esperar{{end}}: 1000">+ {{if en}}wait 1 s{{else}}esperar 1 s{{end}}</button>
     </div>
   </div>
   {{else}}
-  <p class="muted">No hay equipos configurados: una macro necesita equipos a los que dar órdenes.</p>
+  <p class="muted">{{if en}}No devices have been set up: a macro needs devices to send commands to.{{else}}No hay equipos configurados: una macro necesita equipos a los que dar órdenes.{{end}}</p>
   {{end}}
 
-  <label>Pasos <span class="muted">(uno por línea, en orden)</span></label>
+  <label>{{if en}}Steps <span class="muted">(one per line, in order)</span>{{else}}Pasos <span class="muted">(uno por línea, en orden)</span>{{end}}</label>
   <textarea id="steps" name="steps" rows="8" required
-            placeholder="proyector: power_on&#10;esperar: 3000&#10;proyector: input_hdmi1&#10;midas: main_mute_off">{{.StepsText}}</textarea>
+            {{if en}}placeholder="projector: power_on&#10;wait: 3000&#10;projector: input_hdmi1&#10;midas: main_mute_off"{{else}}placeholder="proyector: power_on&#10;esperar: 3000&#10;proyector: input_hdmi1&#10;midas: main_mute_off"{{end}}>{{pasos .StepsText}}</textarea>
   <p class="muted">
-    Cada línea es <code>equipo: comando</code>, con parámetros opcionales
+    {{if en}}Each line is <code>device: command</code>, with optional parameters (<code>dali-room: dim value=128</code>), or a wait in milliseconds (<code>wait: 3000</code>), useful when a device takes a while to start before accepting the next command.{{else}}Cada línea es <code>equipo: comando</code>, con parámetros opcionales
     (<code>dali-sala: dim value=128</code>), o una espera en milisegundos
     (<code>esperar: 3000</code>), útil cuando un equipo tarda en arrancar antes de
-    aceptar la siguiente orden.
+    aceptar la siguiente orden.{{end}}
   </p>
 
   <div class="btns">
-    <button type="submit">{{if .IsNew}}Crear macro{{else}}Guardar cambios{{end}}</button>
-    <a href="/ui/macros" class="btn-secondary">Cancelar</a>
+    <button type="submit">{{if .IsNew}}{{if en}}Create macro{{else}}Crear macro{{end}}{{else}}{{if en}}Save changes{{else}}Guardar cambios{{end}}{{end}}</button>
+    <a href="/ui/macros" class="btn-secondary">{{if en}}Cancel{{else}}Cancelar{{end}}</a>
   </div>
 </form>
 

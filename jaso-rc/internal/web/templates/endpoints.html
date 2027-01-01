@@ -2,23 +2,23 @@
 {{define "content"}}
 <h1>Endpoints</h1>
 <p class="muted">
-  {{.Total}} ruta(s) HTTP generada(s) automáticamente a partir de los equipos
+  {{.Total}} {{if en}}HTTP route(s) generated automatically from the devices that have been set up. Any external software (touch panel, web page, another control system) can use them without recompiling. Base:{{else}}ruta(s) HTTP generada(s) automáticamente a partir de los equipos
   configurados. Cualquier software externo (panel táctil, web, otro sistema de
-  control) puede consumirlas sin recompilar. Base: <code>{{.BaseURL}}</code>
+  control) puede consumirlas sin recompilar. Base:{{end}} <code>{{.BaseURL}}</code>
 </p>
 
 <section class="card">
-  <h2>Generales</h2>
+  <h2>{{if en}}General{{else}}Generales{{end}}</h2>
   <table class="grid endpoints">
     <thead>
-      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+      <tr><th>{{if en}}Method{{else}}Método{{end}}</th><th>{{if en}}Route{{else}}Ruta{{end}}</th><th>{{if en}}Description{{else}}Descripción{{end}}</th></tr>
     </thead>
     <tbody>
       {{range .Global}}
       <tr>
         <td class="nowrap">{{template "methods" .Methods}}</td>
         <td><code>{{.Path}}</code></td>
-        <td class="muted">{{.Desc}}</td>
+        <td class="muted">{{m .Desc}}</td>
       </tr>
       {{end}}
     </tbody>
@@ -26,7 +26,7 @@
 </section>
 
 {{if not .Devices}}
-<p class="muted">No hay equipos configurados todavía. <a href="/ui/devices/new">Crea uno</a> para publicar sus endpoints.</p>
+<p class="muted">{{if en}}No devices have been set up yet. <a href="/ui/devices/new">Create one</a> to publish its endpoints.{{else}}No hay equipos configurados todavía. <a href="/ui/devices/new">Crea uno</a> para publicar sus endpoints.{{end}}</p>
 {{end}}
 
 {{range .Macros}}
@@ -34,14 +34,14 @@
   <h2><a href="/ui/macros">{{.Name}}</a> <span class="muted">· macro</span></h2>
   <table class="grid endpoints">
     <thead>
-      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+      <tr><th>{{if en}}Method{{else}}Método{{end}}</th><th>{{if en}}Route{{else}}Ruta{{end}}</th><th>{{if en}}Description{{else}}Descripción{{end}}</th></tr>
     </thead>
     <tbody>
       {{range .Endpoints}}
       <tr{{if .Command}} class="cmd-row"{{end}}>
         <td class="nowrap">{{template "methods" .Methods}}</td>
         <td><code>{{.Path}}</code></td>
-        <td class="muted">{{.Desc}}</td>
+        <td class="muted">{{m .Desc}}</td>
       </tr>
       {{end}}
     </tbody>
@@ -54,14 +54,14 @@
   <h2><a href="/ui/devices/{{.ID}}">{{.ID}}</a> <span class="muted">· <code>{{.Driver}}</code></span></h2>
   <table class="grid endpoints">
     <thead>
-      <tr><th>Método</th><th>Ruta</th><th>Descripción</th></tr>
+      <tr><th>{{if en}}Method{{else}}Método{{end}}</th><th>{{if en}}Route{{else}}Ruta{{end}}</th><th>{{if en}}Description{{else}}Descripción{{end}}</th></tr>
     </thead>
     <tbody>
       {{range .Endpoints}}
       <tr{{if .Command}} class="cmd-row"{{end}}>
         <td class="nowrap">{{template "methods" .Methods}}</td>
         <td><code>{{.Path}}</code></td>
-        <td class="muted">{{.Desc}}</td>
+        <td class="muted">{{m .Desc}}</td>
       </tr>
       {{end}}
     </tbody>
@@ -70,14 +70,14 @@
 {{end}}
 
 <p class="muted">
-  Ejecutar un comando admite <code>POST</code> (uso programático, parámetros en
+  {{if en}}Running a command accepts <code>POST</code> (for programs, parameters in a JSON body) and <code>GET</code> (for simple integrations, parameters in the query). Example:{{else}}Ejecutar un comando admite <code>POST</code> (uso programático, parámetros en
   cuerpo JSON) y <code>GET</code> (integraciones simples, parámetros en la query).
-  Ejemplo: <code>curl {{.BaseURL}}/api/devices/…/commands/on</code>
+  Ejemplo:{{end}} <code>curl {{.BaseURL}}/api/devices/…/commands/on</code>
 </p>
 <p class="muted">
-  Una <a href="/ui/macros">macro</a> encadena varios equipos en una sola llamada
+  {{if en}}A <a href="/ui/macros">macro</a> chains several devices in a single call (“turn the room on”). It returns <code>202</code> at once with the run id and continues in the background: check the status at <code>/api/macros/…/status</code> until it no longer says <code>running</code>.{{else}}Una <a href="/ui/macros">macro</a> encadena varios equipos en una sola llamada
   («encender sala»). Devuelve <code>202</code> al instante con el id de la
   ejecución y sigue en segundo plano: el estado se consulta en
-  <code>/api/macros/…/status</code> hasta que deja de decir <code>running</code>.
+  <code>/api/macros/…/status</code> hasta que deja de decir <code>running</code>.{{end}}
 </p>
 {{end}}

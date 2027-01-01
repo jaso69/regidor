@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 
@@ -21,6 +22,8 @@ import (
 	"jaso-rc/internal/drivers"
 	"jaso-rc/internal/drivers/genericserial"
 	"jaso-rc/internal/httpsec"
+
+	"regidor-idioma"
 )
 
 //go:embed templates/*.html
@@ -38,50 +41,85 @@ type Server struct {
 	auth        *httpsec.UIAuth
 	log         *slog.Logger
 	catalogBase *catalog.Store
-	pages       map[string]*template.Template // cada página: layout + su "content"
-	partials    *template.Template            // fragmentos HTMX (status-badge, cmd-result)
-	loginTpl    *template.Template            // página de entrada, sin layout
+	textos      [2]textos // en español y en inglés
+}
+
+// textos son las plantillas en un idioma.
+type textos struct {
+	pages    map[string]*template.Template // cada página: layout + su "content"
+	partials *template.Template            // fragmentos HTMX (status-badge, cmd-result)
+	loginTpl *template.Template            // página de entrada, sin layout
+}
+
+// de son las del idioma en que va esta respuesta.
+func (s *Server) de(w http.ResponseWriter) textos {
+	if idioma.En(w) {
+		return s.textos[1]
+	}
+	return s.textos[0]
 }
 
 // pageFiles son las plantillas de página completas (cada una define "content").
 var pageFiles = []string{"devices.html", "device.html", "system.html", "device_form.html", "endpoints.html", "catalog.html", "catalog_form.html", "gateways.html", "gateway_form.html", "macros.html", "macro_form.html"}
 
-// funciones de las plantillas. etiqueta: el nombre de un comando para una persona.
-var funciones = template.FuncMap{"etiqueta": controls.Label}
+// funciones de las plantillas. en: si van en inglés. m: un mensaje o un nombre de los que pone el
+// programa. etiqueta: el nombre de un comando para una persona. pasos: los de una macro, como se escriben.
+func funciones(en bool) template.FuncMap {
+	m := func(s string) string { return s }
+	pasos := m
+	if en {
+		m = idioma.Texto
+		pasos = func(s string) string { return esperas.ReplaceAllString(s, "wait:") }
+	}
+	return template.FuncMap{"en": func() bool { return en }, "m": m, "pasos": pasos,
+		"etiqueta": func(c string) string { return m(controls.Label(c)) }}
+}
+
+var esperas = regexp.MustCompile(`(?m)^esperar:`)
 
 // New crea el servidor web y pre-compila las plantillas empotradas. Cada página
 // se compila una vez (layout + su contenido); no se clona en tiempo de petición,
 // porque html/template prohíbe Clone tras la primera ejecución.
 func New(reg *core.Manager, runner *core.Runner, cat *catalog.Store, sys config.System, auth *httpsec.UIAuth, log *slog.Logger) (*Server, error) {
+	s := &Server{reg: reg, runner: runner, cat: cat, sys: sys, auth: auth, log: log}
+	for i := range s.textos {
+		var err error
+		if s.textos[i], err = compilar(i == 1); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+func compilar(en bool) (textos, error) {
 	// Base con el layout, que cada página completa con su bloque "content".
-	base, err := template.New("layout.html").Funcs(funciones).ParseFS(templatesFS, "templates/layout.html")
+	base, err := template.New("layout.html").Funcs(funciones(en)).ParseFS(templatesFS, "templates/layout.html")
 	if err != nil {
-		return nil, err
+		return textos{}, err
 	}
 	pages := make(map[string]*template.Template, len(pageFiles))
 	for _, pf := range pageFiles {
 		t, err := base.Clone()
 		if err != nil {
-			return nil, err
+			return textos{}, err
 		}
 		// Cada página incluye también los partials compartidos (driver-select,
 		// driver-catalog…) para poder invocarlos inline con {{template}}, además de
 		// su uso como fragmentos HTMX vía s.partials.
 		if _, err := t.ParseFS(templatesFS, "templates/"+pf, "templates/partials.html"); err != nil {
-			return nil, err
+			return textos{}, err
 		}
 		pages[pf] = t
 	}
-	partials, err := template.New("partials.html").Funcs(funciones).ParseFS(templatesFS, "templates/partials.html")
+	partials, err := template.New("partials.html").Funcs(funciones(en)).ParseFS(templatesFS, "templates/partials.html")
 	if err != nil {
-		return nil, err
+		return textos{}, err
 	}
-	loginTpl, err := template.ParseFS(templatesFS, "templates/login.html")
+	loginTpl, err := template.New("login.html").Funcs(funciones(en)).ParseFS(templatesFS, "templates/login.html")
 	if err != nil {
-		return nil, err
+		return textos{}, err
 	}
-	return &Server{reg: reg, runner: runner, cat: cat, sys: sys, auth: auth, log: log,
-		pages: pages, partials: partials, loginTpl: loginTpl}, nil
+	return textos{pages: pages, partials: partials, loginTpl: loginTpl}, nil
 }
 
 // WithBaseCatalog dice cuál es el catálogo que trae el programa: mientras no se cambie, no va en las copias.
@@ -168,7 +206,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 func serialPorts(w http.ResponseWriter, _ *http.Request) {
 	ports, err := genericserial.ListPorts()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, idioma.Para(w, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	if ports == nil {
@@ -180,10 +218,10 @@ func serialPorts(w http.ResponseWriter, _ *http.Request) {
 
 // render ejecuta la página pre-compilada (layout + su "content").
 func (s *Server) render(w http.ResponseWriter, page string, data map[string]any) {
-	t, ok := s.pages[page]
+	t, ok := s.de(w).pages[page]
 	if !ok {
 		s.log.Error("render", "error", "página desconocida: "+page)
-		http.Error(w, "error de plantilla", http.StatusInternalServerError)
+		http.Error(w, idioma.Para(w, "error de plantilla"), http.StatusInternalServerError)
 		return
 	}
 	// El layout enseña el botón de salir solo si la UI pide contraseña; si no, no
@@ -336,7 +374,7 @@ func (s *Server) driverCatalog(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) partial(w http.ResponseWriter, name string, data map[string]any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.partials.ExecuteTemplate(w, name, data); err != nil {
+	if err := s.de(w).partials.ExecuteTemplate(w, name, data); err != nil {
 		s.log.Error("partial", "error", err)
 	}
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { tr } from "../idioma.js";
 
 const APK = "/regidor.apk";
 
@@ -28,12 +29,12 @@ export function AppOffer({ code, onBrowser }: { code: string; onBrowser: () => v
   return (
     <div className="centered">
       <div className="card offer">
-        <h1>Conectar esta tablet</h1>
-        <p><strong>1.</strong> Instala la aplicación, si no la tiene ya.</p>
-        <a className="big" href={APK} download>Instalar la aplicación</a>
-        <p><strong>2.</strong> Vuelve aquí y ábrela.</p>
-        <a className="big primary" href={link}>Abrir en la aplicación</a>
-        <button className="link" onClick={onBrowser}>Usarlo en el navegador, sin instalar nada</button>
+        <h1>{tr("Conectar esta tablet", "Connect this tablet")}</h1>
+        <p><strong>1.</strong>{tr(" Instala la aplicación, si no la tiene ya.", " Install the app, if it is not there already.")}</p>
+        <a className="big" href={APK} download>{tr("Instalar la aplicación", "Install the app")}</a>
+        <p><strong>2.</strong>{tr(" Vuelve aquí y ábrela.", " Come back here and open it.")}</p>
+        <a className="big primary" href={link}>{tr("Abrir en la aplicación", "Open in the app")}</a>
+        <button className="link" onClick={onBrowser}>{tr("Usarlo en el navegador, sin instalar nada", "Use it in the browser, without installing anything")}</button>
       </div>
     </div>
   );

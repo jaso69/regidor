@@ -15,6 +15,8 @@ import (
 	"jaso-rc/internal/drivers/lgsignage"
 	"jaso-rc/internal/drivers/philipssicp"
 	"jaso-rc/internal/drivers/samsungmdc"
+
+	"regidor-idioma"
 )
 
 // driverOption es una opción del selector de driver del formulario, con el "tipo"
@@ -153,7 +155,7 @@ func (s *Server) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.apply(r, next); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, idioma.Para(w, err.Error()), http.StatusBadRequest)
 		return
 	}
 	http.Redirect(w, r, "/ui/devices", http.StatusSeeOther)

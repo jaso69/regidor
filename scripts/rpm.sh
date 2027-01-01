@@ -21,12 +21,18 @@ cat > "$work/regidor.spec" <<EOF
 Name: regidor
 Version: $version
 Release: 1
-Summary: Control de sala desde una tablet
+Summary: Room control from a tablet
+Summary(es): Control de sala desde una tablet
 License: GPL-3.0-or-later
 URL: https://github.com/jaso69/regidor
 Requires: systemd, python3, python3-gobject, gobject-introspection, gtk4 >= 4.12, webkitgtk6.0, polkit
 
 %description
+Regidor controls the projectors, displays, sound and lights of a room from a panel
+drawn to suit it, which opens in the browser of a tablet.
+It is installed turned off: it turns on when you open it for the first time.
+
+%description -l es
 Regidor maneja los proyectores, las pantallas, el sonido y las luces de una sala
 desde un mando que se dibuja a medida y se abre en el navegador de una tablet.
 Se instala apagado: se enciende al abrirlo por primera vez.

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
 import { baseUrlOf, useSystem } from "./system.js";
+import { tr } from "../idioma.js";
 
 export interface Pairing {
   panelId: string;
@@ -46,30 +47,30 @@ export function ConnectTablet({
   if (connected) {
     return (
       <div className="connect" role="status">
-        <p className="done">✓ Tablet conectada</p>
-        <button onClick={onClose}>Hecho</button>
+        <p className="done">{tr("✓ Tablet conectada", "✓ Tablet connected")}</p>
+        <button onClick={onClose}>{tr("Hecho", "Done")}</button>
       </div>
     );
   }
   if (expired) {
     return (
       <div className="connect" role="status">
-        <p>El código ha caducado.</p>
-        <button onClick={onRenew}>Sacar otro</button>
-        <button onClick={onClose}>Cancelar</button>
+        <p>{tr("El código ha caducado.", "The code has expired.")}</p>
+        <button onClick={onRenew}>{tr("Sacar otro", "Get another")}</button>
+        <button onClick={onClose}>{tr("Cancelar", "Cancel")}</button>
       </div>
     );
   }
-  if (info.isLoading) return <p className="muted">Cargando…</p>;
+  if (info.isLoading) return <p className="muted">{tr("Cargando…", "Loading…")}</p>;
 
   const urls = tabletBaseUrls(window.location, info.data);
   const base = urls[chosen] ?? urls[0];
   if (!base) {
     return (
       <div className="connect" role="status">
-        <p>Este equipo no está conectado a la red. Conéctalo a la misma red que la tablet y vuelve a probar.</p>
-        <button onClick={() => void info.refetch()}>Volver a probar</button>
-        <button onClick={onClose}>Cancelar</button>
+        <p>{tr("Este equipo no está conectado a la red. Conéctalo a la misma red que la tablet y vuelve a probar.", "This computer is not connected to the network. Connect it to the same network as the tablet and try again.")}</p>
+        <button onClick={() => void info.refetch()}>{tr("Volver a probar", "Try again")}</button>
+        <button onClick={onClose}>{tr("Cancelar", "Cancel")}</button>
       </div>
     );
   }
@@ -78,15 +79,12 @@ export function ConnectTablet({
     <div className="connect">
       <Qr value={`${base}/p#${pairing.code}`} />
       <div className="steps">
-        <p>Con la tablet en la misma red que este equipo, abre su cámara, apunta al código y toca el enlace que salga.</p>
-        <p>Si es Android, ahí mismo se instala la aplicación, para verlo a pantalla completa.</p>
-        <p className="muted small">
-          ¿No tiene cámara? Escribe <strong>{base}/p</strong> en su navegador, o en la aplicación, y después este código:
-        </p>
+        <p>{tr("Con la tablet en la misma red que este equipo, abre su cámara, apunta al código y toca el enlace que salga.", "With the tablet on the same network as this computer, open its camera, point it at the code and tap the link that appears.")}</p>
+        <p>{tr("Si es Android, ahí mismo se instala la aplicación, para verlo a pantalla completa.", "If it is Android, the app is installed right there, to see it full screen.")}</p>
+        <p className="muted small">{tr("¿No tiene cámara? Escribe ", "No camera? Type ")}<strong>{base}/p</strong>{tr(" en su navegador, o en la aplicación, y después este código:", " in its browser, or in the app, and then this code:")}</p>
         <span className="code">{pairing.code}</span>
         {urls.length > 1 && (
-          <label className="small muted">
-            Este equipo está en varias redes. La de la tablet:{" "}
+          <label className="small muted">{tr("Este equipo está en varias redes. La de la tablet:", "This computer is on several networks. The tablet's:")}{" "}
             <select value={chosen} onChange={(e) => setChosen(Number(e.target.value))}>
               {urls.map((u, i) => (
                 <option key={u} value={i}>{u.replace("http://", "")}</option>
@@ -94,8 +92,8 @@ export function ConnectTablet({
             </select>
           </label>
         )}
-        <p className="muted small">Vale 10 minutos y para una sola tablet.</p>
-        <button onClick={onClose}>Cancelar</button>
+        <p className="muted small">{tr("Vale 10 minutos y para una sola tablet.", "Valid for 10 minutes and for one tablet only.")}</p>
+        <button onClick={onClose}>{tr("Cancelar", "Cancel")}</button>
       </div>
     </div>
   );
@@ -110,7 +108,7 @@ function Qr({ value }: { value: string }) {
     return { size, path };
   }, [value]);
   return (
-    <svg className="qr" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label="Código QR para conectar la tablet">
+    <svg className="qr" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label={tr("Código QR para conectar la tablet", "QR code to connect the tablet")}>
       <path d={path} fill="#000" />
     </svg>
   );

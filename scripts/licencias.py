@@ -31,7 +31,8 @@ for repo, orden in zip(go, ("./cmd/jaso-rc", "./cmd/jaso-panel")):
                                      cwd=repo, env=entorno, text=True)
     for linea in sorted(set(salida.split("\n")) - {""}):
         nombre, carpeta = linea.split("\t")
-        anadir(nombre, pathlib.Path(carpeta))
+        if not nombre.startswith("regidor-idioma "):  # es nuestra: idioma/
+            anadir(nombre, pathlib.Path(carpeta))
 licencias = pathlib.Path(__file__).parent.parent / "empaquetado/licencias"
 # htmx va copiado dentro de jaso-rc: su licencia se guarda aquí, con la versión en el nombre.
 if go:

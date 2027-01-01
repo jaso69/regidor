@@ -54,7 +54,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderLogin(w http.ResponseWriter, next, errMsg string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	data := map[string]any{"Next": next, "Error": errMsg}
-	if err := s.loginTpl.ExecuteTemplate(w, "login", data); err != nil {
+	if err := s.de(w).loginTpl.ExecuteTemplate(w, "login", data); err != nil {
 		s.log.Error("render login", "error", err)
 	}
 }

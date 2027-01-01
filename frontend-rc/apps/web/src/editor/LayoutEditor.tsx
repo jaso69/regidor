@@ -53,25 +53,34 @@ import {
 } from "./edit.js";
 import { useRoomDevices } from "./room.js";
 import { DEFAULT_CANVAS, convertPageToCanvas, newId } from "./canvas.js";
+import { beforeToggle, tr } from "../idioma.js";
 
 const KIND_NAMES: Record<Widget["kind"], string> = {
-  button: "Botón",
-  slider: "Nivel",
-  status: "Estado",
-  macro: "Macro",
-  text: "Texto",
-  spacer: "Hueco",
-  label: "Etiqueta",
-  image: "Imagen",
-  icon: "Icono",
-  matrix: "Matriz",
+  button: tr("Botón", "Button"),
+  slider: tr("Nivel", "Level"),
+  status: tr("Estado", "Status"),
+  macro: tr("Macro", "Macro"),
+  text: tr("Texto", "Text"),
+  spacer: tr("Hueco", "Gap"),
+  label: tr("Etiqueta", "Label"),
+  image: tr("Imagen", "Image"),
+  icon: tr("Icono", "Icon"),
+  matrix: tr("Matriz", "Matrix"),
 };
 
 type Geometry = Partial<Pick<Widget, "x" | "y" | "w" | "h" | "z">>;
 
 /** Lo que está a medias sigue ahí al volver de dar de alta un equipo. */
-const drafts = new Map<string, Layout>();
+const drafts = new Map<string, Layout>(keptDrafts());
 export const forgetDraft = (id: string) => void drafts.delete(id);
+
+/** Y al cambiar de idioma, que vuelve a cargar la página. */
+beforeToggle(() => sessionStorage.setItem("borradores", JSON.stringify([...drafts])));
+function keptDrafts(): [string, Layout][] {
+  const kept = sessionStorage.getItem("borradores");
+  sessionStorage.removeItem("borradores");
+  return kept ? (JSON.parse(kept) as [string, Layout][]) : [];
+}
 
 /** Los cambios más seguidos que esto son uno solo al deshacer: arrastrar, escribir un nombre. */
 const SAME_CHANGE_MS = 600;
@@ -134,8 +143,8 @@ export function LayoutEditor() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (record.isLoading) return <p className="muted">Cargando…</p>;
-  if (!record.data) return <p className="error">No se pudo cargar el mando.</p>;
+  if (record.isLoading) return <p className="muted">{tr("Cargando…", "Loading…")}</p>;
+  if (!record.data) return <p className="error">{tr("No se pudo cargar el mando.", "The panel could not be loaded.")}</p>;
 
   const layout = draft ?? record.data.layout;
   const current = Math.min(pageIndex, layout.pages.length - 1);
@@ -249,20 +258,20 @@ export function LayoutEditor() {
     <div className={carried ? "editor carrying" : "editor"}>
       {carried && !carried.over && <span className="chip carried" style={{ left: carried.x, top: carried.y }}>{"label" in carried.widget ? carried.widget.label : ""}</span>}
       <header className="toolbar">
-        <input className="name" aria-label="Nombre del mando" value={layout.name} onChange={(e) => change(renameLayout(layout, e.target.value))} />
+        <input className="name" aria-label={tr("Nombre del mando", "Panel name")} value={layout.name} onChange={(e) => change(renameLayout(layout, e.target.value))} />
         <span className="spacer" />
-        {draft && <span className="muted small">Sin guardar: las tablets siguen como estaban</span>}
-        <button disabled={undo.current.stack.length === 0} onClick={goBack}>Deshacer</button>
+        {draft && <span className="muted small">{tr("Sin guardar: las tablets siguen como estaban", "Not saved: the tablets stay as they were")}</span>}
+        <button disabled={undo.current.stack.length === 0} onClick={goBack}>{tr("Deshacer", "Undo")}</button>
         <button className="primary" disabled={!draft || save.isPending} onClick={() => save.mutate(layout)}>
-          {save.isPending ? "Guardando…" : "Guardar"}
+          {save.isPending ? tr("Guardando…", "Saving…") : tr("Guardar", "Save")}
         </button>
       </header>
 
-      {save.error && <p className="error">No se pudo guardar: {save.error.message}</p>}
+      {save.error && <p className="error">{tr("No se pudo guardar: ", "Could not save: ")}{save.error.message}</p>}
       {broken.size > 0 && (
         <p className="warning small">
-          {broken.size === 1 ? "Un botón usa" : `${broken.size} botones usan`} algo que ya no existe en los equipos. En rojo, los de esta página.{" "}
-          <button className="link" onClick={() => edit({ layout: prune(layout, gone), pageIndex: current })}>Quitar lo que ya no existe</button>
+          {broken.size === 1 ? tr("Un botón usa", "One button uses") : tr(`${broken.size} botones usan`, `${broken.size} buttons use`)}{tr(" algo que ya no existe en los equipos. En rojo, los de esta página.", " something that no longer exists in the devices. In red, the ones on this page.")}{" "}
+          <button className="link" onClick={() => edit({ layout: prune(layout, gone), pageIndex: current })}>{tr("Quitar lo que ya no existe", "Remove what no longer exists")}</button>
         </p>
       )}
 
@@ -274,9 +283,9 @@ export function LayoutEditor() {
         ))}
         <button
           className="tab"
-          aria-label="Añadir una página"
+          aria-label={tr("Añadir una página", "Add a page")}
           onClick={() => {
-            const p: Page = { id: newId(), title: `Página ${layout.pages.length + 1}`, columns: 6, canvas: DEFAULT_CANVAS, widgets: [] };
+            const p: Page = { id: newId(), title: tr(`Página ${layout.pages.length + 1}`, `Page ${layout.pages.length + 1}`), columns: 6, canvas: DEFAULT_CANVAS, widgets: [] };
             edit({ layout: { ...layout, pages: [...layout.pages, p] }, pageIndex: layout.pages.length });
           }}
         >
@@ -289,8 +298,8 @@ export function LayoutEditor() {
           <EditorCanvas page={page} selectedId={selectedId} broken={broken} onSelect={setSelectedId} onGeometry={setGeometry} carried={carried?.over ? carried : null} />
         ) : (
           <section className="canvas-convert">
-            <p className="muted">Esta página usa la rejilla antigua.</p>
-            <button onClick={() => replacePage((p) => convertPageToCanvas(p))}>Convertir a lienzo</button>
+            <p className="muted">{tr("Esta página usa la rejilla antigua.", "This page uses the old grid.")}</p>
+            <button onClick={() => replacePage((p) => convertPageToCanvas(p))}>{tr("Convertir a lienzo", "Convert to canvas")}</button>
           </section>
         )}
 
@@ -342,7 +351,7 @@ function EditorCanvas({
 
   return (
     <div className="canvas-stage editor-stage" ref={ref} onPointerDown={() => onSelect(null)}>
-      {page.widgets.length === 0 && <p className="muted stage-hint">Añade elementos desde el panel de la derecha.</p>}
+      {page.widgets.length === 0 && <p className="muted stage-hint">{tr("Añade elementos desde el panel de la derecha.", "Add elements from the panel on the right.")}</p>}
       <div
         className="canvas-surface"
         style={{ width: canvas.w, height: canvas.h, transform: `translate(-50%, -50%) scale(${scale})`, ...backgroundStyle(page.background) }}
@@ -479,7 +488,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
       return (
         <span className="el-label" style={elementStyleToCss(widget.style)}>
           {widget.icon && <AvIcon id={widget.icon} className="with-text" />}
-          {widget.text || (widget.style?.background ? "" : "Etiqueta")}
+          {widget.text || (widget.style?.background ? "" : tr("Etiqueta", "Label"))}
         </span>
       );
     case "icon":
@@ -492,7 +501,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
     case "slider":
       return <SliderPreview widget={widget} />;
     case "status":
-      return <span className="el-control muted">estado · {widget.ref.deviceId}</span>;
+      return <span className="el-control muted">{tr("estado · ", "status · ")}{widget.ref.deviceId}</span>;
     case "matrix":
       return (
         <span className="el-control el-matrix" inert>
@@ -569,22 +578,17 @@ function Inspector({
       <div className="inspector-head">
         <strong>{KIND_NAMES[widget.kind]}</strong>
         <span className="spacer" />
-        <button className="link" onClick={onDeselect}>cerrar</button>
-        <button className="danger" onClick={onRemove}>Eliminar</button>
+        <button className="link" onClick={onDeselect}>{tr("cerrar", "close")}</button>
+        <button className="danger" onClick={onRemove}>{tr("Eliminar", "Delete")}</button>
       </div>
 
       {block.length > 0 && (
-        <p className="small">
-          Arrástralo y se mueve con todo lo que tiene debajo.{" "}
-          <button className="link" onClick={() => onEdit((l, i) => ({ layout: { ...l, pages: l.pages.map((p, k) => (k === i ? { ...p, widgets: p.widgets.filter((w) => !moving.has(w.id)) } : p)) }, pageIndex: i }))}>
-            Quitar el bloque entero
-          </button>
+        <p className="small">{tr("Arrástralo y se mueve con todo lo que tiene debajo.", "Drag it and it moves with everything below it.")}{" "}
+          <button className="link" onClick={() => onEdit((l, i) => ({ layout: { ...l, pages: l.pages.map((p, k) => (k === i ? { ...p, widgets: p.widgets.filter((w) => !moving.has(w.id)) } : p)) }, pageIndex: i }))}>{tr("Quitar el bloque entero", "Remove the whole block")}</button>
         </p>
       )}
       {pages.length > 1 && (
-        <label>
-          Página
-          <select value={pageIndex} onChange={(e) => onEdit((l, i) => moveToPage(l, i, moving, Number(e.target.value)))}>
+        <label>{tr("Página", "Page")}<select value={pageIndex} onChange={(e) => onEdit((l, i) => moveToPage(l, i, moving, Number(e.target.value)))}>
             {pages.map((p, i) => (
               <option key={p.id} value={i} disabled={!p.canvas}>{p.title}</option>
             ))}
@@ -597,14 +601,11 @@ function Inspector({
       )}
       {widget.kind === "matrix" && (
         <p className="small">
-          {deviceTitle(widget.ref.deviceId)}: {widget.inputs.length} entradas y {widget.outputs.length} salidas. Se toca una entrada, sus salidas y Enter.
-          {widget.covers ? " Tapar la imagen va aparte: pulsado, esa salida está tapada." : ""}
-          Sus nombres, y cuáles salen, se eligen en Equipos.
-        </p>
+          {deviceTitle(widget.ref.deviceId)}: {widget.inputs.length}{tr(" entradas y ", " inputs and ")}{widget.outputs.length}{tr(" salidas. Se toca una entrada, sus salidas y Enter.", " outputs. Tap an input, its outputs and Enter.")}{widget.covers ? tr(" Tapar la imagen va aparte: pulsado, esa salida está tapada.", " Blanking the picture is separate: when pressed, that output is blanked.") : ""}{tr("Sus nombres, y cuáles salen, se eligen en Equipos.", "Their names, and which ones appear, are chosen in Devices.")}</p>
       )}
       {widget.kind === "label" && (
         <fieldset>
-          <legend>Texto</legend>
+          <legend>{tr("Texto", "Text")}</legend>
           <input
             value={widget.text}
             onChange={(e) => onUpdate((w) => (w.kind === "label" ? { ...w, text: e.target.value } : w))}
@@ -614,7 +615,7 @@ function Inspector({
 
       {"label" in widget && (
         <fieldset>
-          <legend>Etiqueta</legend>
+          <legend>{tr("Etiqueta", "Label")}</legend>
           <input
             value={widget.label ?? ""}
             onChange={(e) => onUpdate((w) => ("label" in w ? { ...w, label: e.target.value } : w))}
@@ -624,26 +625,25 @@ function Inspector({
 
       {widget.kind === "slider" && (
         <fieldset>
-          <legend>Posición del fader</legend>
+          <legend>{tr("Posición del fader", "Fader orientation")}</legend>
           <div className="grid2">
             {(["vertical", "horizontal"] as const).map((to) => (
               <button key={to} className={(isStanding(widget) ? "vertical" : "horizontal") === to ? "chip active" : "chip"} aria-pressed={(isStanding(widget) ? "vertical" : "horizontal") === to}
                 onClick={() => onUpdate((w) => turn(w, to, pages[pageIndex]!.canvas ?? DEFAULT_CANVAS))}>
-                {to === "vertical" ? "Vertical" : "Horizontal"}
+                {to === "vertical" ? tr("Vertical", "Vertical") : tr("Horizontal", "Horizontal")}
               </button>
             ))}
           </div>
         </fieldset>
       )}
       {"hold" in widget && widget.hold && (
-        <p className="small">
-          Mantener pulsado guarda el preset.{" "}
-          <button className="link" onClick={() => onUpdate((w) => ("hold" in w ? { ...w, hold: undefined } : w))}>quitar</button>
+        <p className="small">{tr("Mantener pulsado guarda el preset.", "Press and hold saves the preset.")}{" "}
+          <button className="link" onClick={() => onUpdate((w) => ("hold" in w ? { ...w, hold: undefined } : w))}>{tr("quitar", "remove")}</button>
         </p>
       )}
       {hasIcon(widget) && (
         <fieldset>
-          <legend>Icono</legend>
+          <legend>{tr("Icono", "Icon")}</legend>
           <IconPicker
             value={widget.icon}
             onPick={(icon) => onUpdate((w) => (hasIcon(w) ? { ...w, icon } : w))}
@@ -658,13 +658,13 @@ function Inspector({
       {isPresentational(widget) && <BindingField widget={widget} servers={servers} onUpdate={onUpdate} />}
 
       <fieldset>
-        <legend>Posición</legend>
+        <legend>{tr("Posición", "Position")}</legend>
         <div className="grid2">
           <label>X<input type="number" value={widget.x} onChange={(e) => onGeometry({ x: num(e.target.value) })} /></label>
           <label>Y<input type="number" value={widget.y} onChange={(e) => onGeometry({ y: num(e.target.value) })} /></label>
-          <label>Ancho<input type="number" value={widget.w} onChange={(e) => onGeometry({ w: num(e.target.value) })} /></label>
-          <label>Alto<input type="number" value={widget.h} onChange={(e) => onGeometry({ h: num(e.target.value) })} /></label>
-          <label>Capa<input type="number" value={widget.z ?? 0} onChange={(e) => onGeometry({ z: num(e.target.value) })} /></label>
+          <label>{tr("Ancho", "Width")}<input type="number" value={widget.w} onChange={(e) => onGeometry({ w: num(e.target.value) })} /></label>
+          <label>{tr("Alto", "Height")}<input type="number" value={widget.h} onChange={(e) => onGeometry({ h: num(e.target.value) })} /></label>
+          <label>{tr("Capa", "Layer")}<input type="number" value={widget.z ?? 0} onChange={(e) => onGeometry({ z: num(e.target.value) })} /></label>
         </div>
       </fieldset>
     </div>
@@ -693,9 +693,9 @@ function WhatField({
         <StepsField widget={widget} room={room} onUpdate={onUpdate} />
       ) : (
         <fieldset>
-          <legend>Qué hace</legend>
+          <legend>{tr("Qué hace", "What it does")}</legend>
           <p>
-            {isRoomMacro ? "Macro" : deviceTitle(widget.ref.deviceId)}: <strong>{now ? controlName(now.control) : widget.command}</strong>
+            {isRoomMacro ? tr("Macro", "Macro") : deviceTitle(widget.ref.deviceId)}: <strong>{now ? controlName(now.control) : widget.command}</strong>
           </p>
           {now?.control.steps && (
             <ol className="steps-list small">
@@ -707,24 +707,24 @@ function WhatField({
             </ol>
           )}
           <p className="muted small">
-            {isRoomMacro ? "Sus pasos se cambian en Equipos, en Macros." : <>Orden <code>{widget.command}</code></>}
-            {"release" in widget && widget.release && <>; al soltar, <code>{widget.release.command}</code></>}
-            {"hold" in widget && widget.hold && <>; al mantener, <code>{widget.hold.action.command}</code></>}
+            {isRoomMacro ? tr("Sus pasos se cambian en Equipos, en Macros.", "Its steps are changed in Devices, under Macros.") : <>{tr("Orden ", "Command ")}<code>{widget.command}</code></>}
+            {"release" in widget && widget.release && <>{tr("; al soltar, ", "; on release, ")}<code>{widget.release.command}</code></>}
+            {"hold" in widget && widget.hold && <>{tr("; al mantener, ", "; on hold, ")}<code>{widget.hold.action.command}</code></>}
           </p>
         </fieldset>
       )}
       {!changing ? (
-        <button onClick={() => setChanging(true)}>{widget.kind === "macro" ? "Usar una macro de la sala u otra orden" : "Cambiar lo que hace"}</button>
+        <button onClick={() => setChanging(true)}>{widget.kind === "macro" ? tr("Usar una macro de la sala u otra orden", "Use a room macro or another command") : tr("Cambiar lo que hace", "Change what it does")}</button>
       ) : (
         <fieldset>
-          <legend>Que haga esto</legend>
-          <select aria-label="Equipo o macros" value={key} onChange={(e) => setKey(e.target.value)}>
-            <option value="">elige el equipo o las macros</option>
+          <legend>{tr("Que haga esto", "Make it do this")}</legend>
+          <select aria-label={tr("Equipo o macros", "Device or macros")} value={key} onChange={(e) => setKey(e.target.value)}>
+            <option value="">{tr("elige el equipo o las macros", "choose the device or the macros")}</option>
             {[...room].sort((a, b) => Number(b.device.id === MACROS) - Number(a.device.id === MACROS)).map((e) => (
-              <option key={deviceKey(e)} value={deviceKey(e)}>{e.device.id === MACROS ? "Macros de la sala" : deviceTitle(e.device.id)}</option>
+              <option key={deviceKey(e)} value={deviceKey(e)}>{e.device.id === MACROS ? tr("Macros de la sala", "Room macros") : deviceTitle(e.device.id)}</option>
             ))}
           </select>
-          {!room.some((e) => e.device.id === MACROS) && <p className="muted small">Las macros se crean en Equipos, en Macros, y salen aquí.</p>}
+          {!room.some((e) => e.device.id === MACROS) && <p className="muted small">{tr("Las macros se crean en Equipos, en Macros, y salen aquí.", "Macros are created in Devices, under Macros, and appear here.")}</p>}
           {entry && (
             <div className="chips">
               {controlsOf(entry.device).map((c) => (
@@ -742,15 +742,13 @@ function WhatField({
               ))}
             </div>
           )}
-          <button className="link" onClick={() => setChanging(false)}>dejarlo como está</button>
+          <button className="link" onClick={() => setChanging(false)}>{tr("dejarlo como está", "leave it as it is")}</button>
         </fieldset>
       )}
       {widget.kind !== "slider" && (
-        <label>
-          Preguntar antes (vacío: no pregunta)
-          <input
+        <label>{tr("Preguntar antes (vacío: no pregunta)", "Ask first (blank: does not ask)")}<input
             value={widget.confirm ?? ""}
-            placeholder="¿Apagar la sala?"
+            placeholder={tr("¿Apagar la sala?", "Turn the room off?")}
             onChange={(e) => onUpdate((w) => (w.kind === "button" || w.kind === "macro" ? { ...w, confirm: e.target.value || undefined } : w))}
           />
         </label>
@@ -782,19 +780,17 @@ function StepsField({
 
   return (
     <fieldset>
-      <legend>Qué hace</legend>
+      <legend>{tr("Qué hace", "What it does")}</legend>
       <ol className="steps-list small">
         {widget.steps.map((step, i) => (
           <li key={i}>
             {deviceTitle(step.ref.deviceId)}: <strong>{nameOf(step.ref, step.command)}</strong>{" "}
-            {widget.steps.length > 1 && <button className="link" onClick={() => setSteps(widget.steps.filter((_, k) => k !== i))}>quitar</button>}
+            {widget.steps.length > 1 && <button className="link" onClick={() => setSteps(widget.steps.filter((_, k) => k !== i))}>{tr("quitar", "remove")}</button>}
           </li>
         ))}
       </ol>
-      <label>
-        Añadir una orden de
-        <select value={key} onChange={(e) => setKey(e.target.value)}>
-          <option value="">elige el equipo</option>
+      <label>{tr("Añadir una orden de", "Add a command from")}<select value={key} onChange={(e) => setKey(e.target.value)}>
+          <option value="">{tr("elige el equipo", "choose the device")}</option>
           {room.map((e) => (
             <option key={deviceKey(e)} value={deviceKey(e)}>{deviceTitle(e.device.id)}</option>
           ))}
@@ -826,7 +822,7 @@ function IconField({
 }) {
   return (
     <fieldset>
-      <legend>Icono</legend>
+      <legend>{tr("Icono", "Icon")}</legend>
       <IconPicker value={widget.iconId} onPick={(iconId) => onUpdate((w) => (w.kind === "icon" ? { ...w, iconId } : w))} />
     </fieldset>
   );
@@ -842,7 +838,7 @@ function ImageField({
   const list = useQuery({ queryKey: ["assets"], queryFn: assets.list });
   return (
     <fieldset>
-      <legend>Imagen</legend>
+      <legend>{tr("Imagen", "Image")}</legend>
       <div className="asset-grid">
         {(list.data ?? []).map((a) => (
           <button
@@ -855,15 +851,13 @@ function ImageField({
           </button>
         ))}
       </div>
-      <label>
-        Ajuste
-        <select
+      <label>{tr("Ajuste", "Fit")}<select
           value={widget.fit}
           onChange={(e) => onUpdate((w) => (w.kind === "image" ? { ...w, fit: e.target.value as typeof w.fit } : w))}
         >
-          <option value="contain">contener</option>
-          <option value="cover">cubrir</option>
-          <option value="fill">rellenar</option>
+          <option value="contain">{tr("contener", "contain")}</option>
+          <option value="cover">{tr("cubrir", "cover")}</option>
+          <option value="fill">{tr("rellenar", "fill")}</option>
         </select>
       </label>
     </fieldset>
@@ -883,27 +877,23 @@ function StyleFields({
 
   return (
     <fieldset>
-      <legend>Estilo</legend>
+      <legend>{tr("Estilo", "Style")}</legend>
       <div className="grid2">
         <label>Color<input type="color" value={style.color ?? "#e6e8ec"} onChange={(e) => patch({ color: e.target.value })} /></label>
-        <label>Fondo<input type="color" value={style.background ?? "#1d2026"} onChange={(e) => patch({ background: e.target.value })} /></label>
-        <label>Tamaño<input type="number" value={style.fontSize ?? 0} onChange={(e) => patch({ fontSize: Number(e.target.value) || undefined })} /></label>
-        <label>
-          Peso
-          <select value={style.fontWeight ?? "normal"} onChange={(e) => patch({ fontWeight: e.target.value as "normal" | "bold" })}>
+        <label>{tr("Fondo", "Background")}<input type="color" value={style.background ?? "#1d2026"} onChange={(e) => patch({ background: e.target.value })} /></label>
+        <label>{tr("Tamaño", "Size")}<input type="number" value={style.fontSize ?? 0} onChange={(e) => patch({ fontSize: Number(e.target.value) || undefined })} /></label>
+        <label>{tr("Peso", "Weight")}<select value={style.fontWeight ?? "normal"} onChange={(e) => patch({ fontWeight: e.target.value as "normal" | "bold" })}>
             <option value="normal">normal</option>
-            <option value="bold">negrita</option>
+            <option value="bold">{tr("negrita", "bold")}</option>
           </select>
         </label>
-        <label>
-          Alineado
-          <select value={style.align ?? "left"} onChange={(e) => patch({ align: e.target.value as "left" | "center" | "right" })}>
-            <option value="left">izquierda</option>
-            <option value="center">centro</option>
-            <option value="right">derecha</option>
+        <label>{tr("Alineado", "Alignment")}<select value={style.align ?? "left"} onChange={(e) => patch({ align: e.target.value as "left" | "center" | "right" })}>
+            <option value="left">{tr("izquierda", "left")}</option>
+            <option value="center">{tr("centro", "center")}</option>
+            <option value="right">{tr("derecha", "right")}</option>
           </select>
         </label>
-        <label>Radio<input type="number" value={style.radius ?? 0} onChange={(e) => patch({ radius: Number(e.target.value) || undefined })} /></label>
+        <label>{tr("Radio", "Radius")}<input type="number" value={style.radius ?? 0} onChange={(e) => patch({ radius: Number(e.target.value) || undefined })} /></label>
       </div>
     </fieldset>
   );
@@ -942,20 +932,18 @@ function BindingField({
 
   return (
     <fieldset>
-      <legend>Función asociada</legend>
+      <legend>{tr("Función asociada", "Linked function")}</legend>
       {action ? (
         <p className="small">
           {action.ref.deviceId} · <strong>{action.command}</strong>{" "}
-          <button className="link" onClick={() => setAction(undefined)}>quitar</button>
+          <button className="link" onClick={() => setAction(undefined)}>{tr("quitar", "remove")}</button>
         </p>
       ) : (
-        <p className="muted small">Sin función: es decorativo.</p>
+        <p className="muted small">{tr("Sin función: es decorativo.", "No function: it is decorative.")}</p>
       )}
 
       {servers.length > 1 && (
-        <label>
-          Servidor
-          <select value={serverId} onChange={(e) => { setServerId(e.target.value); setDeviceId(""); }}>
+        <label>{tr("Servidor", "Server")}<select value={serverId} onChange={(e) => { setServerId(e.target.value); setDeviceId(""); }}>
             <option value="">—</option>
             {servers.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
@@ -965,9 +953,7 @@ function BindingField({
       )}
 
       {serverId && (
-        <label>
-          Equipo
-          <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+        <label>{tr("Equipo", "Device")}<select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
             <option value="">—</option>
             {(deviceList.data ?? []).map((d) => (
               <option key={d.id} value={d.id}>{deviceTitle(d.id)}</option>
@@ -992,11 +978,9 @@ function BindingField({
       )}
 
       {action && (
-        <label>
-          Confirmación
-          <input
+        <label>{tr("Confirmación", "Confirmation")}<input
             value={action.confirm ?? ""}
-            placeholder="texto del diálogo (opcional)"
+            placeholder={tr("texto del diálogo (opcional)", "dialog text (optional)")}
             onChange={(e) => setAction({ ...action, confirm: e.target.value || undefined })}
           />
         </label>
@@ -1045,10 +1029,10 @@ function AddPalette({
 
   return (
     <div className="add-palette">
-      <h3>Equipos</h3>
-      {room.isLoading && <p className="muted small">Buscando los equipos…</p>}
-      {(room.error || room.data?.failed) && <p className="warning small">El control de los equipos no responde: pueden faltar algunos.</p>}
-      {room.data && !room.data.failed && devices.length === 0 && <p className="muted small">Todavía no hay equipos. Se añaden en la pestaña Equipos.</p>}
+      <h3>{tr("Equipos", "Devices")}</h3>
+      {room.isLoading && <p className="muted small">{tr("Buscando los equipos…", "Looking for the devices…")}</p>}
+      {(room.error || room.data?.failed) && <p className="warning small">{tr("El control de los equipos no responde: pueden faltar algunos.", "Device control is not responding: some may be missing.")}</p>}
+      {room.data && !room.data.failed && devices.length === 0 && <p className="muted small">{tr("Todavía no hay equipos. Se añaden en la pestaña Equipos.", "No devices yet. Add them in the Devices tab.")}</p>}
       {devices.map((entry) => (
         <DeviceEntry
           key={deviceKey(entry)}
@@ -1061,23 +1045,23 @@ function AddPalette({
         />
       ))}
       {!hasPowerMacros(layout) && powerMacros(layout, devices).length > 0 && (
-        <button onClick={() => onEdit(addPowerMacros(layout, devices))}>+ Encender todo y Apagar todo</button>
+        <button onClick={() => onEdit(addPowerMacros(layout, devices))}>{tr("+ Encender todo y Apagar todo", "+ All on and All off")}</button>
       )}
 
-      <h3>Adornos</h3>
-      <button onClick={() => onAdd({ id: newId(), kind: "label", text: "Etiqueta", x: 0, y: 0, w: 200, h: 60 })}>+ Etiqueta</button>
+      <h3>{tr("Adornos", "Extras")}</h3>
+      <button onClick={() => onAdd({ id: newId(), kind: "label", text: tr("Etiqueta", "Label"), x: 0, y: 0, w: 200, h: 60 })}>{tr("+ Etiqueta", "+ Label")}</button>
 
       {page.widgets.some((w) => autoIcon(w) !== undefined) && (
-        <button onClick={() => onPage((p) => ({ ...p, widgets: p.widgets.map((w) => ({ ...w, ...autoIcon(w) })) }))}>Poner iconos a los botones</button>
+        <button onClick={() => onPage((p) => ({ ...p, widgets: p.widgets.map((w) => ({ ...w, ...autoIcon(w) })) }))}>{tr("Poner iconos a los botones", "Add icons to the buttons")}</button>
       )}
 
       <details>
-        <summary>Iconos</summary>
+        <summary>{tr("Iconos", "Icons")}</summary>
         <IconPicker onPick={(iconId) => onAdd({ id: newId(), kind: "icon", iconId, x: 0, y: 0, w: 96, h: 96 })} />
       </details>
 
       <details>
-        <summary>Imágenes</summary>
+        <summary>{tr("Imágenes", "Images")}</summary>
         <input
           ref={fileRef}
           type="file"
@@ -1090,7 +1074,7 @@ function AddPalette({
           }}
         />
         <button disabled={upload.isPending} onClick={() => fileRef.current?.click()}>
-          {upload.isPending ? "Subiendo…" : "Subir imagen"}
+          {upload.isPending ? tr("Subiendo…", "Uploading…") : tr("Subir imagen", "Upload image")}
         </button>
         {upload.error && <p className="error small">{String(upload.error)}</p>}
         <div className="asset-grid">
@@ -1107,41 +1091,33 @@ function AddPalette({
         </div>
       </details>
 
-      <h3>Colocar</h3>
-      <button disabled={straighten(page.widgets) === page.widgets} onClick={() => onEdit({ layout: { ...layout, pages: layout.pages.map((p) => (p.id === page.id ? { ...p, widgets: straighten(p.widgets) } : p)) }, pageIndex })}>
-        Enderezar la página
-      </button>
-      <p className="muted small">Pone en línea lo que está casi alineado e iguala tamaños y huecos. Al arrastrar, las cosas se pegan solas; con Alt, no. Las flechas del teclado mueven poco a poco.</p>
+      <h3>{tr("Colocar", "Arrange")}</h3>
+      <button disabled={straighten(page.widgets) === page.widgets} onClick={() => onEdit({ layout: { ...layout, pages: layout.pages.map((p) => (p.id === page.id ? { ...p, widgets: straighten(p.widgets) } : p)) }, pageIndex })}>{tr("Enderezar la página", "Straighten the page")}</button>
+      <p className="muted small">{tr("Pone en línea lo que está casi alineado e iguala tamaños y huecos. Al arrastrar, las cosas se pegan solas; con Alt, no. Las flechas del teclado mueven poco a poco.", "Lines up what is almost aligned and evens out sizes and gaps. When dragging, things snap by themselves; with Alt, they do not. The arrow keys move little by little.")}</p>
 
-      <h3>En la tablet</h3>
+      <h3>{tr("En la tablet", "On the tablet")}</h3>
       <label className="check">
         <input
           type="checkbox"
           checked={!page.fixed}
           onChange={(e) => onPage((p) => ({ ...p, fixed: e.target.checked ? undefined : true }))}
-        />
-        Ajustar los botones a cada pantalla
-      </label>
+        />{tr("Ajustar los botones a cada pantalla", "Fit the buttons to each screen")}</label>
       <p className="muted small">
         {page.fixed
-          ? "Se verá tal como lo dibujas, más grande o más pequeño."
+          ? tr("Se verá tal como lo dibujas, más grande o más pequeño.", "It will look just as you draw it, larger or smaller.")
           : isDrawnAsIs(page)
-            ? "Hay cosas unas encima de otras: mientras sea así, se verá tal como lo dibujas."
-            : "Se mantiene el orden, y lo que está junto sigue junto."}
+            ? tr("Hay cosas unas encima de otras: mientras sea así, se verá tal como lo dibujas.", "Some things overlap: while they do, it will look just as you draw it.")
+            : tr("Se mantiene el orden, y lo que está junto sigue junto.", "The order is kept, and what is together stays together.")}
       </p>
 
-      <h3>Página</h3>
-      <label>
-        Nombre
-        <input value={page.title} onChange={(e) => onPage((p) => ({ ...p, title: e.target.value }))} />
+      <h3>{tr("Página", "Page")}</h3>
+      <label>{tr("Nombre", "Name")}<input value={page.title} onChange={(e) => onPage((p) => ({ ...p, title: e.target.value }))} />
       </label>
       {layout.pages.length > 1 && (
-        <button onClick={() => onEdit({ layout: { ...layout, pages: layout.pages.filter((p) => p.id !== page.id) }, pageIndex: Math.max(0, pageIndex - 1) })}>
-          Borrar esta página
-        </button>
+        <button onClick={() => onEdit({ layout: { ...layout, pages: layout.pages.filter((p) => p.id !== page.id) }, pageIndex: Math.max(0, pageIndex - 1) })}>{tr("Borrar esta página", "Delete this page")}</button>
       )}
 
-      <h3>Fondo de página</h3>
+      <h3>{tr("Fondo de página", "Page background")}</h3>
       <div className="grid2">
         <label>
           Color
@@ -1151,11 +1127,9 @@ function AddPalette({
             onChange={(e) => onPage((p) => ({ ...p, background: { kind: "color", color: e.target.value } }))}
           />
         </label>
-        <button className="link" onClick={() => onPage((p) => ({ ...p, background: undefined }))}>quitar</button>
+        <button className="link" onClick={() => onPage((p) => ({ ...p, background: undefined }))}>{tr("quitar", "remove")}</button>
       </div>
-      <label className="stack">
-        Gradiente (CSS)
-        <input
+      <label className="stack">{tr("Gradiente (CSS)", "Gradient (CSS)")}<input
           placeholder="linear-gradient(...)"
           defaultValue={background?.kind === "gradient" ? background.css : ""}
           onBlur={(e) => e.target.value && onPage((p) => ({ ...p, background: { kind: "gradient", css: e.target.value } }))}
@@ -1166,7 +1140,7 @@ function AddPalette({
           {(assetList.data ?? []).map((a) => (
             <button
               key={a.id}
-              title={`fondo: ${a.name}`}
+              title={tr(`fondo: ${a.name}`, `background: ${a.name}`)}
               className={background?.kind === "image" && background.assetId === a.id ? "asset-btn active" : "asset-btn"}
               onClick={() => onPage((p) => ({ ...p, background: { kind: "image", assetId: a.id, fit: "cover" } }))}
             >
@@ -1230,42 +1204,42 @@ function DeviceEntry({
         </span>
         <span className="spacer" />
         {present ? (
-          <button className="link" onClick={() => onEdit({ layout: removeDevice(layout, { serverId: entry.serverId, deviceId: device.id }), pageIndex })}>quitar</button>
+          <button className="link" onClick={() => onEdit({ layout: removeDevice(layout, { serverId: entry.serverId, deviceId: device.id }), pageIndex })}>{tr("quitar", "remove")}</button>
         ) : (
-          <button className="primary" onClick={() => onEdit(addDevice(layout, pageIndex, entry))}>Añadir</button>
+          <button className="primary" onClick={() => onEdit(addDevice(layout, pageIndex, entry))}>{tr("Añadir", "Add")}</button>
         )}
       </div>
       {!present && (
         <details>
-          <summary className="small">Elegir solo algunas opciones</summary>
+          <summary className="small">{tr("Elegir solo algunas opciones", "Choose only some options")}</summary>
           <Chips controls={all} onPick={pick} onCarry={carry} />
         </details>
       )}
       {present && missing.length > 0 && (
         <>
           <p className="small">
-            {crosses.length > 0 && lacking === 1 ? "Falta la matriz, o parte de ella:" : lacking === 1 ? "Falta una opción:" : `Faltan ${lacking} opciones:`}{" "}
-            {missing.length > 1 && <button className="link" onClick={() => add(missing)}>añadir todas</button>}
+            {crosses.length > 0 && lacking === 1 ? tr("Falta la matriz, o parte de ella:", "The matrix, or part of it, is missing:") : lacking === 1 ? tr("Falta una opción:", "One option is missing:") : tr(`Faltan ${lacking} opciones:`, `${lacking} options are missing:`)}{" "}
+            {missing.length > 1 && <button className="link" onClick={() => add(missing)}>{tr("añadir todas", "add all")}</button>}
           </p>
           <Chips controls={missing} onPick={pick} onCarry={carry} />
         </>
       )}
-      {present && missing.length === 0 && !hasLooseCrosses(layout, entry) && <p className="small ok">✓ Está entero</p>}
+      {present && missing.length === 0 && !hasLooseCrosses(layout, entry) && <p className="small ok">{tr("✓ Está entero", "✓ Complete")}</p>}
       {hasLooseCrosses(layout, entry) && (
         <p className="small">
-          {hasLooseCovers(layout, entry) ? "Tapar la imagen está en botones sueltos." : "Está con un botón por cada cruce."}{" "}
-          <button className="link" onClick={() => onEdit(toMatrix(layout, entry))}>{hasLooseCovers(layout, entry) ? "Meterlos en la matriz" : "Ponerla como una matriz"}</button>
+          {hasLooseCovers(layout, entry) ? tr("Tapar la imagen está en botones sueltos.", "Blanking the picture is in separate buttons.") : tr("Está con un botón por cada cruce.", "It has one button for each crosspoint.")}{" "}
+          <button className="link" onClick={() => onEdit(toMatrix(layout, entry))}>{hasLooseCovers(layout, entry) ? tr("Meterlos en la matriz", "Put them in the matrix") : tr("Ponerla como una matriz", "Turn it into a matrix")}</button>
         </p>
       )}
       {renamed > 0 && (
         <p className="small">
-          {renamed === 1 ? "Un botón se llama" : `${renamed} botones se llaman`} distinto que en el equipo.{" "}
-          <button className="link" onClick={() => onEdit({ layout: applyNames(layout, entry), pageIndex })}>poner sus nombres</button>
+          {renamed === 1 ? tr("Un botón se llama", "One button has") : tr(`${renamed} botones se llaman`, `${renamed} buttons have`)}{tr(" distinto que en el equipo.", " a different name than on the device.")}{" "}
+          <button className="link" onClick={() => onEdit({ layout: applyNames(layout, entry), pageIndex })}>{tr("poner sus nombres", "use the device's names")}</button>
         </p>
       )}
       {present && placed.length > 0 && (
         <details>
-          <summary className="small">Poner otra vez una opción</summary>
+          <summary className="small">{tr("Poner otra vez una opción", "Add an option again")}</summary>
           <Chips controls={placed} onPick={pick} onCarry={carry} />
         </details>
       )}
@@ -1282,11 +1256,11 @@ function Chips({ controls, onPick, onCarry }: { controls: DeviceControl[]; onPic
   const crosses = matrixControls(controls);
   return (
     <div className="chips">
-      <p className="muted small">Arrástrala a su sitio, o tócala y se coloca sola en esta página.</p>
+      <p className="muted small">{tr("Arrástrala a su sitio, o tócala y se coloca sola en esta página.", "Drag it into place, or tap it and it places itself on this page.")}</p>
       {controls.filter((c) => !crosses.includes(c)).map(chip)}
       {crosses.length > 0 && (
         <details>
-          <summary className="small">Un botón para un solo cruce</summary>
+          <summary className="small">{tr("Un botón para un solo cruce", "A button for a single crosspoint")}</summary>
           <div className="chips">{crosses.map(chip)}</div>
         </details>
       )}
@@ -1298,7 +1272,7 @@ const deviceKey = (e: RoomDevice) => `${e.serverId} ${e.device.id}`;
 
 /** Las cargas DALI no tienen red propia: hablan por su pasarela. No mostrar ":0". */
 function describeAddress(device: DeviceView): string {
-  if (device.id === MACROS) return "de la sala";
+  if (device.id === MACROS) return tr("de la sala", "of the room");
   if (device.host === "" || device.port === 0) return device.driver;
   return `${device.host}:${device.port}`;
 }

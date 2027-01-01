@@ -1,22 +1,22 @@
 {{define "content"}}
-<p><a href="/ui/devices" class="back">← Equipos</a></p>
-<h1>{{if .IsNew}}Nuevo equipo{{else}}Editar {{.Form.ID}}{{end}}</h1>
+<p><a href="/ui/devices" class="back">{{if en}}← Devices{{else}}← Equipos{{end}}</a></p>
+<h1>{{if .IsNew}}{{if en}}New device{{else}}Nuevo equipo{{end}}{{else}}{{if en}}Edit {{.Form.ID}}{{else}}Editar {{.Form.ID}}{{end}}{{end}}</h1>
 
-{{if .Error}}<div class="err banner">✗ {{.Error}}</div>{{end}}
+{{if .Error}}<div class="err banner">✗ {{m .Error}}</div>{{end}}
 
 <form method="post" action="{{.Action}}" class="card form">
-  <label>Nombre
+  {{if en}}<label>Name{{else}}<label>Nombre{{end}}
     <input name="id" value="{{.Form.ID}}" {{if not .IsNew}}readonly{{end}} required
-           placeholder="p.ej. proyector-sala1">
+           placeholder="{{if en}}e.g. projector-room1{{else}}p.ej. proyector-sala1{{end}}">
   </label>
 
   <!-- Atajo: elegir un producto del catálogo fija el driver y prerellena campos -->
   <fieldset class="catalog-picker">
-    <legend>Producto <span class="muted">(rellena lo demás; si no está, elige el driver a mano)</span></legend>
-    <label>Tipo de equipo
+    <legend>{{if en}}Product <span class="muted">(fills in the rest; if it is not listed, choose the driver by hand)</span>{{else}}Producto <span class="muted">(rellena lo demás; si no está, elige el driver a mano)</span>{{end}}</legend>
+    <label>{{if en}}Device type{{else}}Tipo de equipo{{end}}
       <select name="category" hx-get="/ui/catalog/brands" hx-target="#cat-brand" hx-swap="innerHTML" hx-trigger="change">
-        <option value="__generico__" selected>Genérico (elegir driver a mano)</option>
-        {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        <option value="__generico__" selected>{{if en}}Generic (choose the driver by hand){{else}}Genérico (elegir driver a mano){{end}}</option>
+        {{range .Categories}}<option value="{{.ID}}">{{m .Label}}</option>{{end}}
       </select>
     </label>
     <div id="cat-brand"></div>
@@ -34,12 +34,12 @@
     <label>Host
       <input name="host" value="{{.Form.Network.Host}}" placeholder="192.168.1.50">
     </label>
-    <label>Puerto
+    {{if en}}<label>Port{{else}}<label>Puerto{{end}}
       <input id="port" name="port" type="number" min="1" max="65535" value="{{if .Form.Network.Port}}{{.Form.Network.Port}}{{end}}">
     </label>
   </div>
   <div class="row">
-    <label id="transport-field">Transporte
+    <label id="transport-field">{{if en}}Transport{{else}}Transporte{{end}}
       <select id="transport" name="transport">
         <option value="tcp" {{if eq .Form.Network.Transport "tcp"}}selected{{end}}>tcp</option>
         <option value="udp" {{if eq .Form.Network.Transport "udp"}}selected{{end}}>udp</option>
@@ -52,30 +52,30 @@
          así que no se edita a mano; lo fija el catálogo al elegir modelo (cat-apply)
          y este campo lo conserva al editar el equipo. -->
     <input type="hidden" id="persistent" name="persistent" value="{{if .Form.Network.Persistent}}1{{end}}">
-    <label id="password-field">Contraseña del equipo
-      <input name="password" type="password" autocomplete="off" placeholder="{{if .Form.Network.Password}}guardada: déjalo en blanco{{else}}solo si la pide{{end}}">
+    <label id="password-field">{{if en}}Device password{{else}}Contraseña del equipo{{end}}
+      <input name="password" type="password" autocomplete="off" placeholder="{{if .Form.Network.Password}}{{if en}}saved: leave it blank{{else}}guardada: déjalo en blanco{{end}}{{else}}{{if en}}only if it asks for one{{else}}solo si la pide{{end}}{{end}}">
     </label>
     <!-- Id de display: solo los drivers que direccionan el equipo además de por
          host/puerto (Philips SICP, Samsung MDC). -->
-    <label id="monitor-id-field" hidden>Id de display
+    <label id="monitor-id-field" hidden>{{if en}}Display ID{{else}}Id de display{{end}}
       <input name="monitor_id" type="number" min="0" max="255"
              value="{{if .Form.Network.MonitorID}}{{.Form.Network.MonitorID}}{{end}}"
-             placeholder="0 = por defecto">
-      <span class="muted">Dirección del equipo (0–255). Vacío = el valor por
-        defecto del driver: 1 en Philips y LG, broadcast (254) en Samsung MDC.</span>
+             placeholder="{{if en}}0 = default{{else}}0 = por defecto{{end}}">
+      <span class="muted">{{if en}}Device address (0–255). Blank = the driver's default: 1 on Philips and LG, broadcast (254) on Samsung MDC.{{else}}Dirección del equipo (0–255). Vacío = el valor por
+        defecto del driver: 1 en Philips y LG, broadcast (254) en Samsung MDC.{{end}}</span>
     </label>
   </div>
 
   <!-- Equipo serie (RS-232): visible solo con un driver serie -->
   <fieldset id="serial-fields" hidden>
-    <legend>Puerto serie (RS-232)</legend>
+    <legend>{{if en}}Serial port (RS-232){{else}}Puerto serie (RS-232){{end}}</legend>
     <div class="row">
-      <label>Puerto
+      {{if en}}<label>Port{{else}}<label>Puerto{{end}}
         <select id="serial_port" name="serial_port" data-current="{{.Form.Network.SerialPort}}">
           {{if .Form.Network.SerialPort}}<option value="{{.Form.Network.SerialPort}}" selected>{{.Form.Network.SerialPort}}</option>{{end}}
         </select>
       </label>
-      <label>Baudios
+      {{if en}}<label>Baud rate{{else}}<label>Baudios{{end}}
         <input name="baud" type="number" min="1" value="{{if .Form.Network.Baud}}{{.Form.Network.Baud}}{{end}}" placeholder="9600">
       </label>
     </div>
@@ -89,7 +89,7 @@
           <option value="5" {{if eq $db 5}}selected{{end}}>5</option>
         </select>
       </label>
-      <label>Paridad
+      {{if en}}<label>Parity{{else}}<label>Paridad{{end}}
         <select name="parity">
           {{$p := .Form.Network.Parity}}
           <option value="none" {{if or (eq $p "none") (eq $p "")}}selected{{end}}>none</option>
@@ -109,32 +109,32 @@
 
   <!-- Carga DALI: visible solo con el driver dali-load -->
   <fieldset id="dali-fields" hidden>
-    <legend>Carga DALI</legend>
-    <label>Pasarela
+    {{if en}}<legend>DALI load{{else}}<legend>Carga DALI{{end}}</legend>
+    {{if en}}<label>Gateway{{else}}<label>Pasarela{{end}}
       <select name="gateway" id="gateway">
         {{range .Gateways}}<option value="{{.}}" {{if eq . $.Form.Gateway}}selected{{end}}>{{.}}</option>{{end}}
       </select>
     </label>
     <div class="row">
-      <label>Direccionamiento
+      {{if en}}<label>Addressing{{else}}<label>Direccionamiento{{end}}
         <select name="dali_mode" id="dali_mode">
-          <option value="address" {{if eq .DaliMode "address"}}selected{{end}}>Dirección corta (0–63)</option>
-          <option value="group" {{if eq .DaliMode "group"}}selected{{end}}>Grupo (0–15)</option>
-          <option value="broadcast" {{if eq .DaliMode "broadcast"}}selected{{end}}>Broadcast (todo el bus)</option>
+          <option value="address" {{if eq .DaliMode "address"}}selected{{end}}>{{if en}}Short address (0–63){{else}}Dirección corta (0–63){{end}}</option>
+          <option value="group" {{if eq .DaliMode "group"}}selected{{end}}>{{if en}}Group (0–15){{else}}Grupo (0–15){{end}}</option>
+          <option value="broadcast" {{if eq .DaliMode "broadcast"}}selected{{end}}>{{if en}}Broadcast (the whole bus){{else}}Broadcast (todo el bus){{end}}</option>
         </select>
       </label>
-      <label id="dali_value_wrap">Valor
+      <label id="dali_value_wrap">{{if en}}Value{{else}}Valor{{end}}
         <input name="dali_value" id="dali_value" type="number" min="0" max="63" value="{{.DaliValue}}">
       </label>
     </div>
-    <p class="muted">Comandos DALI: el valor es un verbo — <code>off</code>, <code>max</code>,
+    <p class="muted">{{if en}}DALI commands: the value is a verb — <code>off</code>, <code>max</code>, <code>level [0-254]</code> or <code>scene [0-15]</code>. With <code>level</code> and no number, the level comes in the <code>value</code> parameter.{{else}}Comandos DALI: el valor es un verbo — <code>off</code>, <code>max</code>,
       <code>level [0-254]</code> o <code>scene [0-15]</code>. Con <code>level</code> sin número,
-      el nivel llega en el parámetro <code>value</code>.</p>
+      el nivel llega en el parámetro <code>value</code>.{{end}}</p>
     <div id="dali-catalog" class="catalog">
       <button type="button" class="chip" data-name="on" data-value="max">on → max</button>
       <button type="button" class="chip" data-name="off" data-value="off">off → off</button>
       <button type="button" class="chip" data-name="dim" data-value="level">dim → level</button>
-      <button type="button" class="chip" data-name="escena1" data-value="scene 1">escena1 → scene 1</button>
+      <button type="button" class="chip" data-name="{{if en}}scene1{{else}}escena1{{end}}" data-value="scene 1">{{if en}}scene1{{else}}escena1{{end}} → scene 1</button>
     </div>
   </fieldset>
 
@@ -142,14 +142,14 @@
   <div id="catalog" class="catalog">{{template "driver-catalog" .InitialCatalog}}</div>
 
   <details id="commands-box" open>
-  <summary>Comandos escritos a mano</summary>
-  <label>Comandos <span class="muted">(una línea por comando: <code>nombre: texto</code>, o solo <code>texto</code> para enviarlo tal cual; usa \r o \n)</span></label>
+  <summary>{{if en}}Commands written by hand{{else}}Comandos escritos a mano{{end}}</summary>
+  <label>{{if en}}Commands <span class="muted">(one per line: <code>name: text</code>, or just <code>text</code> to send it as it is; use \r or \n)</span>{{else}}Comandos <span class="muted">(una línea por comando: <code>nombre: texto</code>, o solo <code>texto</code> para enviarlo tal cual; usa \r o \n)</span>{{end}}</label>
   <textarea id="commands" name="commands" rows="6" placeholder="power_on: PWR ON\r">{{.CommandsText}}</textarea>
   </details>
 
   <div class="btns">
-    <button type="submit">{{if .IsNew}}Crear equipo{{else}}Guardar cambios{{end}}</button>
-    <a href="/ui/devices" class="btn-secondary">Cancelar</a>
+    <button type="submit">{{if .IsNew}}{{if en}}Create device{{else}}Crear equipo{{end}}{{else}}{{if en}}Save changes{{else}}Guardar cambios{{end}}{{end}}</button>
+    <a href="/ui/devices" class="btn-secondary">{{if en}}Cancel{{else}}Cancelar{{end}}</a>
   </div>
 </form>
 
@@ -259,7 +259,7 @@
   function count(el) {
     var d = el.closest('details');
     var n = d && d.querySelectorAll('[name=point]:checked').length;
-    if (d) d.querySelector('[data-count]').textContent = n ? n + ' marcados' : '';
+    if (d) d.querySelector('[data-count]').textContent = n ? n + {{if en}}' ticked'{{else}}' marcados'{{end}} : '';
   }
 
   // Al pulsar un chip de comando (driver-catalog o verbos DALI), lo añade al textarea.

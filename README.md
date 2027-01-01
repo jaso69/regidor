@@ -15,7 +15,8 @@ any browser. Free and open source, GPL-3.0.
 
 - **Download:** `.deb` for Ubuntu and `.rpm` for Fedora, in [Releases](https://github.com/jaso69/regidor/releases/latest).
 - **More information and screenshots:** [studioav-os.com/en/regidor](https://studioav-os.com/en/regidor/)
-- **Language:** the interface, the manual and the rest of this README are in Spanish only for now.
+- **Language:** English and Spanish. It follows the language of the computer or the tablet, and the button at the top right
+  changes it. The rest of this README is in Spanish only.
 - **Status:** in development. It has not yet been tested with the devices of a real room.
 
 Part of [StudioAV-OS](https://studioav-os.com/en/), a Linux distribution for auditoriums and control rooms. Issues in English are welcome.

@@ -1,18 +1,18 @@
 {{define "content"}}
 <div class="head-row">
-  <h1>Pasarelas</h1>
-  <a href="/ui/gateways/new" class="btn-link">+ Nueva pasarela</a>
+  {{if en}}<h1>Gateways</h1>{{else}}<h1>Pasarelas</h1>{{end}}
+  <a href="/ui/gateways/new" class="btn-link">{{if en}}+ New gateway{{else}}+ Nueva pasarela{{end}}</a>
 </div>
 <p class="muted">
-  Pasarelas compartidas (p. ej. TCP↔DALI): dan acceso a un bus con muchas cargas.
+  {{if en}}Shared gateways (e.g. TCP↔DALI): they give access to a bus with many loads. The loads (fixtures, groups) are added as <a href="/ui/devices">devices</a> that refer to a gateway. {{len .Gateways}} gateway(s) set up.{{else}}Pasarelas compartidas (p. ej. TCP↔DALI): dan acceso a un bus con muchas cargas.
   Las cargas (luminarias, grupos) se dan de alta como <a href="/ui/devices">equipos</a>
-  que referencian una pasarela. {{len .Gateways}} pasarela(s) configurada(s).
+  que referencian una pasarela. {{len .Gateways}} pasarela(s) configurada(s).{{end}}
 </p>
 
 {{if .Gateways}}
 <table class="grid">
   <thead>
-    <tr><th>ID</th><th>Driver</th><th>Red</th><th></th></tr>
+    <tr><th>ID</th><th>Driver</th><th>{{if en}}Network{{else}}Red{{end}}</th><th></th></tr>
   </thead>
   <tbody>
     {{range .Gateways}}
@@ -21,11 +21,11 @@
       <td><code>{{.Driver}}</code></td>
       <td class="muted">{{.Host}}:{{.Port}}</td>
       <td class="actions">
-        <a href="/ui/gateways/{{.ID}}/edit" class="btn-secondary">Editar</a>
+        <a href="/ui/gateways/{{.ID}}/edit" class="btn-secondary">{{if en}}Edit{{else}}Editar{{end}}</a>
         <form method="post" action="/ui/gateways/{{.ID}}/delete"
-              data-confirm="Se borrará la pasarela {{.ID}}. Fallará si alguna carga DALI la está usando."
-              data-confirm-ok="Borrar">
-          <button type="submit" class="btn-danger">Borrar</button>
+              data-confirm="{{if en}}The gateway {{.ID}} will be deleted. It will fail if a DALI load is using it.{{else}}Se borrará la pasarela {{.ID}}. Fallará si alguna carga DALI la está usando.{{end}}"
+              {{if en}}data-confirm-ok="Delete"{{else}}data-confirm-ok="Borrar"{{end}}>
+          <button type="submit" class="btn-danger">{{if en}}Delete{{else}}Borrar{{end}}</button>
         </form>
       </td>
     </tr>
@@ -33,6 +33,6 @@
   </tbody>
 </table>
 {{else}}
-<p class="muted">No hay pasarelas. Crea una para integrar un bus DALI.</p>
+<p class="muted">{{if en}}There are no gateways. Create one to integrate a DALI bus.{{else}}No hay pasarelas. Crea una para integrar un bus DALI.{{end}}</p>
 {{end}}
 {{end}}

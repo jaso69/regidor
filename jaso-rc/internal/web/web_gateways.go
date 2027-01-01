@@ -10,6 +10,8 @@ import (
 
 	"jaso-rc/internal/config"
 	"jaso-rc/internal/drivers/dali"
+
+	"regidor-idioma"
 )
 
 // gatewayView es la representación de una pasarela para las plantillas.
@@ -116,7 +118,7 @@ func (s *Server) deleteGateway(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.applyGateways(r, next); err != nil {
 		// Típicamente: una carga DALI aún referencia esta pasarela.
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, idioma.Para(w, err.Error()), http.StatusBadRequest)
 		return
 	}
 	http.Redirect(w, r, "/ui/gateways", http.StatusSeeOther)

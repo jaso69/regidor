@@ -1,21 +1,21 @@
 {{define "content"}}
 {{$f := .Form}}
-<p><a href="/ui/catalog" class="back">← Catálogo</a></p>
+<p><a href="/ui/catalog" class="back">{{if en}}← Catalog{{else}}← Catálogo{{end}}</a></p>
 <h1>
-  {{if .IsNew}}Nueva {{else}}Editar {{end}}
-  {{if eq $f.Kind "category"}}categoría{{else if eq $f.Kind "brand"}}marca{{else}}modelo{{end}}
+  {{if en}}{{if .IsNew}}New {{else}}Edit {{end}}{{else}}{{if .IsNew}}Nueva {{else}}Editar {{end}}{{end}}
+  {{if eq $f.Kind "category"}}{{if en}}category{{else}}categoría{{end}}{{else if eq $f.Kind "brand"}}{{if en}}brand{{else}}marca{{end}}{{else}}{{if en}}model{{else}}modelo{{end}}{{end}}
 </h1>
 
-{{if $f.Error}}<div class="err banner">✗ {{$f.Error}}</div>{{end}}
+{{if $f.Error}}<div class="err banner">✗ {{m $f.Error}}</div>{{end}}
 
 <form method="post" action="{{$f.Action}}" class="card form">
   <label>ID
     <input name="id" value="{{$f.ID}}" required
-           placeholder="{{if eq $f.Kind "category"}}p.ej. proyector{{else if eq $f.Kind "brand"}}p.ej. nec{{else}}p.ej. np-pa653u{{end}}">
+           placeholder="{{if eq $f.Kind "category"}}{{if en}}e.g. projector{{else}}p.ej. proyector{{end}}{{else if eq $f.Kind "brand"}}{{if en}}e.g. nec{{else}}p.ej. nec{{end}}{{else}}{{if en}}e.g. np-pa653u{{else}}p.ej. np-pa653u{{end}}{{end}}">
   </label>
-  <label>Nombre
+  {{if en}}<label>Name{{else}}<label>Nombre{{end}}
     <input name="label" value="{{$f.Label}}" required
-           placeholder="{{if eq $f.Kind "category"}}Proyector{{else if eq $f.Kind "brand"}}NEC{{else}}NP-PA653U{{end}}">
+           placeholder="{{if eq $f.Kind "category"}}{{if en}}Projector{{else}}Proyector{{end}}{{else if eq $f.Kind "brand"}}NEC{{else}}NP-PA653U{{end}}">
   </label>
 
   {{if eq $f.Kind "model"}}
@@ -28,10 +28,10 @@
   </div>
 
   <div class="row">
-    <label>Puerto
+    {{if en}}<label>Port{{else}}<label>Puerto{{end}}
       <input name="port" type="number" min="1" max="65535" value="{{if $f.Port}}{{$f.Port}}{{end}}" required>
     </label>
-    <label>Transporte
+    {{if en}}<label>Transport{{else}}<label>Transporte{{end}}
       <select name="transport">
         <option value="tcp" {{if eq $f.Transport "tcp"}}selected{{end}}>tcp</option>
         <option value="udp" {{if eq $f.Transport "udp"}}selected{{end}}>udp</option>
@@ -39,14 +39,14 @@
     </label>
   </div>
 
-  <label>Comandos por defecto <span class="muted">(una línea por comando: <code>nombre: texto a enviar</code>; usa \r o \n)</span></label>
+  <label>{{if en}}Default commands <span class="muted">(one per line: <code>name: text to send</code>; use \r or \n)</span>{{else}}Comandos por defecto <span class="muted">(una línea por comando: <code>nombre: texto a enviar</code>; usa \r o \n)</span>{{end}}</label>
   <div id="catalog" class="catalog"></div>
   <textarea id="commands" name="commands" rows="6" placeholder="power_on: POWR 1">{{$f.CommandsText}}</textarea>
   {{end}}
 
   <div class="btns">
-    <button type="submit">{{if .IsNew}}Crear{{else}}Guardar cambios{{end}}</button>
-    <a href="/ui/catalog" class="btn-secondary">Cancelar</a>
+    <button type="submit">{{if .IsNew}}{{if en}}Create{{else}}Crear{{end}}{{else}}{{if en}}Save changes{{else}}Guardar cambios{{end}}{{end}}</button>
+    <a href="/ui/catalog" class="btn-secondary">{{if en}}Cancel{{else}}Cancelar{{end}}</a>
   </div>
 </form>
 

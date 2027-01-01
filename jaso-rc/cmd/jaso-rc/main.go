@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -28,6 +29,8 @@ import (
 	"jaso-rc/internal/core"
 	"jaso-rc/internal/httpsec"
 	"jaso-rc/internal/web"
+
+	"regidor-idioma"
 
 	// Registro de drivers disponibles (import por efecto init()).
 	_ "jaso-rc/internal/drivers/camaras" // cámaras Canon (XC) y AVer (VISCA sobre IP)
@@ -60,25 +63,26 @@ func main() {
 	genCert := flag.String("gen-cert", "", "genera un certificado TLS autofirmado para los nombres/IPs dados (separados por comas) y sale")
 	certOut := flag.String("cert-out", "configs/tls-cert.pem", "dónde escribir el certificado de -gen-cert")
 	keyOut := flag.String("key-out", "configs/tls-key.pem", "dónde escribir la clave de -gen-cert")
+	flag.VisitAll(func(f *flag.Flag) { f.Usage = idioma.Sistema(f.Usage) })
 	flag.Parse()
 
 	if *genToken != "" {
 		if err := printNewToken(*genToken); err != nil {
-			fmt.Fprintln(os.Stderr, "generando token:", err)
+			fmt.Fprintln(os.Stderr, idioma.Sistema("generando token:"), err)
 			os.Exit(1)
 		}
 		return
 	}
 	if *genPassword {
 		if err := printNewPassword(); err != nil {
-			fmt.Fprintln(os.Stderr, "generando contraseña:", err)
+			fmt.Fprintln(os.Stderr, idioma.Sistema("generando contraseña:"), err)
 			os.Exit(1)
 		}
 		return
 	}
 	if *genCert != "" {
 		if err := printNewCert(*genCert, *certOut, *keyOut); err != nil {
-			fmt.Fprintln(os.Stderr, "generando certificado:", err)
+			fmt.Fprintln(os.Stderr, idioma.Sistema("generando certificado:"), err)
 			os.Exit(1)
 		}
 		return
@@ -206,7 +210,7 @@ func run(systemPath, devicesPath, catalogPath, catalogBase, gatewaysPath, macros
 		// El log va por fuera de la lista blanca para que un origen rechazado deje
 		// también su línea "http ... status=403": la traza de auditoría debe ver
 		// los intentos, no solo los aciertos.
-		Handler:           logRequests(log, httpsec.RestrictIPs(nets, log, mux)),
+		Handler:           logRequests(log, httpsec.RestrictIPs(nets, log, idioma.Con(mux))),
 		ReadHeaderTimeout: 5 * time.Second,
 		// TLS 1.2 es el mínimo: por debajo solo hay suites que ya no se consideran
 		// seguras. El resto de la configuración (curvas, suites, preferencia de
@@ -298,13 +302,13 @@ func printNewToken(name string) error {
 		return err
 	}
 	tok := base64.RawURLEncoding.EncodeToString(buf)
-	fmt.Printf("Token para %q (cópialo ahora, no se puede recuperar):\n\n  %s\n\n", name, tok)
-	fmt.Printf("Añádelo a system.yaml bajo system.api.tokens:\n\n")
+	fmt.Printf(idioma.Sistema("Token para %q (cópialo ahora, no se puede recuperar):\n\n  %s\n\n"), name, tok)
+	fmt.Print(idioma.Sistema("Añádelo a system.yaml bajo system.api.tokens:\n\n"))
 	fmt.Printf("  - name: %q\n    sha256: %q\n", name, httpsec.Sum(tok))
-	fmt.Printf("    # readonly: true   # descomenta si solo debe consultar, no ejecutar comandos\n\n")
-	fmt.Printf("Uso desde un cliente:\n")
-	fmt.Printf("  curl -H 'Authorization: Bearer %s' http://HOST:PUERTO/api/devices\n", tok)
-	fmt.Printf("  o, en paneles que solo abren una URL:  http://HOST:PUERTO/api/devices?token=%s\n", tok)
+	fmt.Print(idioma.Sistema("    # readonly: true   # descomenta si solo debe consultar, no ejecutar comandos\n\n"))
+	fmt.Print(idioma.Sistema("Uso desde un cliente:\n"))
+	fmt.Printf(idioma.Sistema("  curl -H 'Authorization: Bearer %s' http://HOST:PUERTO/api/devices\n"), tok)
+	fmt.Printf(idioma.Sistema("  o, en paneles que solo abren una URL:  http://HOST:PUERTO/api/devices?token=%s\n"), tok)
 	return nil
 }
 
@@ -336,12 +340,12 @@ func printNewCert(hosts, certPath, keyPath string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Certificado autofirmado escrito:\n\n  %s\n  %s  (permisos 0600)\n\n", certPath, keyPath)
-	fmt.Printf("Huella SHA-256 (compárala en el navegador al aceptar el aviso):\n\n  %s\n\n", fp)
-	fmt.Printf("Añade esto a system.yaml bajo system.http:\n\n")
+	fmt.Printf(idioma.Sistema("Certificado autofirmado escrito:\n\n  %s\n  %s  (permisos 0600)\n\n"), certPath, keyPath)
+	fmt.Printf(idioma.Sistema("Huella SHA-256 (compárala en el navegador al aceptar el aviso):\n\n  %s\n\n"), fp)
+	fmt.Print(idioma.Sistema("Añade esto a system.yaml bajo system.http:\n\n"))
 	fmt.Printf("    tls:\n      cert_file: %q\n      key_file: %q\n\n", certPath, keyPath)
-	fmt.Printf("A partir de ahí el binario sirve HTTPS y no abre ningún puerto en claro:\n")
-	fmt.Printf("actualiza los paneles y los enlaces a https://\n")
+	fmt.Print(idioma.Sistema("A partir de ahí el binario sirve HTTPS y no abre ningún puerto en claro:\n"))
+	fmt.Print(idioma.Sistema("actualiza los paneles y los enlaces a https://\n"))
 	return nil
 }
 
@@ -357,20 +361,20 @@ func printNewPassword() error {
 	// evita quedarse con una errata.
 	var pw string
 	if term.IsTerminal(fd) {
-		fmt.Fprint(os.Stderr, "Contraseña de administrador: ")
+		fmt.Fprint(os.Stderr, idioma.Sistema("Contraseña de administrador: "))
 		primera, err := term.ReadPassword(fd)
 		fmt.Fprintln(os.Stderr)
 		if err != nil {
 			return err
 		}
-		fmt.Fprint(os.Stderr, "Repítela: ")
+		fmt.Fprint(os.Stderr, idioma.Sistema("Repítela: "))
 		segunda, err := term.ReadPassword(fd)
 		fmt.Fprintln(os.Stderr)
 		if err != nil {
 			return err
 		}
 		if subtle.ConstantTimeCompare(primera, segunda) != 1 {
-			return fmt.Errorf("las contraseñas no coinciden")
+			return errors.New(idioma.Sistema("las contraseñas no coinciden"))
 		}
 		pw = string(primera)
 	} else {
@@ -382,16 +386,16 @@ func printNewPassword() error {
 	}
 
 	if len(pw) < 8 {
-		return fmt.Errorf("usa al menos 8 caracteres")
+		return errors.New(idioma.Sistema("usa al menos 8 caracteres"))
 	}
 
 	hash, err := httpsec.HashPassword(pw)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\nAñade esto a system.yaml bajo system.ui:\n\n")
+	fmt.Print(idioma.Sistema("\nAñade esto a system.yaml bajo system.ui:\n\n"))
 	fmt.Printf("  ui:\n    password_hash: %q\n", hash)
-	fmt.Printf("    # session_ttl: \"12h\"   # opcional; lo que dura la sesión desde el login\n")
+	fmt.Print(idioma.Sistema("    # session_ttl: \"12h\"   # opcional; lo que dura la sesión desde el login\n"))
 	return nil
 }
 

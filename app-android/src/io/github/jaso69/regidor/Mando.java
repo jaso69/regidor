@@ -37,6 +37,8 @@ import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -104,6 +106,11 @@ public class Mando extends Activity {
         else cargar(null);
     }
 
+    /** Español para quien tiene la tablet en español o en otra lengua de España; para los demás, inglés. Como la página. */
+    private static String tr(String es, String en) {
+        return Arrays.asList("es", "ca", "gl", "eu", "ast", "an").contains(Locale.getDefault().getLanguage()) ? es : en;
+    }
+
     private String direccion() {
         return ajustes.getString("direccion", null);
     }
@@ -122,9 +129,10 @@ public class Mando extends Activity {
             return true;
         }
         new AlertDialog.Builder(this)
-                .setMessage("Esta tablet está conectada a " + direccion() + ". ¿Cambiarla a " + dir + "?")
-                .setPositiveButton("Cambiar", (d, n) -> conectar(dir, codigo))
-                .setNegativeButton("Cancelar", null)
+                .setMessage(tr("Esta tablet está conectada a " + direccion() + ". ¿Cambiarla a " + dir + "?",
+                        "This tablet is connected to " + direccion() + ". Change it to " + dir + "?"))
+                .setPositiveButton(tr("Cambiar", "Change"), (d, n) -> conectar(dir, codigo))
+                .setNegativeButton(tr("Cancelar", "Cancel"), null)
                 .show();
         return false;
     }
@@ -231,8 +239,8 @@ public class Mando extends Activity {
             public boolean onJsConfirm(WebView v, String url, String texto, JsResult r) {
                 new AlertDialog.Builder(Mando.this)
                         .setMessage(texto)
-                        .setPositiveButton("Sí", (d, n) -> r.confirm())
-                        .setNegativeButton("Cancelar", (d, n) -> r.cancel())
+                        .setPositiveButton(tr("Sí", "Yes"), (d, n) -> r.confirm())
+                        .setNegativeButton(tr("Cancelar", "Cancel"), (d, n) -> r.cancel())
                         .setOnCancelListener(d -> r.cancel())
                         .show();
                 return true;
@@ -257,16 +265,16 @@ public class Mando extends Activity {
         reloj.postDelayed(reintento, REINTENTO_MS);
         // Reintenta solo: no se redibuja en cada intento, que parpadearía.
         if (aviso != null && "sin-respuesta".equals(aviso.getTag())) return;
-        LinearLayout c = caja("No se encuentra el equipo de la sala",
-                "Tiene que estar encendido, y la tablet en su misma red. Se conectará sola en cuanto responda.\n\n" + direccion());
-        c.addView(boton("Cambiar de sala", () -> pedirDireccion(direccion())));
+        LinearLayout c = caja(tr("No se encuentra el equipo de la sala", "The room computer cannot be found"),
+                tr("Tiene que estar encendido, y la tablet en su misma red. Se conectará sola en cuanto responda.\n\n", "It must be on, and the tablet on the same network. It will connect by itself as soon as it responds.\n\n") + direccion());
+        c.addView(boton(tr("Cambiar de sala", "Change room"), () -> pedirDireccion(direccion())));
         ponerAviso(c, "sin-respuesta");
     }
 
     private void pedirDireccion(String actual) {
         reloj.removeCallbacks(reintento);
-        LinearLayout c = caja("Conectar esta tablet",
-                "En el equipo de la sala, abre Regidor y entra en Tablets. Apunta con la cámara de esta tablet al código que sale y elige «Abrir en la aplicación».\n\n¿No tiene cámara? Escribe la dirección que aparece junto al código:");
+        LinearLayout c = caja(tr("Conectar esta tablet", "Connect this tablet"),
+                tr("En el equipo de la sala, abre Regidor y entra en Tablets. Apunta con la cámara de esta tablet al código que sale y elige «Abrir en la aplicación».\n\n¿No tiene cámara? Escribe la dirección que aparece junto al código:", "On the room computer, open Regidor and go to Tablets. Point this tablet's camera at the code shown and choose “Open in the app”.\n\nNo camera? Type the address shown next to the code:"));
         EditText e = new EditText(this);
         e.setHint("192.168.1.20");
         e.setText(actual == null ? "" : actual);
@@ -277,7 +285,7 @@ public class Mando extends Activity {
             // Se copia tal cual de la pantalla: con http:// o con /p detrás también vale.
             String d = e.getText().toString().trim().replaceFirst("(?i)^http://", "").replaceFirst("/.*$", "");
             if (!DIRECCION.matcher(d).matches()) {
-                e.setError("Es como 192.168.1.20");
+                e.setError(tr("Es como 192.168.1.20", "It looks like 192.168.1.20"));
                 return;
             }
             ajustes.edit().putString("direccion", d).apply();
@@ -290,8 +298,8 @@ public class Mando extends Activity {
             return true;
         });
         c.addView(e, new LinearLayout.LayoutParams(-1, -2));
-        c.addView(boton("Seguir", seguir));
-        c.addView(boton("Probar sin equipo", () -> {
+        c.addView(boton(tr("Seguir", "Continue"), seguir));
+        c.addView(boton(tr("Probar sin equipo", "Try without a computer"), () -> {
             getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(e.getWindowToken(), 0);
             cargarDemo();
         }));

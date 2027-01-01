@@ -62,7 +62,7 @@ curl -fsS "http://127.0.0.1:$PUERTO/health" >/dev/null || { echo "el panel no ar
 # --- navegador con perfil limpio (sin cookies de pasadas anteriores) ---
 PERFIL="$TRABAJO/perfil"
 mkdir -p "$PERFIL"
-printf 'user_pref("remote.active-protocols", 3);\nuser_pref("remote.enabled", true);\n' >"$PERFIL/user.js"
+printf 'user_pref("remote.active-protocols", 3);\nuser_pref("remote.enabled", true);\nuser_pref("intl.accept_languages", "es-ES, es");\n' >"$PERFIL/user.js"
 
 echo "== arrancando Firefox headless (BiDi en $PUERTO_CDP) =="
 firefox --headless --remote-debugging-port="$PUERTO_CDP" --profile "$PERFIL" about:blank \

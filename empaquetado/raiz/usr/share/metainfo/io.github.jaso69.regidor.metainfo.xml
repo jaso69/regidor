@@ -8,12 +8,12 @@
   <summary xml:lang="es">Control de sala desde una tablet</summary>
   <developer id="io.github.jaso69"><name>jaso69</name></developer>
   <description>
-    <p>Projectors, displays, sound and lights in a single panel, drawn to suit the room and opened in a browser.</p>
+    <p>Projectors, displays, sound and lights in a single panel, drawn to suit the room and opened in the browser of a tablet.</p>
     <p xml:lang="es">Proyectores, pantallas, sonido y luces en un solo mando, que se dibuja a medida y se abre en el navegador.</p>
   </description>
   <launchable type="desktop-id">io.github.jaso69.regidor.desktop</launchable>
   <url type="homepage">https://github.com/jaso69/regidor</url>
   <provides><binary>regidor</binary></provides>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.18.2" date="2027-01-01"/></releases>
+  <releases><release version="0.19.0" date="2027-01-01"/></releases>
 </component>

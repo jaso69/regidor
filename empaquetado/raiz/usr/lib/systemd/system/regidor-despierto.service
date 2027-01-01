@@ -6,6 +6,6 @@ PartOf=regidor.target
 After=dbus.service systemd-logind.service
 
 [Service]
-ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=block --who=Regidor "--why=Las tablets están manejando la sala" /usr/bin/sleep infinity
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=block --who=Regidor "--why=Las tablets están manejando la sala · Tablets are controlling the room" /usr/bin/sleep infinity
 Restart=on-failure
 RestartSec=30s

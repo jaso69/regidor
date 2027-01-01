@@ -10,6 +10,8 @@ import (
 
 	"jaso-rc/internal/config"
 	"jaso-rc/internal/core"
+
+	"regidor-idioma"
 )
 
 // macroView es la representación de una macro para las plantillas.
@@ -65,7 +67,7 @@ func (s *Server) runMacroUI(w http.ResponseWriter, r *http.Request) {
 		// Ya está en marcha: se enseña esa ejecución en vez de lanzar otra encima.
 		run, _ = s.runner.Status(id)
 	case err != nil:
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, idioma.Para(w, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	s.renderRun(w, id, run)
@@ -184,7 +186,7 @@ func (s *Server) deleteMacro(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.applyMacros(next); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, idioma.Para(w, err.Error()), http.StatusBadRequest)
 		return
 	}
 	http.Redirect(w, r, "/ui/macros", http.StatusSeeOther)

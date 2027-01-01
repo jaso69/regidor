@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ICON_THEMES } from "./iconos.js";
+import { tr } from "../idioma.js";
 
 /**
  * Biblioteca de iconos audiovisuales incrustada. No son assets subidos: viven en el bundle y
@@ -13,7 +14,7 @@ import { ICON_THEMES } from "./iconos.js";
 /** El cuerpo (paths) de cada icono. El `<svg>` envolvente lo pone `AvIcon`. */
 export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
   projector: {
-    label: "Proyector",
+    label: tr("Proyector", "Projector"),
     body: (
       <>
         <rect x="2" y="7" width="16" height="10" rx="2" />
@@ -23,7 +24,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   screen: {
-    label: "Pantalla",
+    label: tr("Pantalla", "Screen"),
     body: (
       <>
         <path d="M3 4h18" />
@@ -32,7 +33,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   monitor: {
-    label: "Monitor",
+    label: tr("Monitor", "Monitor"),
     body: (
       <>
         <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -41,7 +42,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   laptop: {
-    label: "Portátil",
+    label: tr("Portátil", "Laptop"),
     body: (
       <>
         <rect x="5" y="5" width="14" height="9" rx="1" />
@@ -50,7 +51,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   speaker: {
-    label: "Altavoz",
+    label: tr("Altavoz", "Speaker"),
     body: (
       <>
         <rect x="6" y="3" width="12" height="18" rx="2" />
@@ -60,7 +61,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   volume: {
-    label: "Volumen",
+    label: tr("Volumen", "Volume"),
     body: (
       <>
         <path d="M11 5 6 9H3v6h3l5 4z" />
@@ -70,7 +71,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   mute: {
-    label: "Silencio",
+    label: tr("Silencio", "Mute"),
     body: (
       <>
         <path d="M11 5 6 9H3v6h3l5 4z" />
@@ -79,7 +80,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   microphone: {
-    label: "Micrófono",
+    label: tr("Micrófono", "Microphone"),
     body: (
       <>
         <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -89,7 +90,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   camera: {
-    label: "Cámara",
+    label: tr("Cámara", "Camera"),
     body: (
       <>
         <rect x="3" y="6" width="12" height="12" rx="2" />
@@ -107,7 +108,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   source: {
-    label: "Fuente",
+    label: tr("Fuente", "Source"),
     body: (
       <>
         <path d="M4 8h13l-3-3" />
@@ -116,7 +117,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   matrix: {
-    label: "Matriz",
+    label: tr("Matriz", "Matrix"),
     body: (
       <>
         <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -125,7 +126,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   light: {
-    label: "Luz",
+    label: tr("Luz", "Light"),
     body: (
       <>
         <path d="M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z" />
@@ -134,7 +135,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   brightness: {
-    label: "Brillo",
+    label: tr("Brillo", "Brightness"),
     body: (
       <>
         <circle cx="12" cy="12" r="4" />
@@ -143,7 +144,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   blackout: {
-    label: "Oscurecer",
+    label: tr("Oscurecer", "Dim"),
     body: (
       <>
         <path d="M3 3h18" />
@@ -152,7 +153,7 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   power: {
-    label: "Encendido",
+    label: tr("Encendido", "Power"),
     body: (
       <>
         <path d="M12 3v9" />
@@ -161,47 +162,47 @@ export const AV_ICONS: Record<string, { label: string; body: ReactElement }> = {
     ),
   },
   play: {
-    label: "Reproducir",
+    label: tr("Reproducir", "Play"),
     body: <path d="M8 5v14l11-7z" />,
   },
   pause: {
-    label: "Pausa",
+    label: tr("Pausa", "Pause"),
     body: <path d="M9 5v14M15 5v14" />,
   },
   stop: {
-    label: "Parar",
+    label: tr("Parar", "Stop"),
     body: <rect x="6" y="6" width="12" height="12" rx="1" />,
   },
   up: {
-    label: "Arriba",
+    label: tr("Arriba", "Up"),
     body: <path d="M5 15l7-7 7 7" />,
   },
   down: {
-    label: "Abajo",
+    label: tr("Abajo", "Down"),
     body: <path d="M5 9l7 7 7-7" />,
   },
   left: {
-    label: "Izquierda",
+    label: tr("Izquierda", "Left"),
     body: <path d="M15 5l-7 7 7 7" />,
   },
   right: {
-    label: "Derecha",
+    label: tr("Derecha", "Right"),
     body: <path d="M9 5l7 7-7 7" />,
   },
   center: {
-    label: "Centro",
+    label: tr("Centro", "Center"),
     body: <><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></>,
   },
   zoomin: {
-    label: "Acercar",
+    label: tr("Acercar", "Zoom in"),
     body: <><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6M7 10h6M10 7v6" /></>,
   },
   zoomout: {
-    label: "Alejar",
+    label: tr("Alejar", "Zoom out"),
     body: <><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6M7 10h6" /></>,
   },
   focus: {
-    label: "Enfocar",
+    label: tr("Enfocar", "Focus"),
     body: <><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" /><circle cx="12" cy="12" r="3" /></>,
   },
 };

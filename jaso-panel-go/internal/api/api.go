@@ -26,6 +26,9 @@ import (
 	"jaso-panel/internal/servers"
 	"jaso-panel/internal/status"
 	"jaso-panel/internal/store"
+	"jaso-panel/internal/traduce"
+
+	"regidor-idioma"
 )
 
 // Deps son las dependencias de la API.
@@ -70,7 +73,7 @@ func Nuevo(deps Deps) *App {
 }
 
 // Handler expone el enrutador (lo usan los tests y el servidor HTTP).
-func (a *App) Handler() http.Handler { return a.mux }
+func (a *App) Handler() http.Handler { return idioma.Con(a.mux) }
 
 // Cerrar para el motor de estado, los clientes y los flujos abiertos.
 //
@@ -251,6 +254,9 @@ func escribirJSON(w http.ResponseWriter, status int, cuerpo any) {
 		// No debería pasar: lo que llega aquí son structs y mapas de tipos simples.
 		_, _ = w.Write([]byte(`{"error":"fallo interno del servidor del panel"}`))
 		return
+	}
+	if idioma.En(w) {
+		datos = traduce.JSON(datos)
 	}
 	_, _ = w.Write(datos)
 }

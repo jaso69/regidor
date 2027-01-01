@@ -1,67 +1,67 @@
 {{define "content"}}
-<h1>{{if .Integrated}}Borrar los equipos{{else}}Sistema{{end}}</h1>
+<h1>{{if .Integrated}}{{if en}}Delete the devices{{else}}Borrar los equipos{{end}}{{else}}{{if en}}System{{else}}Sistema{{end}}{{end}}</h1>
 
-{{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
-{{if .OK}}<div class="banner banner-ok">{{.OK}}</div>{{end}}
+{{if .Error}}<div class="banner">{{m .Error}}</div>{{end}}
+{{if .OK}}<div class="banner banner-ok">{{m .OK}}</div>{{end}}
 
 {{if not .Integrated}}
 <div class="cards">
   <section class="card">
     <h2>HTTP</h2>
     <dl>
-      <dt>Escucha</dt><dd>{{.System.HTTP.Listen}}</dd>
-      <dt>Puerto</dt><dd>{{.System.HTTP.Port}}</dd>
-      <dt>Nivel de log</dt><dd>{{.System.LogLevel}}</dd>
+      <dt>{{if en}}Listening on{{else}}Escucha{{end}}</dt><dd>{{.System.HTTP.Listen}}</dd>
+      <dt>{{if en}}Port{{else}}Puerto{{end}}</dt><dd>{{.System.HTTP.Port}}</dd>
+      <dt>{{if en}}Log level{{else}}Nivel de log{{end}}</dt><dd>{{.System.LogLevel}}</dd>
     </dl>
   </section>
   <section class="card">
-    <h2>Drivers disponibles</h2>
+    <h2>{{if en}}Available drivers{{else}}Drivers disponibles{{end}}</h2>
     <ul>
       {{range .Drivers}}<li><code>{{.}}</code></li>{{end}}
     </ul>
   </section>
 </div>
-<p class="muted">Configuración del sistema en modo lectura (se edita en <code>system.yaml</code>).</p>
+<p class="muted">{{if en}}System settings, read-only (edit them in <code>system.yaml</code>).{{else}}Configuración del sistema en modo lectura (se edita en <code>system.yaml</code>).{{end}}</p>
 {{end}}
 
 {{if not .Integrated}}
 <section class="card">
-  <h2>Copia de seguridad</h2>
+  {{if en}}<h2>Backup</h2>{{else}}<h2>Copia de seguridad</h2>{{end}}
   <p class="muted">
-    La copia incluye <strong>pasarelas, equipos y catálogo de productos</strong>: todo lo que
+    {{if en}}The backup includes <strong>gateways, devices and the product catalog</strong>: everything managed from this UI. It does not include <code>system.yaml</code>, which describes this machine (address, port, log) and not the installation.{{else}}La copia incluye <strong>pasarelas, equipos y catálogo de productos</strong>: todo lo que
     se administra desde esta UI. No incluye <code>system.yaml</code>, que describe esta máquina
-    (escucha, puerto, log) y no el montaje.
+    (escucha, puerto, log) y no el montaje.{{end}}
   </p>
   <div class="btns">
-    <a href="/ui/system/backup" class="btn-link">Descargar copia</a>
+    <a href="/ui/system/backup" class="btn-link">{{if en}}Download backup{{else}}Descargar copia{{end}}</a>
   </div>
 
-  <h3 class="sub">Restaurar copia</h3>
+  <h3 class="sub">{{if en}}Restore backup{{else}}Restaurar copia{{end}}</h3>
   <p class="muted">
-    Sustituye la configuración actual por la del fichero. Se valida entera antes de aplicarse:
+    {{if en}}Replaces the current settings with the ones in the file. It is checked in full before being applied: if the backup is invalid, nothing is touched. The current devices and gateways are <strong>lost</strong>.{{else}}Sustituye la configuración actual por la del fichero. Se valida entera antes de aplicarse:
     si la copia es inválida, no se toca nada. Los equipos y pasarelas actuales se
-    <strong>pierden</strong>.
+    <strong>pierden</strong>.{{end}}
   </p>
   <form method="post" action="/ui/system/restore" enctype="multipart/form-data" class="inline-form"
-        data-confirm="Los equipos y pasarelas actuales se sustituirán por los de la copia. Se perderá lo que no esté en el fichero."
-        data-confirm-ok="Restaurar">
+        data-confirm="{{if en}}The current devices and gateways will be replaced with the ones in the backup. Anything not in the file will be lost.{{else}}Los equipos y pasarelas actuales se sustituirán por los de la copia. Se perderá lo que no esté en el fichero.{{end}}"
+        {{if en}}data-confirm-ok="Restore"{{else}}data-confirm-ok="Restaurar"{{end}}>
     <input type="file" name="backup" accept=".yaml,.yml" required>
-    <button type="submit" class="btn-link">Restaurar</button>
+    <button type="submit" class="btn-link">{{if en}}Restore{{else}}Restaurar{{end}}</button>
   </form>
 </section>
 {{end}}
 
 <section class="card card-danger">
-  <h2>Zona peligrosa</h2>
+  <h2>{{if en}}Danger zone{{else}}Zona peligrosa{{end}}</h2>
   <p class="muted">
-    <strong>Reset del sistema</strong>: borra <strong>todos los equipos y todas las pasarelas</strong>,
+    {{if en}}<strong>System reset</strong>: deletes <strong>all the devices and all the gateways</strong>, and leaves the installation empty. Their endpoints stop being published at once. The product catalog is kept. It cannot be undone: download a backup first.{{else}}<strong>Reset del sistema</strong>: borra <strong>todos los equipos y todas las pasarelas</strong>,
     y deja la instalación vacía. Sus endpoints dejan de publicarse de inmediato. El catálogo de
-    productos se conserva. No se puede deshacer: descarga antes una copia.
+    productos se conserva. No se puede deshacer: descarga antes una copia.{{end}}
   </p>
   <form method="post" action="/ui/system/reset"
-        data-confirm="Se borrarán todos los equipos y todas las pasarelas. Esta acción no se puede deshacer."
-        data-confirm-ok="Borrar todo">
-    <button type="submit" class="btn-danger">Borrar equipos y pasarelas</button>
+        data-confirm="{{if en}}All the devices and all the gateways will be deleted. This cannot be undone.{{else}}Se borrarán todos los equipos y todas las pasarelas. Esta acción no se puede deshacer.{{end}}"
+        {{if en}}data-confirm-ok="Delete everything"{{else}}data-confirm-ok="Borrar todo"{{end}}>
+    <button type="submit" class="btn-danger">{{if en}}Delete devices and gateways{{else}}Borrar equipos y pasarelas{{end}}</button>
   </form>
 </section>
 {{end}}

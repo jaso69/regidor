@@ -55,7 +55,7 @@ El nombre del paquete, `io.github.jaso69.regidor`, no se puede cambiar después.
 
 - **Acceso a la aplicación:** todo o parte está restringido. Instrucciones para la revisión, en inglés, sin usuario ni contraseña:
 
-> This app is a remote control for meeting room equipment managed by our Regidor software on a local network, so it normally needs that hardware. No account is required to review it: on the first screen ("Conectar esta tablet") tap "Probar sin equipo" (Try without equipment). A demo room opens with simulated devices: tap "Encender sala" (Turn room on) and it lights up after about three seconds; the faders, camera and light controls also respond. "Salir" (Exit) at the top right returns to the first screen.
+> This app is a remote control for meeting room equipment managed by our Regidor software on a local network, so it normally needs that hardware. No account is required to review it: on the first screen ("Connect this tablet") tap "Try without a computer". A demo room opens with simulated devices: tap "Turn room on" and it lights up after about three seconds; the faders, camera and light controls also respond. "Exit" at the top right returns to the first screen.
 
 - **Anuncios:** no. **Público:** mayores de 18 (herramienta profesional). **Noticias, salud, finanzas, administración pública:** no.
 - **Clasificación de contenido:** utilidad; todo «no».

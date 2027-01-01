@@ -13,6 +13,8 @@ import (
 
 	"jaso-rc/internal/config"
 	"jaso-rc/internal/drivers"
+
+	"regidor-idioma"
 )
 
 // Los equipos con elementos —los canales de una mesa, las entradas y salidas de una matriz, las
@@ -254,7 +256,7 @@ const maxSolos = 16
 func (s *Server) pointNames(w http.ResponseWriter, r *http.Request) {
 	form, _, err := parseDeviceForm(r)
 	if err != nil && form.Driver == "" {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, idioma.Para(w, err.Error()), http.StatusBadRequest)
 		return
 	}
 	e := leerElementos(r)

@@ -1,11 +1,18 @@
 import { type ControlStep, type DeviceControl, type DeviceView, type StatusEvent, type Trigger, type Widget } from "@jaso-panel/shared";
 import type { PanelSession } from "../src/api/types.js";
 import { generateLayout } from "../src/editor/generate.js";
+import { tr } from "../src/idioma.js";
 import { MACROS } from "../src/macros.js";
 
 /** Una sala de mentira: contesta lo que contestaría el equipo de la sala, sin red ni equipos. */
 
 const SERVER = "demo";
+// Los nombres de los equipos se ven en los títulos.
+const PROJECTOR = tr("proyector", "projector");
+const SCREEN = tr("pantalla", "screen");
+const SOUND = tr("sonido", "sound");
+const CAMERA = tr("cámara", "camera");
+const LIGHTS = tr("luces", "lights");
 type Status = Record<string, unknown>;
 
 const device = (id: string, controls: DeviceControl[], commands: string[] = []): DeviceView => ({
@@ -22,34 +29,34 @@ const light = (id: string, label: string): DeviceControl => ({
 });
 
 const MACRO_STEPS: Record<string, ControlStep[]> = {
-  encender: [{ device: "proyector", command: "power_on" }, { device: "pantalla", command: "on" }],
-  apagar: [{ device: "proyector", command: "power_off" }, { device: "pantalla", command: "off" }],
+  encender: [{ device: PROJECTOR, command: "power_on" }, { device: SCREEN, command: "on" }],
+  apagar: [{ device: PROJECTOR, command: "power_off" }, { device: SCREEN, command: "off" }],
 };
 
 const DEVICES: DeviceView[] = [
-  device(MACROS, [button("encender", "Encender sala", { steps: MACRO_STEPS.encender! }), button("apagar", "Apagar sala", { steps: MACRO_STEPS.apagar! })]),
+  device(MACROS, [button("encender", tr("Encender sala", "Turn room on"), { steps: MACRO_STEPS.encender! }), button("apagar", tr("Apagar sala", "Turn room off"), { steps: MACRO_STEPS.apagar! })]),
   // Las macros ya los encienden y los apagan: sin sus órdenes no salen, además, «Encender todo» y «Apagar todo».
-  device("proyector", [button("source_1", "Portátil", { statusKey: "source_1" }), button("source_2", "PC sala", { statusKey: "source_2" })]),
-  device("sonido", [fader("atril", "Atril"), fader("mano", "Micro de mano"), fader("musica", "Música")]),
-  device("cámara", [
-    ...[["ptz_up", "Arriba"], ["ptz_left", "Izquierda"], ["ptz_right", "Derecha"], ["ptz_down", "Abajo"]].map(([c, l]) => button(c!, l!, { release: "ptz_stop" })),
-    button("ptz_home", "Centro"),
-    button("zoom_in", "Acercar", { release: "zoom_stop" }),
-    button("zoom_out", "Alejar", { release: "zoom_stop" }),
-    button("preset_1", "Atril", { hold: "preset_save_1", statusKey: "preset_1" }),
-    button("preset_2", "General", { hold: "preset_save_2", statusKey: "preset_2" }),
+  device(PROJECTOR, [button("source_1", tr("Portátil", "Laptop"), { statusKey: "source_1" }), button("source_2", tr("PC sala", "Room PC"), { statusKey: "source_2" })]),
+  device(SOUND, [fader("atril", tr("Atril", "Lectern")), fader("mano", tr("Micro de mano", "Handheld mic")), fader("musica", tr("Música", "Music"))]),
+  device(CAMERA, [
+    ...[["ptz_up", tr("Arriba", "Up")], ["ptz_left", tr("Izquierda", "Left")], ["ptz_right", tr("Derecha", "Right")], ["ptz_down", tr("Abajo", "Down")]].map(([c, l]) => button(c!, l!, { release: "ptz_stop" })),
+    button("ptz_home", tr("Centro", "Center")),
+    button("zoom_in", tr("Acercar", "Zoom in"), { release: "zoom_stop" }),
+    button("zoom_out", tr("Alejar", "Zoom out"), { release: "zoom_stop" }),
+    button("preset_1", tr("Atril", "Lectern"), { hold: "preset_save_1", statusKey: "preset_1" }),
+    button("preset_2", tr("General", "Wide"), { hold: "preset_save_2", statusKey: "preset_2" }),
   ]),
-  device("luces", [light("escenario", "Escenario"), light("publico", "Público")]),
+  device(LIGHTS, [light("escenario", tr("Escenario", "Stage")), light("publico", tr("Público", "Audience"))]),
 ];
 
-const layout = generateLayout("Sala de demostración", DEVICES.map((d) => ({ serverId: SERVER, device: d })));
+const layout = generateLayout(tr("Sala de demostración", "Demo room"), DEVICES.map((d) => ({ serverId: SERVER, device: d })));
 
 const statuses = new Map<string, Status>([
-  ["proyector", { power: "off", source_1: true, source_2: false }],
-  ["pantalla", { power: "off" }],
-  ["sonido", { atril_level: 0.72, atril_mute: false, mano_level: 0.6, mano_mute: true, musica_level: 0.4, musica_mute: false }],
-  ["luces", { escenario_level: 80, escenario_dark: false, publico_level: 35, publico_dark: false }],
-  ["cámara", { preset_1: true, preset_2: false }],
+  [PROJECTOR, { power: "off", source_1: true, source_2: false }],
+  [SCREEN, { power: "off" }],
+  [SOUND, { atril_level: 0.72, atril_mute: false, mano_level: 0.6, mano_mute: true, musica_level: 0.4, musica_mute: false }],
+  [LIGHTS, { escenario_level: 80, escenario_dark: false, publico_level: 35, publico_dark: false }],
+  [CAMERA, { preset_1: true, preset_2: false }],
 ]);
 
 /** Como un proyector de verdad: tarda en decir que ya está. */
@@ -94,7 +101,7 @@ function apply(id: string, command: string, value: number | undefined) {
     set(id, { [`${lamp[1]}_level`]: lamp[2] === "on" ? 100 : 0, [`${lamp[1]}_dark`]: lamp[2] === "off" });
     return;
   }
-  if (command.endsWith("_level") && value !== undefined) set(id, { [command]: value, ...(id === "luces" ? { [command.replace("_level", "_dark")]: value === 0 } : {}) });
+  if (command.endsWith("_level") && value !== undefined) set(id, { [command]: value, ...(id === LIGHTS ? { [command.replace("_level", "_dark")]: value === 0 } : {}) });
 }
 
 export function press(widgetId: string, value?: number, trigger: Trigger = "press") {
@@ -106,7 +113,7 @@ export function press(widgetId: string, value?: number, trigger: Trigger = "pres
 }
 
 export const session: PanelSession = {
-  panel: { id: "demo", name: "Demostración" },
+  panel: { id: "demo", name: tr("Demostración", "Demo") },
   layout,
   brokenWidgets: [],
   capabilities: { [SERVER]: "full" },

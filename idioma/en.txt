@@ -1,0 +1,566 @@
+# Español ⇒ inglés. Los huecos (%s, %q, %d…) van en el mismo orden en los dos lados.
+
+# Botones y niveles
+Encender ⇒ Turn on
+Apagar ⇒ Turn off
+Intensidad ⇒ Intensity
+Subir ⇒ Up
+Bajar ⇒ Down
+Parar ⇒ Stop
+Volumen ⇒ Volume
+Volumen general ⇒ Main volume
+Subir volumen ⇒ Volume up
+Bajar volumen ⇒ Volume down
+Silenciar ⇒ Mute
+Quitar silencio ⇒ Unmute
+Silencio sí/no ⇒ Mute on/off
+Silenciar todo ⇒ Mute all
+Tapar imagen y sonido ⇒ Blank picture and sound
+Mostrar imagen y sonido ⇒ Show picture and sound
+Tapar imagen ⇒ Blank picture
+Mostrar imagen ⇒ Show picture
+Pantalla en negro ⇒ Black screen
+Quitar el negro ⇒ Remove black
+Cargar preset ⇒ Load preset
+Cargar escena ⇒ Load scene
+Cargar ajuste ⇒ Load snapshot
+Activar audio ⇒ Enable audio
+Restablecer de fábrica ⇒ Factory reset
+Reiniciar ⇒ Restart
+Brillo ⇒ Brightness
+Congelar la imagen ⇒ Freeze the picture
+Descongelar ⇒ Unfreeze
+Arriba ⇒ Up
+Abajo ⇒ Down
+Izquierda ⇒ Left
+Derecha ⇒ Right
+Centro ⇒ Center
+Velocidad ⇒ Speed
+Enfocar ⇒ Focus
+Seguir ⇒ Track
+No seguir ⇒ Do not track
+Mosaico ⇒ Mosaic
+Reproductor ⇒ Player
+Navegador ⇒ Browser
+Vídeo ⇒ Video
+Vídeo %d ⇒ Video %d
+Red ⇒ Network
+Red %d ⇒ Network %d
+Canal %d ⇒ Channel %d
+canal %d ⇒ channel %d
+Silenciar canal %d ⇒ Mute channel %d
+Activar canal %d ⇒ Unmute channel %d
+Silenciar grupo %d ⇒ Mute group %d
+Activar grupo %d ⇒ Unmute group %d
+Silenciar %s ⇒ Mute %s
+Activar %s ⇒ Unmute %s
+Escena %d ⇒ Scene %d
+Entrada %d ⇒ Input %d
+entrada %d ⇒ input %d
+Salida %d ⇒ Output %d
+salida %d ⇒ output %d
+Grupo %d ⇒ Group %d
+grupo %d ⇒ group %d
+Efecto %d ⇒ Effect %d
+efecto %d ⇒ effect %d
+Luminaria %d ⇒ Fixture %d
+Matriz %d ⇒ Matrix %d
+matriz %d ⇒ matrix %d
+Aux %d ⇒ Aux %d
+Bus %d ⇒ Bus %d
+
+# Lo que tiene cada equipo
+Escena ⇒ Scene
+Entrada ⇒ Input
+Salida ⇒ Output
+Canal ⇒ Channel
+Grupo ⇒ Group
+Efecto ⇒ Effect
+Luminaria ⇒ Fixture
+Matriz ⇒ Matrix
+Buses (monitores y efectos) ⇒ Buses (monitors and effects)
+Canales ⇒ Channels
+Elegidos ⇒ Chosen
+Elegidos que el equipo ya no tiene ⇒ Chosen ones the device no longer has
+Encender y apagar ⇒ Turn on and off
+Encontrados ⇒ Found
+Entradas ⇒ Inputs
+Entradas auxiliares y USB ⇒ Aux and USB inputs
+Entradas de la capa principal ⇒ Main layer inputs
+Escenas ⇒ Scenes
+Escenas (snapshots) ⇒ Scenes (snapshots)
+Flechas ⇒ Arrows
+Funciones ⇒ Functions
+General ⇒ Main
+Grupos ⇒ Groups
+Grupos de silencio ⇒ Mute groups
+Luminarias ⇒ Fixtures
+Matrices ⇒ Matrices
+Mono / subgraves ⇒ Mono / subwoofer
+Movimiento ⇒ Movement
+Niveles del diseño ⇒ Design levels
+Niveles y silencios del proyecto ⇒ Project levels and mutes
+OPS (PC interno) ⇒ OPS (internal PC)
+Portátil ⇒ Laptop
+Retornos de efectos ⇒ Effects returns
+Salidas ⇒ Outputs
+Seguir a la persona ⇒ Track the person
+Silenciar solo el sonido ⇒ Mute the sound only
+Tapar la imagen ⇒ Blank the picture
+Tapar la imagen de una salida ⇒ Blank the picture of an output
+Tapar solo la imagen ⇒ Blank the picture only
+Todas ⇒ All
+Todas las luces ⇒ All the lights
+Velocidad de las flechas ⇒ Arrow speed
+Volver al centro ⇒ Back to center
+Encender el display ⇒ Turn the display on
+Apagar el display (standby) ⇒ Turn the display off (standby)
+Restablecer valores de fábrica ⇒ Restore factory settings
+Consultar el estado de encendido ⇒ Query the power status
+Consultar el volumen ⇒ Query the volume
+Encender el proyector ⇒ Turn the projector on
+Apagar el proyector ⇒ Turn the projector off
+Entrada RGB %d ⇒ RGB input %d
+Entrada vídeo %d ⇒ Video input %d
+Entrada digital/HDMI %d ⇒ Digital/HDMI input %d
+Entrada de red %d ⇒ Network input %d
+Silenciar audio y vídeo ⇒ Mute audio and video
+Quitar silencio de audio y vídeo ⇒ Unmute audio and video
+
+# Avisos de cada equipo
+En la página de la cámara tiene que estar activado VISCA over IP. Las TR530 y TR320 se pueden apagar por red, pero puede que no encender. ⇒ VISCA over IP must be enabled on the camera's web page. The TR530 and TR320 can be turned off over the network, but perhaps not on.
+Si la cámara pide usuario, escríbelo en la contraseña así: usuario:contraseña. Para no necesitarlo, en su página permite a los invitados (Guest User) el control de la cámara. Seguir a la persona necesita la aplicación Auto Tracking de Canon. ⇒ If the camera asks for a user, write it in the password like this: user:password. To avoid needing it, allow guests (Guest User) to control the camera on its web page. Tracking the person needs Canon's Auto Tracking application.
+Es para la pasarela Lithernet. En su página web elige el modo «UDP Casambi Command», los datos en «Hex with dot» y el mismo puerto que aquí. Los números de escena y de grupo son los de la app Casambi. ⇒ This is for the Lithernet gateway. On its web page choose the “UDP Casambi Command” mode, the data as “Hex with dot” and the same port as here. The scene and group numbers are the ones in the Casambi app.
+Es para la pasarela Lunatone DALI-2 IoT. Las luminarias tienen que estar ya buscadas («scan») en su página web. ⇒ This is for the Lunatone DALI-2 IoT gateway. The fixtures must already have been searched for (“scan”) on its web page.
+Para poder encenderla por red, activa en su menú el encendido por LAN (Mobile TV On / Wake on LAN). ⇒ To be able to turn it on over the network, enable power-on by LAN in its menu (Mobile TV On / Wake on LAN).
+Para VX400, VX600 y VX1000. Los VX Pro usan otro protocolo y no responden a este. ⇒ For VX400, VX600 and VX1000. The VX Pro models use another protocol and do not respond to this one.
+En el proyector tienen que estar activados PJLink y el control en reposo. Muchos traen contraseña de PJLink de fábrica: si la tiene, ponla aquí. ⇒ PJLink and standby control must be enabled on the projector. Many come with a PJLink password from the factory: if it has one, enter it here.
+En Q-SYS Designer, cada componente que se vaya a manejar tiene que tener «Script Access» en «External» o «All». Si el Core pide usuario, la contraseña se escribe usuario:PIN. ⇒ In Q-SYS Designer, each component to be controlled must have “Script Access” set to “External” or “All”. If the Core asks for a user, the password is written user:PIN.
+En el Tesira tiene que estar activado Telnet (Biamp lo trae desactivado en algunas versiones). ⇒ Telnet must be enabled on the Tesira (Biamp ships it disabled in some versions).
+
+# Catálogo
+Proyector ⇒ Projector
+Monitor / Display ⇒ Monitor / Display
+Cámara ⇒ Camera
+Luces ⇒ Lights
+Matriz / Conmutador ⇒ Matrix / Switcher
+Pantalla LED ⇒ LED wall
+Tela de proyección ⇒ Projection screen
+Cualquiera con PJLink ⇒ Any with PJLink
+Cualquiera con red (PJLink) ⇒ Any with network (PJLink)
+Otro con PJLink ⇒ Another with PJLink
+Otra marca (PJLink) ⇒ Another brand (PJLink)
+Otra con SIS ⇒ Another with SIS
+Otra con VISCA sobre IP ⇒ Another with VISCA over IP
+Otra matriz por red ⇒ Another network matrix
+Otra profesional (MDC) ⇒ Another professional one (MDC)
+Otra profesional (por red) ⇒ Another professional one (network)
+Otra profesional (SICP) ⇒ Another professional one (SICP)
+Pantalla motorizada (control IP) ⇒ Motorized screen (IP control)
+Pasarela Lithernet ⇒ Lithernet gateway
+%s (por RS-232) ⇒ %s (over RS-232)
+%s (táctil) ⇒ %s (touch)
+%s (sin protocolo todavía) ⇒ %s (no protocol yet)
+%s (sin movimiento) ⇒ %s (no movement)
+%s (serie QB) ⇒ %s (QB series)
+%s (serie QM) ⇒ %s (QM series)
+Catálogo ⇒ Catalog
+Categoría ⇒ Category
+Marca ⇒ Brand
+Modelo ⇒ Model
+Equipos ⇒ Devices
+Equipo ⇒ Device
+Nuevo equipo ⇒ New device
+Editar equipo ⇒ Edit device
+Pasarelas ⇒ Gateways
+Pasarela ⇒ Gateway
+Sistema ⇒ System
+
+# Errores de los equipos
+comando %q no configurado para el equipo %q ⇒ command %q is not set up for device %q
+comando %q no configurado para la carga %q ⇒ command %q is not set up for load %q
+comando %q: la cámara no entiende %q ⇒ command %q: the camera does not understand %q
+comando %q: los presets van del 1 al %d ⇒ command %q: presets go from 1 to %d
+conectando con la cámara: %w ⇒ connecting to the camera: %w
+conectando a %s: %w ⇒ connecting to %s: %w
+la cámara lo rechaza (%s) ⇒ the camera rejects it (%s)
+la cámara no contesta: comprueba la dirección y que tiene activado VISCA over IP (%w) ⇒ the camera does not answer: check the address and that VISCA over IP is enabled (%w)
+la velocidad va de 1 a 10: %v ⇒ the speed goes from 1 to 10: %v
+el seguimiento necesita la aplicación Auto Tracking en marcha en la cámara: %w ⇒ tracking needs the Auto Tracking application running on the camera: %w
+lo que hay en esa dirección no es una cámara Canon con protocolo XC ⇒ what is at that address is not a Canon camera with the XC protocol
+la cámara no contesta: %w ⇒ the camera does not answer: %w
+leyendo la respuesta: %w ⇒ reading the answer: %w
+la cámara pide usuario: escríbelo en su contraseña como usuario:contraseña ⇒ the camera asks for a user: write it in its password as user:password
+la cámara no acepta ese usuario o esa contraseña ⇒ the camera does not accept that user or password
+la cámara no deja manejarla con ese usuario ⇒ the camera does not allow that user to control it
+orden no válida: %q ⇒ invalid command: %q
+orden no válida: %q (valor %s) ⇒ invalid command: %q (value %s)
+número fuera de rango (1-255): %d ⇒ number out of range (1-255): %d
+dirección de la pasarela: %w ⇒ gateway address: %w
+no se puede abrir la red: %w ⇒ the network cannot be opened: %w
+enviando a la pasarela: %w ⇒ sending to the gateway: %w
+la intensidad va de 0 a 255: %v ⇒ the intensity goes from 0 to 255: %v
+el puerto UDP %d está ocupado en este equipo ⇒ UDP port %d is in use on this computer
+la pasarela no contesta: comprueba el modo, el puerto y que envía a la dirección de este equipo ⇒ the gateway does not answer: check the mode, the port and that it sends to this computer's address
+dirección corta fuera de rango (0-63): %d ⇒ short address out of range (0-63): %d
+grupo fuera de rango (0-15): %d ⇒ group out of range (0-15): %d
+tipo de direccionamiento desconocido: %d ⇒ unknown addressing type: %d
+driver de pasarela desconocido: %q ⇒ unknown gateway driver: %q
+driver desconocido: %q ⇒ unknown driver: %q
+dali-load %q: comando %q inválido: %w ⇒ dali-load %q: invalid command %q: %w
+valor vacío ⇒ empty value
+nivel inválido: %w ⇒ invalid level: %w
+'scene' requiere un número (0-15) ⇒ 'scene' requires a number (0-15)
+escena inválida: %w ⇒ invalid scene: %w
+verbo desconocido ⇒ unknown verb
+verbo desconocido %q (usa off/max/level/scene) ⇒ unknown verb %q (use off/max/level/scene)
+fuera de rango (0-%d): %d ⇒ out of range (0-%d): %d
+falta el parámetro 'value' (nivel 0-254) ⇒ the 'value' parameter is missing (level 0-254)
+'value' no numérico: %q ⇒ 'value' is not a number: %q
+'value' de tipo no soportado ⇒ 'value' is of an unsupported type
+'value' fuera de rango (0-254): %d ⇒ 'value' out of range (0-254): %d
+'value' fuera de rango (0-%d): %d ⇒ 'value' out of range (0-%d): %d
+esta pasarela no da la lista de luminarias ⇒ this gateway does not give the list of fixtures
+el equipo pide contraseña: ponla en su ficha ⇒ the device asks for a password: set it in its form
+el equipo no acepta la contraseña ⇒ the device does not accept the password
+sin respuesta ⇒ no answer
+sin respuesta: %w ⇒ no answer: %w
+%s (%s) ⇒ %s (%s)
+esa entrada no existe ⇒ that input does not exist
+ese preset no está guardado ⇒ that preset has not been saved
+esa salida no existe ⇒ that output does not exist
+valor no válido ⇒ invalid value
+no vale en este modelo ⇒ not valid on this model
+el equipo lo rechaza ⇒ the device rejects it
+parity no válido: %q (usa none|even|odd) ⇒ invalid parity: %q (use none|even|odd)
+stop_bits no válido: %d (usa 1|2) ⇒ invalid stop_bits: %d (use 1|2)
+respuesta que no se entiende ⇒ an answer that cannot be understood
+una orden de Kramer empieza por # ⇒ a Kramer command starts with #
+%s: comando %q: se escribe como «ka 01», no %q ⇒ %s: command %q: it is written like “ka 01”, not %q
+la pantalla lo rechaza (%s) ⇒ the display rejects it (%s)
+el valor va de 0 a 100: %v ⇒ the value goes from 0 to 100: %v
+el valor va de 0 a 255: %v ⇒ the value goes from 0 to 255: %v
+escena fuera de rango (0-15): %d ⇒ scene out of range (0-15): %d
+la pasarela no dice las direcciones: hay que actualizarla a la versión 1.2 o posterior ⇒ the gateway does not give the addresses: it must be updated to version 1.2 or later
+la pasarela no tiene ninguna luminaria en %s ⇒ the gateway has no fixture at %s
+la pasarela no tiene la luminaria %d: búscala («scan») en su página ⇒ the gateway does not have fixture %d: search for it (“scan”) on its page
+serializando petición: %w ⇒ serializing the request: %w
+construyendo petición: %w ⇒ building the request: %w
+%s %s: la pasarela respondió %s ⇒ %s %s: the gateway answered %s
+decodificando respuesta de %s: %w ⇒ decoding the answer from %s: %w
+la mesa no responde en %s ⇒ the console does not respond at %s
+midas-x32: comando %q inválido: %w ⇒ midas-x32: invalid command %q: %w
+philips-sicp: comando %q inválido: %w ⇒ philips-sicp: invalid command %q: %w
+samsung-mdc: comando %q inválido: %w ⇒ samsung-mdc: invalid command %q: %w
+philips-sicp: monitor_id fuera de rango (0-255): %d ⇒ philips-sicp: monitor_id out of range (0-255): %d
+samsung-mdc: monitor_id fuera de rango (0-255): %d ⇒ samsung-mdc: monitor_id out of range (0-255): %d
+comando vacío ⇒ empty command
+la dirección OSC debe empezar por '/': %q ⇒ the OSC address must start with '/': %q
+prefijo de tipo desconocido en %q (usa i:, f: o s:) ⇒ unknown type prefix in %q (use i:, f: or s:)
+el hueco %s necesita prefijo de tipo (p. ej. f:%s) ⇒ the placeholder %s needs a type prefix (e.g. f:%s)
+entero inválido %q: %w ⇒ invalid integer %q: %w
+float inválido %q: %w ⇒ invalid float %q: %w
+este comando requiere el parámetro 'value' ⇒ this command requires the 'value' parameter
+'value' debe ser un número: %q ⇒ 'value' must be a number: %q
+'value' debe ser un entero decimal: %q ⇒ 'value' must be a decimal integer: %q
+dirección OSC: %w ⇒ OSC address: %w
+type tags no empiezan por ',' ⇒ type tags do not start with ','
+fin de datos inesperado ⇒ unexpected end of data
+cadena sin terminador null ⇒ string without a null terminator
+el procesador no contesta: %w ⇒ the processor does not answer: %w
+respuesta que no es de una VX: %s ⇒ an answer that is not from a VX: %s
+respuesta con la suma mal: %s ⇒ an answer with a wrong checksum: %s
+barra invertida suelta al final de %q ⇒ stray backslash at the end of %q
+escape \x incompleto en %q (se esperan dos dígitos hex) ⇒ incomplete \x escape in %q (two hex digits expected)
+escape \x inválido en %q: %w ⇒ invalid \x escape in %q: %w
+escape desconocido \%c en %q (usa \r \n \t \\ o \xHH) ⇒ unknown escape \%c in %q (use \r \n \t \\ or \xHH)
+%q no es un dígito hexadecimal ⇒ %q is not a hexadecimal digit
+el display rechazó el comando (NACK) ⇒ the display rejected the command (NACK)
+el display rechazó el comando (NAK) ⇒ the display rejected the command (NAK)
+comando no disponible en este display (NAV) ⇒ command not available on this display (NAV)
+cuerpo vacío ⇒ empty body
+hex inválido %q: %w ⇒ invalid hex %q: %w
+hex inválido %q en %q: %w ⇒ invalid hex %q in %q: %w
+saludo PJLink con auth sin semilla: %q ⇒ PJLink greeting with auth but no seed: %q
+el proyector requiere contraseña PJLink y no hay ninguna configurada ⇒ the projector requires a PJLink password and none is set
+autenticación PJLink rechazada (contraseña incorrecta) ⇒ PJLink authentication rejected (wrong password)
+PJLink ERR1: comando no soportado ⇒ PJLink ERR1: unsupported command
+PJLink ERR2: parámetro fuera de rango ⇒ PJLink ERR2: parameter out of range
+PJLink ERR3: equipo ocupado, no disponible ahora ⇒ PJLink ERR3: device busy, not available now
+PJLink ERR4: fallo del proyector ⇒ PJLink ERR4: projector failure
+el driver %q no sabe leer nombres ⇒ the driver %q cannot read names
+la contraseña del Core se escribe como usuario:PIN ⇒ the Core password is written as user:PIN
+el Core lo rechaza: %s ⇒ the Core rejects it: %s
+el nivel va de 0 a 1: %v ⇒ the level goes from 0 to 1: %v
+orden de Q-SYS no válida: %q ⇒ invalid Q-SYS command: %q
+el Tesira lo rechaza: %s ⇒ the Tesira rejects it: %s
+respuesta MDC sin cabecera 0xAA: %s ⇒ MDC answer without the 0xAA header: %s
+respuesta MDC con cabecera inesperada %s: %s ⇒ MDC answer with an unexpected header %s: %s
+respuesta MDC con longitud inválida %d: %s ⇒ MDC answer with an invalid length %d: %s
+checksum de la respuesta incorrecto (%s, esperado %s): %s ⇒ wrong checksum in the answer (%s, expected %s): %s
+respuesta MDC sin ACK/NAK (%s): %s ⇒ MDC answer without ACK/NAK (%s): %s
+el hueco %s no puede ser el código de comando en %q ⇒ the placeholder %s cannot be the command code in %q
+
+token de solo lectura: no puede ejecutar macros ⇒ read-only token: it cannot run macros
+token de solo lectura: no puede ejecutar comandos ⇒ read-only token: it cannot run commands
+ejecución no encontrada (o ya no se recuerda) ⇒ run not found (or no longer remembered)
+equipo no encontrado ⇒ device not found
+cuerpo JSON inválido: %s ⇒ invalid JSON body: %s
+leyendo %s: %w ⇒ reading %s: %w
+orden desconocida: %q ⇒ unknown command: %q
+%s: comando %q: %w ⇒ %s: command %q: %w
+comando %q: %w ⇒ command %q: %w
+abriendo puerto %s: %w ⇒ opening port %s: %w
+enviando comando: %w ⇒ sending the command: %w
+leyendo respuesta: %w ⇒ reading the answer: %w
+leyendo saludo PJLink: %w ⇒ reading the PJLink greeting: %w
+
+# Macros y configuración
+la macro ya se está ejecutando ⇒ the macro is already running
+macro no encontrada ⇒ macro not found
+se agotó el tiempo de la macro durante la espera ⇒ the macro ran out of time during the wait
+el equipo %q ya no existe ⇒ the device %q no longer exists
+pasarela %q: %w ⇒ gateway %q: %w
+equipo %q: %w ⇒ device %q: %w
+referencia la pasarela %q, que no existe ⇒ it refers to gateway %q, which does not exist
+falta 'dali' ⇒ 'dali' is missing
+'dali' sin destino ⇒ 'dali' has no target
+'dali' debe fijar exactamente uno de address/group/broadcast ⇒ 'dali' must set exactly one of address/group/broadcast
+dali.address fuera de rango (0-63): %d ⇒ dali.address out of range (0-63): %d
+dali.group fuera de rango (0-15): %d ⇒ dali.group out of range (0-15): %d
+device #%d: falta 'id' ⇒ device #%d: 'id' is missing
+device %q: falta 'driver' ⇒ device %q: 'driver' is missing
+device %q: no tiene comandos definidos ⇒ device %q: it has no commands
+device %q: usa 'gateway' pero le falta 'dali' ⇒ device %q: it uses 'gateway' but 'dali' is missing
+device %q: 'dali' solo aplica a cargas con 'gateway' ⇒ device %q: 'dali' only applies to loads with a 'gateway'
+device %q: falta 'network.serial_port' ⇒ device %q: 'network.serial_port' is missing
+device %q: falta 'network.baud' (velocidad en baudios) ⇒ device %q: 'network.baud' (baud rate) is missing
+device %q: network.parity no válido: %q (usa none|even|odd) ⇒ device %q: invalid network.parity: %q (use none|even|odd)
+device %q: network.stop_bits no válido: %d (usa 1|2) ⇒ device %q: invalid network.stop_bits: %d (use 1|2)
+device %q: el puerto serie %s ya lo usa el equipo %q ⇒ device %q: serial port %s is already used by device %q
+device %q: falta 'network.host' ⇒ device %q: 'network.host' is missing
+device %q: falta 'network.port' ⇒ device %q: 'network.port' is missing
+device %q: la dirección %s ya la usa el equipo %q ⇒ device %q: address %s is already used by device %q
+device %q: referencia la pasarela %q, que no existe ⇒ device %q: it refers to gateway %q, which does not exist
+gateway #%d: falta 'id' ⇒ gateway #%d: 'id' is missing
+gateway %q: falta 'driver' ⇒ gateway %q: 'driver' is missing
+gateway %q: falta 'network.host' ⇒ gateway %q: 'network.host' is missing
+gateway %q: falta 'network.port' ⇒ gateway %q: 'network.port' is missing
+macro #%d: falta 'id' ⇒ macro #%d: 'id' is missing
+macro %q: no tiene pasos ⇒ macro %q: it has no steps
+macro %q: on_error no válido: %q (usa abort|continue) ⇒ macro %q: invalid on_error: %q (use abort|continue)
+macro %q, paso #%d: %w ⇒ macro %q, step #%d: %w
+macro %q, paso #%d: el equipo %q no existe ⇒ macro %q, step #%d: the device %q does not exist
+macro %q, paso #%d: el equipo %q no tiene el comando %q ⇒ macro %q, step #%d: the device %q does not have the command %q
+un paso es o una espera ('wait_ms') o un comando ('device' + 'command'), y no tiene ninguno ⇒ a step is either a wait ('wait_ms') or a command ('device' + 'command'), and it has neither
+un paso es o una espera ('wait_ms') o un comando ('device' + 'command'), no las dos cosas ⇒ a step is either a wait ('wait_ms') or a command ('device' + 'command'), not both
+una espera no admite 'params' ⇒ a wait does not accept 'params'
+el equipo %q no lleva 'command' ⇒ the device %q has no 'command'
+'wait_ms' no puede ser negativo: %d ⇒ 'wait_ms' cannot be negative: %d
+'wait_ms' demasiado grande: %d (máximo %d, 5 minutos) ⇒ 'wait_ms' is too large: %d (maximum %d, 5 minutes)
+línea %d: falta el ':' (usa «equipo: comando» o «esperar: 3000») ⇒ line %d: the ':' is missing (use “device: command” or “wait: 3000”)
+línea %d: paso incompleto: %q ⇒ line %d: incomplete step: %q
+línea %d: la espera se escribe en milisegundos: %q ⇒ line %d: the wait is written in milliseconds: %q
+línea %d: parámetro mal escrito: %q (usa clave=valor) ⇒ line %d: badly written parameter: %q (use key=value)
+la macro no tiene pasos ⇒ the macro has no steps
+ya existe un equipo con id %s ⇒ a device with id %s already exists
+ya existe una pasarela con id %s ⇒ a gateway with id %s already exists
+ya existe una macro con id %s ⇒ a macro with id %s already exists
+marca al menos una entrada y una salida: los botones del mando son sus combinaciones ⇒ tick at least one input and one output: the panel's buttons are their combinations
+Escribe primero la dirección (Host) del equipo. ⇒ Enter the device's address (Host) first.
+No se ha podido leer. Comprueba que está encendido, en la misma red, y que la dirección es la suya. (%s) ⇒ It could not be read. Check that it is on, on the same network, and that the address is right. (%s)
+Conectado. Son más de %d: marca los que quieras. ⇒ Connected. There are more than %d: tick the ones you want.
+Conectado. Se han marcado %d: quita lo que no quieras. ⇒ Connected. %d have been ticked: remove what you do not want.
+Conectado. No hay nada nuevo que marcar. ⇒ Connected. There is nothing new to tick.
+catálogo: categoría %q no encontrada ⇒ catalog: category %q not found
+catálogo: marca %q no encontrada ⇒ catalog: brand %q not found
+catálogo: modelo %q no encontrado ⇒ catalog: model %q not found
+catálogo: categoría sin 'id' ⇒ catalog: category without 'id'
+catálogo: categoría %q duplicada ⇒ catalog: duplicate category %q
+catálogo: marca sin 'id' en categoría %q ⇒ catalog: brand without 'id' in category %q
+catálogo: marca %q duplicada en categoría %q ⇒ catalog: duplicate brand %q in category %q
+catálogo: modelo sin 'id' en %q/%q ⇒ catalog: model without 'id' in %q/%q
+catálogo: modelo %q duplicado en %q/%q ⇒ catalog: duplicate model %q in %q/%q
+catálogo: modelo %q sin 'driver' en %q/%q ⇒ catalog: model %q without 'driver' in %q/%q
+Formulario no válido. ⇒ Invalid form.
+Contraseña incorrecta. ⇒ Wrong password.
+Demasiados intentos. Prueba de nuevo en %s. ⇒ Too many attempts. Try again in %s.
+Detalle del equipo ⇒ Device details
+Estado en vivo (encendido, entrada…) ⇒ Live status (power, input…)
+Ejecutar comando «%s» ⇒ Run command “%s”
+Ejecutar «%s» (responde 202 al instante; la secuencia sigue en segundo plano) ⇒ Run “%s” (answers 202 at once; the sequence continues in the background)
+Lista de todos los equipos ⇒ List of all the devices
+Lista de macros, con el estado de su última ejecución ⇒ List of macros, with the status of their last run
+Detalle de una ejecución de macro ⇒ Details of a macro run
+Comprobación de salud del sistema ⇒ System health check
+Cómo va (o cómo fue) la última ejecución ⇒ How the last run is going (or how it went)
+Definición de la macro (sus pasos) ⇒ Macro definition (its steps)
+no se pudo leer el fichero subido: %s ⇒ the uploaded file could not be read: %s
+selecciona un fichero de copia ⇒ choose a backup file
+copia no válida: %s ⇒ invalid backup: %s
+%d equipo y %d pasarela restaurados desde la copia. ⇒ %d device and %d gateway restored from the backup.
+%d equipo y %d pasarelas restaurados desde la copia. ⇒ %d device and %d gateways restored from the backup.
+%d equipos y %d pasarela restaurados desde la copia. ⇒ %d devices and %d gateway restored from the backup.
+%d equipos y %d pasarelas restaurados desde la copia. ⇒ %d devices and %d gateways restored from the backup.
+no se pudo restaurar: %w ⇒ it could not be restored: %w
+equipos y pasarelas restaurados, pero el catálogo falló: %w ⇒ devices and gateways restored, but the catalog failed: %w
+no se pudo resetear: %s ⇒ it could not be reset: %s
+Sistema reseteado: no quedan equipos, pasarelas ni macros. El catálogo se ha conservado. ⇒ System reset: no devices, gateways or macros are left. The catalog has been kept.
+serializando la copia: %w ⇒ serializing the backup: %w
+serializando catálogo: %w ⇒ serializing the catalog: %w
+el fichero no es una copia de jaso-rc: %w ⇒ the file is not a jaso-rc backup: %w
+versión de copia no soportada: %d (esperada %d) ⇒ unsupported backup version: %d (expected %d)
+error de plantilla ⇒ template error
+
+# El servidor de los mandos
+fallo interno del servidor del panel ⇒ internal error in the panel server
+sesión no válida o caducada ⇒ the session is not valid or has expired
+panel no emparejado ⇒ tablet not connected
+No se ha podido leer el fichero. ⇒ The file could not be read.
+Los equipos de la copia no valen: %s ⇒ The devices in the backup are not valid: %s
+El control de los equipos no responde. Prueba otra vez dentro de unos segundos. ⇒ Device control is not responding. Try again in a few seconds.
+La sesión ha caducado. Cierra Regidor y vuelve a abrirlo. ⇒ The session has expired. Close Regidor and open it again.
+token local no válido ⇒ invalid local token
+cuerpo inválido ⇒ invalid body
+sin contraseña no se podría volver a entrar ⇒ without a password it would not be possible to log in again
+la contraseña debe tener al menos 8 caracteres ⇒ the password must have at least 8 characters
+la contraseña debe tener al menos %d caracteres ⇒ the password must have at least %d characters
+falta la contraseña ⇒ the password is missing
+no hay contraseña de administrador. Ejecuta: jaso-panel -gen-password ⇒ there is no administrator password. Run: jaso-panel -gen-password
+contraseña incorrecta ⇒ wrong password
+nombre, baseUrl y token son obligatorios ⇒ name, baseUrl and token are required
+baseUrl: la URL debe ser http:// o https:// ⇒ baseUrl: the URL must be http:// or https://
+ya existe un servidor con ese nombre ⇒ a server with that name already exists
+servidor no encontrado ⇒ server not found
+petición inválida ⇒ invalid request
+name: no puede estar vacío ⇒ name: it cannot be empty
+token: no puede estar vacío ⇒ token: it cannot be empty
+ya existe un layout con ese nombre ⇒ a panel with that name already exists
+layout no encontrado ⇒ panel not found
+no se pudo leer el cuerpo ⇒ the body could not be read
+nombre y layoutId obligatorios ⇒ name and layoutId are required
+ese layout no existe ⇒ that panel does not exist
+ya existe un panel con ese nombre ⇒ a tablet with that name already exists
+panel no encontrado ⇒ tablet not found
+tipo de imagen no admitido ⇒ unsupported image type
+la imagen es demasiado grande ⇒ the image is too large
+el nombre no puede pasar de 200 caracteres ⇒ the name cannot be longer than 200 characters
+asset no encontrado ⇒ image not found
+falta el código ⇒ the code is missing
+código no válido o caducado ⇒ the code is not valid or has expired
+el panel no tiene layout ⇒ the tablet has no panel
+ese widget no está en tu panel ⇒ that element is not on your panel
+este elemento no hace nada al %s ⇒ this element does nothing on %s
+un widget %q no ejecuta nada ⇒ an element of type %q does not run anything
+la matriz necesita los cruces ⇒ the matrix needs the crosspoints
+ese cruce no está en la matriz ⇒ that crosspoint is not in the matrix
+una salida solo puede tener una entrada ⇒ an output can only have one input
+el slider necesita un número ⇒ the slider needs a number
+el slider no tiene rango declarado ⇒ the slider has no range
+el valor debe estar entre %v y %v ⇒ the value must be between %v and %v
+El fichero no es una copia de Regidor. ⇒ The file is not a Regidor backup.
+La copia es de una versión más nueva de Regidor (%s). Actualiza este antes de recuperarla. ⇒ The backup is from a newer version of Regidor (%s). Update this one before restoring it.
+La copia está incompleta: faltan los equipos. ⇒ The backup is incomplete: the devices are missing.
+La copia está cortada o estropeada. ⇒ The backup is cut short or damaged.
+La copia está estropeada: no dice cuál es el control de la sala. ⇒ The backup is damaged: it does not say which one is the room control.
+El mando «%s» de la copia está estropeado: %v ⇒ The panel “%s” in the backup is damaged: %v
+La copia está estropeada: la imagen «%s» no es válida. ⇒ The backup is damaged: the image “%s” is not valid.
+La copia está incompleta: falta la imagen «%s». ⇒ The backup is incomplete: the image “%s” is missing.
+La copia es demasiado grande. ⇒ The backup is too large.
+La copia está estropeada: %v ⇒ The backup is damaged: %v
+demasiado grande ⇒ too large
+Ya se está haciendo. ⇒ It is already being done.
+Esa macro ya no existe. ⇒ That macro no longer exists.
+Ha fallado: %s ⇒ Failed: %s
+No se puede contactar con el servidor de control. ⇒ The control server cannot be reached.
+El token no es válido o falta. ⇒ The token is not valid or is missing.
+Este token es de solo lectura y no puede ejecutar comandos. ⇒ This token is read-only and cannot run commands.
+El servidor de control rechaza nuestra IP: no está en su lista blanca de redes. ⇒ The control server rejects our IP: it is not in its list of allowed networks.
+El equipo no existe en el servidor de control. ⇒ The device does not exist on the control server.
+El equipo no respondió. ⇒ The device did not respond.
+El servidor de control rechazó la petición. ⇒ The control server rejected the request.
+Método no soportado por el servidor de control. ⇒ Method not supported by the control server.
+Fallo interno del servidor de control. ⇒ Internal error in the control server.
+No se pudo consultar el equipo. ⇒ The device could not be queried.
+el servidor %s ya no existe ⇒ the server %s no longer exists
+el equipo %q ya no publica el comando %q ⇒ the device %q no longer offers the command %q
+layout inválido ⇒ invalid panel
+layout inválido: %s ⇒ invalid panel: %s
+página %d: %w ⇒ page %d: %w
+no es JSON válido: %v ⇒ it is not valid JSON: %v
+schemaVersion debe ser %d, es %d ⇒ schemaVersion must be %d, it is %d
+el layout necesita nombre ⇒ the panel needs a name
+el layout necesita al menos una página ⇒ the panel needs at least one page
+la página necesita id ⇒ the page needs an id
+la página necesita título ⇒ the page needs a title
+el lienzo necesita w y h positivos ⇒ the canvas needs positive w and h
+el fondo de color necesita color ⇒ the color background needs a color
+el fondo de gradiente necesita css ⇒ the gradient background needs css
+el fondo de imagen necesita assetId ⇒ the image background needs an assetId
+fit inválido: %q ⇒ invalid fit: %q
+tipo de fondo desconocido: %q ⇒ unknown background type: %q
+el elemento necesita id ⇒ the element needs an id
+x e y no pueden ser negativos ⇒ x and y cannot be negative
+un botón necesita etiqueta ⇒ a button needs a label
+un slider necesita etiqueta ⇒ a slider needs a label
+un slider necesita min y max ⇒ a slider needs min and max
+el mínimo del slider debe ser menor que el máximo ⇒ the slider's minimum must be lower than its maximum
+un slider necesita un step positivo ⇒ a slider needs a positive step
+display inválido: %q ⇒ invalid display: %q
+orientación inválida: %q ⇒ invalid orientation: %q
+el silencio de un fader necesita sus dos comandos ⇒ a fader's mute needs its two commands
+un estado necesita ref ⇒ a status needs a ref
+una macro necesita etiqueta ⇒ a macro needs a label
+una macro necesita al menos un paso ⇒ a macro needs at least one step
+size inválido: %q ⇒ invalid size: %q
+una matriz necesita ref ⇒ a matrix needs a ref
+una matriz necesita entre 1 y %d entradas y salidas ⇒ a matrix needs between 1 and %d inputs and outputs
+cada entrada y salida necesita key y label ⇒ each input and output needs a key and a label
+una imagen necesita assetId ⇒ an image needs an assetId
+un icono necesita iconId ⇒ an icon needs an iconId
+tipo de elemento desconocido: %q ⇒ unknown element type: %q
+el enlace necesita ref (serverId y deviceId) ⇒ the link needs a ref (serverId and deviceId)
+el enlace necesita command ⇒ the link needs a command
+un elemento %q no admite mantener ni soltar ⇒ an element of type %q does not accept hold or release
+
+# La línea de comandos
+ruta a system.yaml ⇒ path to system.yaml
+ruta a devices.yaml ⇒ path to devices.yaml
+ruta a gateways.yaml (pasarelas compartidas, p. ej. DALI) ⇒ path to gateways.yaml (shared gateways, e.g. DALI)
+ruta a catalog.yaml (base de datos de productos) ⇒ path to catalog.yaml (product database)
+ruta al catálogo que trae el programa: si no se ha cambiado, no va en las copias ⇒ path to the catalog shipped with the program: if it has not been changed, it is left out of backups
+ruta a macros.yaml (secuencias de comandos sobre varios equipos) ⇒ path to macros.yaml (command sequences for several devices)
+genera un token de API con el nombre dado, imprime el bloque para system.yaml y sale ⇒ generate an API token with the given name, print the block for system.yaml and exit
+pide una contraseña de administrador, imprime su hash para system.yaml y sale ⇒ ask for an administrator password, print its hash for system.yaml and exit
+genera un certificado TLS autofirmado para los nombres/IPs dados (separados por comas) y sale ⇒ generate a self-signed TLS certificate for the given names/IPs (comma-separated) and exit
+dónde escribir el certificado de -gen-cert ⇒ where to write the -gen-cert certificate
+dónde escribir la clave de -gen-cert ⇒ where to write the -gen-cert key
+muestra la versión y sale ⇒ show the version and exit
+genera una clave nueva para JASO_PANEL_SECRET y sale ⇒ generate a new key for JASO_PANEL_SECRET and exit
+guarda la contraseña del editor y sale ⇒ save the editor password and exit
+dirección de escucha (env: JASO_PANEL_HOST) ⇒ address to listen on (env: JASO_PANEL_HOST)
+puerto de escucha (env: JASO_PANEL_PORT) ⇒ port to listen on (env: JASO_PANEL_PORT)
+directorio de datos (env: JASO_PANEL_DATA_DIR) ⇒ data directory (env: JASO_PANEL_DATA_DIR)
+sirve el editor y su API; -editor=false deja solo el runtime (env: JASO_PANEL_EDITOR) ⇒ serve the editor and its API; -editor=false leaves only the tablets' part (env: JASO_PANEL_EDITOR)
+Contraseña del editor:  ⇒ Editor password: 
+Contraseña de administrador:  ⇒ Administrator password: 
+Repítela:  ⇒ Repeat it: 
+las contraseñas no coinciden ⇒ the passwords do not match
+usa al menos 8 caracteres ⇒ use at least 8 characters
+generando token: ⇒ generating the token:
+generando contraseña: ⇒ generating the password:
+generando certificado: ⇒ generating the certificate:
+Token para %q (cópialo ahora, no se puede recuperar): ⇒ Token for %q (copy it now, it cannot be recovered):
+Añádelo a system.yaml bajo system.api.tokens: ⇒ Add it to system.yaml under system.api.tokens:
+\# readonly: true   # descomenta si solo debe consultar, no ejecutar comandos ⇒ # readonly: true   # uncomment it if it should only read, not run commands
+Uso desde un cliente: ⇒ Use from a client:
+curl -H 'Authorization: Bearer %s' http://HOST:PUERTO/api/devices ⇒ curl -H 'Authorization: Bearer %s' http://HOST:PORT/api/devices
+o, en paneles que solo abren una URL:  http://HOST:PUERTO/api/devices?token=%s ⇒ or, on panels that can only open a URL:  http://HOST:PORT/api/devices?token=%s
+Certificado autofirmado escrito: ⇒ Self-signed certificate written:
+%s  (permisos 0600) ⇒ %s  (permissions 0600)
+Huella SHA-256 (compárala en el navegador al aceptar el aviso): ⇒ SHA-256 fingerprint (compare it in the browser when you accept the warning):
+Añade esto a system.yaml bajo system.http: ⇒ Add this to system.yaml under system.http:
+A partir de ahí el binario sirve HTTPS y no abre ningún puerto en claro: ⇒ From then on the program serves HTTPS and opens no plain-text port:
+actualiza los paneles y los enlaces a https:// ⇒ update the panels and the links to https://
+Añade esto a system.yaml bajo system.ui: ⇒ Add this to system.yaml under system.ui:
+\# session_ttl: "12h"   # opcional; lo que dura la sesión desde el login ⇒ # session_ttl: "12h"   # optional; how long the session lasts from login

@@ -1,6 +1,7 @@
 import { crossCommand, type MatrixWidget, type StatusSnapshot, type StepResult } from "@jaso-panel/shared";
 import { useEffect, useState } from "react";
 import { inputColor, matrixFit, matrixSizes, MATRIX_BAR, MATRIX_GAP, MATRIX_HEAD, MATRIX_MID } from "./matrix.js";
+import { tr } from "../idioma.js";
 
 /** Lo que se espera a que el equipo diga que ya está. */
 const CONFIRM_MS = 10_000;
@@ -76,7 +77,7 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
     const timer = setTimeout(() => {
       const keys = unconfirmed.split(" ");
       setSent((s) => drop(s, keys));
-      setError(`Enviado, pero el equipo no lo confirma: ${keys.map((o) => outputName.get(o) ?? o).join(", ")}`);
+      setError(tr(`Enviado, pero el equipo no lo confirma: ${keys.map((o) => outputName.get(o) ?? o).join(", ")}`, `Sent, but the device does not confirm it: ${keys.map((o) => outputName.get(o) ?? o).join(", ")}`));
     }, CONFIRM_MS);
     return () => clearTimeout(timer);
   }, [unconfirmed, sending, sent]);
@@ -88,7 +89,7 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
   }, [error]);
 
   const tapOutput = (output: string) => {
-    if (picked === null) return setError("Toca antes una entrada");
+    if (picked === null) return setError(tr("Toca antes una entrada", "Tap an input first"));
     setError(null);
     setPending((p) => (p[output] === picked ? drop(p, [output]) : { ...p, [output]: picked }));
   };
@@ -111,7 +112,7 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
       if (failed.length > 0) setError(`${bad.map((o) => outputName.get(o)).join(", ")}: ${failed[0]!.message}`);
       setPicked(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo ejecutar.");
+      setError(err instanceof Error ? err.message : tr("No se pudo ejecutar.", "It could not be done."));
     } finally {
       setSending(false);
     }
@@ -128,7 +129,7 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
       const [result] = await send([crossCommand(cover, to)]);
       if (result && !result.ok) problem = result.error.message;
     } catch (err) {
-      problem = err instanceof Error ? err.message : "No se pudo ejecutar.";
+      problem = err instanceof Error ? err.message : tr("No se pudo ejecutar.", "It could not be done.");
     }
     if (problem === undefined) return;
     // No ha cambiado: como estaba.
@@ -139,15 +140,15 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
   const waits = (key: string) => sent[key] !== undefined && live.get(key) !== undefined && live.get(key) !== sent[key];
   const shownIn = (o: string) => pending[o] ?? sent[o] ?? live.get(o) ?? undefined;
   const inUse = new Set(widget.outputs.map((o) => shownIn(o.key)));
-  const hint = picked !== null ? `${inputName.get(picked) ?? ""}: toca sus salidas` : marked.length > 0 ? "Pulsa Enter para aplicar" : "Toca una entrada";
+  const hint = picked !== null ? tr(`${inputName.get(picked) ?? ""}: toca sus salidas`, `${inputName.get(picked) ?? ""}: tap its outputs`) : marked.length > 0 ? tr("Pulsa Enter para aplicar", "Press Enter to apply") : tr("Toca una entrada", "Tap an input");
   const hidden = new Set(covers.filter((c) => isCovered(c.key)).map((c) => c.key.replace(/^\D+/, "")));
   const grid = (cols: number): React.CSSProperties => ({ gridTemplateColumns: `repeat(${cols}, ${fit.cell}px)`, gridAutoRows: fit.cell, gap: MATRIX_GAP });
   const head = { height: MATRIX_HEAD };
   const font = Math.round(Math.max(11, Math.min(19, fit.cell * 0.15)));
 
   const groups = [
-    <section key="in" aria-label="Entradas">
-      <h3 style={head}>Entradas</h3>
+    <section key="in" aria-label={tr("Entradas", "Inputs")}>
+      <h3 style={head}>{tr("Entradas", "Inputs")}</h3>
       <div className="matrix-grid" style={grid(fit.cols[0]!)}>
         {widget.inputs.map((i) => (
           <button
@@ -163,8 +164,8 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
         ))}
       </div>
     </section>,
-    <section key="out" aria-label="Salidas">
-      <h3 style={head}>Salidas</h3>
+    <section key="out" aria-label={tr("Salidas", "Outputs")}>
+      <h3 style={head}>{tr("Salidas", "Outputs")}</h3>
       <div className="matrix-grid" style={grid(fit.cols[1]!)}>
         {widget.outputs.map((o) => {
           const from = shownIn(o.key);
@@ -186,8 +187,8 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
         })}
       </div>
     </section>,
-    <section key="cover" aria-label="Tapar imagen">
-      <h3 style={head}>Tapar imagen</h3>
+    <section key="cover" aria-label={tr("Tapar imagen", "Blank picture")}>
+      <h3 style={head}>{tr("Tapar imagen", "Blank picture")}</h3>
       <div className="matrix-grid" style={grid(fit.cols[2] ?? 1)}>
         {covers.map((c) => {
           const on = isCovered(c.key);
@@ -200,7 +201,7 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
               onClick={() => void tapCover(c.key)}
             >
               <span>{c.label}</span>
-              <small>{on ? "Tapada" : "Se ve"}</small>
+              <small>{on ? tr("Tapada", "Blanked") : tr("Se ve", "Visible")}</small>
             </button>
           );
         })}
@@ -217,9 +218,9 @@ export function Matrix({ widget, width, height, disabled, snapshot, send }: Matr
       ))}
       <div className={fit.width < 420 ? "matrix-bar narrow" : "matrix-bar"} style={{ height: MATRIX_BAR, width: Math.max(fit.width, Math.min(width, 320)) }}>
         <span className={fit.width < 420 ? "matrix-hint sr-only" : "matrix-hint"} role="status">{hint}</span>
-        {(marked.length > 0 || picked !== null) && <button onClick={cancel} disabled={sending}>Cancelar</button>}
+        {(marked.length > 0 || picked !== null) && <button onClick={cancel} disabled={sending}>{tr("Cancelar", "Cancel")}</button>}
         <button className="matrix-enter" disabled={disabled || sending || marked.length === 0} onClick={() => void enter()}>
-          {sending ? "Aplicando…" : marked.length > 0 ? `Enter · ${marked.length}` : "Enter"}
+          {sending ? tr("Aplicando…", "Applying…") : marked.length > 0 ? `Enter · ${marked.length}` : "Enter"}
         </button>
       </div>
       {error && <p className="error small failed" role="alert">{error}</p>}
