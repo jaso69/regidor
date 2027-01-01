@@ -263,6 +263,12 @@ class Ventana(Gtk.ApplicationWindow):
         Gtk.AlertDialog(message=titulo, detail=detalle, buttons=["Aceptar"]).show(self)
 
 
+def letra(ajustes, *_):
+    """En KDE sin xdg-desktop-portal-gtk, la escala de la letra llega como 0 y la página sale en blanco: se pone la normal."""
+    if ajustes.get_property("gtk-xft-dpi") == 0:
+        ajustes.set_property("gtk-xft-dpi", 96 * 1024)
+
+
 class Regidor(Gtk.Application):
     def __init__(self, apagando):
         # Dos programas distintos: apagar con la otra ventana abierta no puede acabar en ella.
@@ -274,7 +280,10 @@ class Regidor(Gtk.Application):
             estilo = Gtk.CssProvider()
             estilo.load_from_string(CSS)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), estilo, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+            ajustes = Gtk.Settings.get_default()
+            ajustes.set_property("gtk-application-prefer-dark-theme", True)
+            ajustes.connect("notify::gtk-xft-dpi", letra)  # puede llegar con la ventana ya abierta
+            letra(ajustes)
             (Apagar if self.apagando else Ventana)(self)
         self.get_active_window().present()
 
