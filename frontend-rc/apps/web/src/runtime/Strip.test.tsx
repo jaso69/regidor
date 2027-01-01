@@ -75,4 +75,15 @@ describe("canal de mesa", () => {
     fireEvent.pointerUp(track);
     expect(sent).toHaveLength(1);
   });
+
+  it("tumbado, un dedo que pasa para desplazar la lista no lo mueve", () => {
+    const send = vi.fn(async () => true);
+    render(<Strip widget={widget} vertical={false} disabled={false} snapshot={snap({ ch5_fader: 0.5 })} send={send} />);
+    const track = screen.getByRole("slider");
+    track.getBoundingClientRect = () => ({ height: 32, width: 226 }) as DOMRect;
+    fireEvent.pointerDown(track, { clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(track, { clientX: 104, clientY: 60 });
+    fireEvent.pointerCancel(track);
+    expect(send).not.toHaveBeenCalled();
+  });
 });

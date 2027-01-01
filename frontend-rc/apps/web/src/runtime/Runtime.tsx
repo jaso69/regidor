@@ -235,7 +235,7 @@ function PageSurface({
             if (!box) return null;
             // El aviso va al final de la línea del título: que no lo pise.
             const shown = down.some((t) => t.box === box) ? { ...box, w: box.w - DOWN_W } : box;
-            return children(withFont(w, box.font), { ...boxStyle(shown), ...(titled.has(w.id) ? { "--dot": "none" } : {}) }, box.vertical);
+            return children(withFont(w, box.font), { ...boxStyle(shown), ...(titled.has(w.id) ? { "--dot": "none" } : {}) }, box.vertical === true);
           })}
           {down.map(({ box }) => (
             <span key={`${box.x} ${box.y}`} className="block-down" style={{ top: box.y, height: box.h, left: box.x + box.w - DOWN_W, width: DOWN_W }}>

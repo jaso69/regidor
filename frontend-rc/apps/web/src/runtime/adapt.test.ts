@@ -67,4 +67,34 @@ describe("el mando se recoloca según la pantalla", () => {
       }
     }
   });
+
+  it("dos equipos pegados, cada uno con su título, no se mezclan", () => {
+    const p = page(dev("tv", 6), dev("led", 4, 1));
+    const second = p.widgets.filter((w) => "ref" in w ? w.ref.deviceId === "led" : w.kind === "label" && w.text === "Led");
+    const edge = Math.max(...p.widgets.filter((w) => "ref" in w && w.ref.deviceId === "tv").map((w) => w.x + w.w));
+    const shift = Math.min(...second.map((w) => w.x)) - edge - 12;
+    const close: Page = { ...p, widgets: p.widgets.map((w) => (second.includes(w) ? { ...w, x: w.x - shift } : w)) };
+    expect(adaptPage(close, 1280, 800)!.titles.map((t) => t.refs.map((r) => r.deviceId))).toEqual([["tv"], ["led"]]);
+  });
+
+  describe("una mesa colocada a mano", () => {
+    // El mando de verdad que salía partido, con las macros en medio de los canales.
+    const macro = (id: string, x: number): Page["widgets"][number] => ({ id, kind: "button", label: id, ref: { serverId: "s", deviceId: "@macros" }, command: id, x, y: 2, w: 183, h: 72 });
+    const fader = (id: string, x: number, y: number, w = 92, h = 260): Page["widgets"][number] => ({
+      id, kind: "slider", label: id, ref: { serverId: "s", deviceId: "midas" }, command: id, param: "value", min: 0, max: 1, step: 0.005, display: "db", mute: { on: "a", off: "b" }, x, y, w, h,
+    });
+    const places = [[48, 79], [167, 82], [294, 82], [414, 85], [543, 82], [673, 89], [57, 361], [173, 355], [298, 359], [418, 357], [543, 358], [673, 357]] as const;
+    const p: Page = {
+      id: "p", title: "Sonido", columns: 6, canvas: { w: 1280, h: 800 },
+      widgets: [macro("encender", 788), macro("apagar", 1003), { id: "midas", kind: "label", text: "Midas", x: 40, y: 16, w: 716, h: 44 }, fader("general", 858, 107, 97, 512), ...places.map(([x, y], i) => fader(`c${i + 1}`, x, y))],
+    };
+    it("es un solo bloque, con los canales en orden y las macros arriba", () => {
+      for (const [w, h] of SCREENS) {
+        const out = adaptPage(p, w, h)!;
+        const order = [...out.boxes].sort(([, a], [, c]) => (Math.abs(a.y - c.y) > 1 ? a.y - c.y : a.x - c.x)).map(([id]) => id);
+        expect(order, `${w}x${h}`).toEqual(["encender", "apagar", "midas", ...places.map((_, i) => `c${i + 1}`), "general"]);
+        expect(out.titles).toHaveLength(1);
+      }
+    });
+  });
 });

@@ -7,6 +7,8 @@ type SliderWidget = Extract<Widget, { kind: "slider" }>;
 const LIVE_MS = 100;
 /** Las luces van por un bus o una radio lentos: menos órdenes. */
 const LIGHT_MS = 250;
+/** Un fader tumbado está en una lista que se desplaza: hasta aquí, el dedo puede estar solo de paso. */
+const PASSING_PX = 8;
 
 /** Los decibelios de un fader M32/X32, que en la mesa va de 0 a 1 en cuatro tramos. */
 export function faderDb(f: number): string {
@@ -30,7 +32,7 @@ export function Strip({ widget, vertical, disabled, snapshot, send }: StripProps
   const liveMuted = readFlag(snapshot, widget.mute?.statusKey);
   const [local, setLocal] = useState<number | null>(null);
   const [localMuted, setLocalMuted] = useState<boolean | null>(null);
-  const drag = useRef<{ from: number; at: number; length: number } | null>(null);
+  const drag = useRef<{ from: number; at: number; length: number; moving: boolean } | null>(null);
   const track = useRef<HTMLDivElement>(null);
 
   // Lo que dice el equipo manda, salvo con el dedo puesto. Si no lo dice, vale lo último que se pidió.
@@ -103,12 +105,18 @@ export function Strip({ widget, vertical, disabled, snapshot, send }: StripProps
           if (disabled) return;
           const box = track.current!.getBoundingClientRect();
           // Se mueve desde donde está: apoyar el dedo no puede dar un golpe de volumen.
-          drag.current = { from: value ?? widget.min, at: at(e), length: Math.max(1, (vertical ? box.height : box.width) - KNOB) };
+          drag.current = { from: value ?? widget.min, at: at(e), length: Math.max(1, (vertical ? box.height : box.width) - KNOB), moving: vertical };
           e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={(e) => {
           const d = drag.current;
-          if (d) move(d.from + ((at(e) - d.at) / d.length) * range);
+          if (!d) return;
+          if (!d.moving) {
+            if (Math.abs(at(e) - d.at) < PASSING_PX) return;
+            d.moving = true;
+            d.at = at(e);
+          }
+          move(d.from + ((at(e) - d.at) / d.length) * range);
         }}
         onPointerUp={release}
         onPointerCancel={release}

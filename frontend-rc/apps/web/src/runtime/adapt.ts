@@ -30,6 +30,8 @@ export interface Adapted {
 
 /** En el lienzo, lo que está a menos de esto va junto. Entre los botones de un equipo hay 12; entre equipos, 28 o más. */
 const NEAR = 24;
+/** Lo de un mismo equipo sigue siendo suyo aunque se haya colocado a mano algo más suelto. */
+const LOOSE = 120;
 /** Por debajo de esto un botón no se acierta de pie: mejor desplazarse. */
 const MIN_UNIT = 52;
 const MAX_UNIT = 150;
@@ -73,7 +75,8 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
   const boxes = new Map<string, Box>();
   let top = pad;
   // El nombre del mando y «Encender todo»: a lo ancho, arriba.
-  if (blocks.length > 1 && isHeader(blocks[0]!)) top = placeHeader(blocks.shift()!, inner, top, height, boxes);
+  const header = takeHeader(blocks);
+  if (header) top = placeHeader(header, inner, top, height, boxes);
 
   const best = chooseShape(blocks, inner.w, height - top - pad);
   const { columns, perRow, unit, gap, blockGap } = best;
@@ -257,7 +260,7 @@ function linesOf(block: Block, { perRow, strips, room }: Fit): Line[] {
     } else if (isText(w)) {
       flush();
       // Dibujado en pequeño es una nota, no un título.
-      lines.push({ title: w, h: w.kind === "label" && (w.style?.fontSize ?? 99) <= 16 ? NOTE : TITLE });
+      lines.push({ title: w, h: isNote(w) ? NOTE : TITLE });
     } else if (all.includes(w)) {
       // Todos juntos, donde esté el primero, y las filas parejas: 9 y 8, no 12 y 5.
       if (w !== all[0]) continue;
@@ -296,6 +299,16 @@ function fontFor(unit: number, cell: number, longest: number, icon: boolean): nu
 /** El nombre del mando y lo que vale para toda la sala. Un bloque de macros con su título es uno más. */
 const isHeader = (block: Block) => block.refs.every((r) => r.deviceId === MACROS) && !(block.refs.length > 0 && block.title?.kind === "label" && block.title.text === "Macros");
 
+/** Saca de los bloques la cabecera: el primero, y las macros sueltas de la misma altura, estén donde estén. */
+function takeHeader(blocks: Block[]): Block | undefined {
+  const topOf = (b: Block) => Math.min(...b.widgets.map((w) => w.y));
+  const first = Math.min(...blocks.map(topOf));
+  const parts = blocks.filter((b, i) => isHeader(b) && (i === 0 || (topOf(b) - first <= 40 && !b.widgets.some(isText))));
+  if (parts.length === 0 || parts.length === blocks.length) return blocks.length > 1 && parts.length > 0 ? blocks.shift() : undefined;
+  for (const part of parts) blocks.splice(blocks.indexOf(part), 1);
+  return { widgets: parts.flatMap((b) => b.widgets), title: parts[0]!.title, refs: parts.flatMap((b) => b.refs) };
+}
+
 /** Junta lo que está cerca. El orden es el de lectura: por filas y, dentro, de izquierda a derecha. */
 export function blocksOf(widgets: Widget[]): Block[] {
   const left = [...widgets];
@@ -305,8 +318,9 @@ export function blocksOf(widgets: Widget[]): Block[] {
     for (let i = 0; i < group.length; i++) {
       for (let j = left.length - 1; j >= 0; j--) if (near(group[i]!, left[j]!)) group.push(...left.splice(j, 1));
     }
-    groups.push(group);
+    groups.push(...splitTitled(group));
   }
+  joinLoose(groups);
   const topOf = (g: Widget[]) => Math.min(...g.map((w) => w.y));
   const leftOf = (g: Widget[]) => Math.min(...g.map((w) => w.x));
   return groups
@@ -319,7 +333,66 @@ export function blocksOf(widgets: Widget[]): Block[] {
     });
 }
 
+/** Los equipos de un grupo; las macros cuentan como uno. */
+const ownersOf = (group: Widget[]) => new Set(group.filter((w) => !isText(w)).flatMap((w) => (w.kind === "macro" ? [MACROS] : refsOfWidget(w).map((r) => (r.deviceId === MACROS ? MACROS : refKey(r))))));
+
+const isNote = (w: Widget) => w.kind === "label" && (w.style?.fontSize ?? 99) <= 16;
+
+/** Dos títulos a la misma altura son dos bloques, por pegados que estén: a cada uno, lo que tiene debajo. */
+function splitTitled(group: Widget[]): Widget[][] {
+  const titles = group.filter((w) => isText(w) && !isNote(w));
+  const shared = (a: Widget, b: Widget) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  if (!titles.some((a) => titles.some((b) => a !== b && a.y < b.y + b.h && b.y < a.y + a.h && shared(a, b) <= 0))) return [group];
+  const parts = new Map<Widget | undefined, Widget[]>();
+  for (const w of group) {
+    if (titles.includes(w)) continue;
+    const above = titles.filter((t) => t.y + t.h / 2 <= w.y && shared(t, w) > 0);
+    const low = Math.max(...above.map((t) => t.y));
+    const own = above.filter((t) => low - t.y <= 20).sort((a, b) => shared(b, w) - shared(a, w))[0];
+    parts.set(own, [...(parts.get(own) ?? []), w]);
+  }
+  // Un rótulo sin nada debajo, como el nombre del mando, va con lo que no tiene título.
+  const rest = [...titles.filter((t) => !parts.has(t)), ...(parts.get(undefined) ?? [])];
+  return [...titles.filter((t) => parts.has(t)).map((t) => [t, ...parts.get(t)!]), ...(rest.length > 0 ? [rest] : [])];
+}
+
+/** Un trozo sin título y de un solo equipo va con lo demás de ese equipo, si no está lejos. */
+function joinLoose(groups: Widget[][]): void {
+  const gap = (a: Widget, b: Widget) => Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h);
+  const loose = (g: Widget[]) => !g.some(isText) && ownersOf(g).size === 1;
+  for (let again = true; again; ) {
+    again = false;
+    for (const part of groups) {
+      if (!loose(part)) continue;
+      const [owner] = ownersOf(part);
+      const home = groups
+        .filter((g) => g !== part && ownersOf(g).has(owner!))
+        .map((g) => ({ g, far: Math.min(...g.flatMap((a) => part.map((b) => gap(a, b)))) }))
+        .sort((a, b) => a.far - b.far)[0];
+      if (!home || home.far > LOOSE) continue;
+      home.g.push(...part);
+      groups.splice(groups.indexOf(part), 1);
+      again = true;
+      break;
+    }
+  }
+}
+
 function readingOrder(group: Widget[]): Widget[] {
+  // Uno alto al lado de varias filas, como el general de una mesa, va antes o después de todas, no en medio.
+  const beside = group.filter((w) => {
+    const next = group.filter((o) => o !== w && o.h <= w.h / 1.5 && o.y < w.y + w.h && w.y < o.y + o.h);
+    return next.some((a) => next.some((b) => b.y >= a.y + a.h)) && (next.every((o) => o.x >= w.x + w.w) || next.every((o) => o.x + o.w <= w.x));
+  });
+  if (beside.length > 0 && beside.length < group.length) {
+    const rest = readingOrder(group.filter((w) => !beside.includes(w)));
+    for (const w of beside.sort((a, b) => a.x - b.x)) {
+      const next = rest.flatMap((o, i) => (!beside.includes(o) && o.y < w.y + w.h && w.y < o.y + o.h ? [i] : []));
+      const left = rest[next[0]!]!.x > w.x;
+      rest.splice(left ? next[0]! : next.at(-1)! + 1, 0, w);
+    }
+    return rest;
+  }
   const rows: Widget[][] = [];
   for (const w of [...group].sort((a, b) => a.y - b.y)) {
     const row = rows.at(-1);
@@ -329,8 +402,12 @@ function readingOrder(group: Widget[]): Widget[] {
   return rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
 }
 
+/** De equipos distintos, tocarse solo por la esquina no es estar junto. */
 const near = (a: Widget, b: Widget) =>
-  a.x < b.x + b.w + NEAR && b.x < a.x + a.w + NEAR && a.y < b.y + b.h + NEAR && b.y < a.y + a.h + NEAR;
+  (!cornered(a, b) || sharesDevice(a, b)) && a.x < b.x + b.w + NEAR && b.x < a.x + a.w + NEAR && a.y < b.y + b.h + NEAR && b.y < a.y + a.h + NEAR;
+
+const cornered = (a: Widget, b: Widget) => (a.x >= b.x + b.w || b.x >= a.x + a.w) && (a.y >= b.y + b.h || b.y >= a.y + a.h);
+const sharesDevice = (a: Widget, b: Widget) => [...ownersOf([a])].some((o) => ownersOf([b]).has(o));
 
 export function anyOverlap(widgets: Widget[]): boolean {
   // Un roce de pocos píxeles es de arrastrar a mano, no un dibujo con capas.
