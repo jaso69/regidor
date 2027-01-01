@@ -150,6 +150,8 @@ function split(all: DeviceControl[]): DeviceControl[][] {
 const STRIP_H = 260;
 /** Más bajo, a un fader de pie no le queda recorrido. */
 const STRIP_MIN_H = 180;
+/** Lo que se pueden estrechar en el lienzo para no ocupar otra columna: cuatro caben en una. */
+const STRIP_TIGHT = 85;
 /** Los que caben de pie a lo ancho del lienzo. */
 const STRIPS_PER_ROW = Math.floor((DEFAULT_CANVAS.w - 2 * MARGIN + INNER) / (STRIP_W + INNER));
 
@@ -172,7 +174,7 @@ export const blockWidth = (controls: DeviceControl[], width: number) => {
   const all = sizes.reduce((n, size) => n + cols(size), 0);
   return Math.max(width, Math.min(DEFAULT_CANVAS.w - 2 * MARGIN, all * (MATRIX_CELL + MATRIX_GAP) - sizes.length * MATRIX_GAP + (sizes.length - 1) * MATRIX_MID));
 };
-const stripsWidth = (controls: DeviceControl[], width: number) => Math.max(width, stripsPerRow(controls) * (STRIP_W + INNER) - INNER);
+const stripsWidth = (controls: DeviceControl[], width: number) => Math.max(width, stripsPerRow(controls) * (STRIP_TIGHT + INNER) - INNER);
 
 /** Un bloque: el nombre del equipo, sus faders de pie, sus botones de dos en dos y sus niveles, desde `(0, 0)`. */
 export function deviceBlock(entry: RoomDevice, width: number, controls = controlsOf(entry.device), title = deviceTitle(entry.device.id)): { widgets: Widget[]; height: number } {

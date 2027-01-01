@@ -99,6 +99,15 @@ describe("una mesa", () => {
   const strips = (n: number) => Array.from({ length: n }, (_, i) => strip(i));
   const faders = (page: { widgets: Widget[] }) => page.widgets.filter((w) => w.kind === "slider");
 
+  it("cuatro luces caben de pie en una columna, y el equipo siguiente va al lado", () => {
+    const [page] = generateLayout("A", [device("tv", many(4)), device("luces", strips(4)), device("tele", many(4))]).pages;
+    const xs = (id: string) => page!.widgets.filter((w) => "ref" in w && w.ref?.deviceId === id).map((w) => [w.x, w.x + w.w, w.y] as const);
+    const lights = xs("luces");
+    expect(new Set(lights.map((b) => b[2])).size).toBe(1);
+    expect(Math.max(...lights.map((b) => b[1])) - Math.min(...lights.map((b) => b[0]))).toBeLessThanOrEqual(378);
+    expect(Math.min(...xs("tele").map((b) => b[2]))).toBe(lights[0]![2]);
+  });
+
   it("sus faders salen de pie, en filas parejas, con otros equipos o sin ellos", () => {
     for (const n of [3, 5, 11, 13, 16, 33]) {
       for (const others of [[], [device("tv", power), device("luz", many(6))]]) {
