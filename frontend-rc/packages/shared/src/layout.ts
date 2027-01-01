@@ -267,6 +267,8 @@ export const matrixWidgetSchema = widgetBase.extend({
   ref: deviceRefSchema,
   inputs: z.array(matrixPointSchema).min(1).max(MATRIX_MAX),
   outputs: z.array(matrixPointSchema).min(1).max(MATRIX_MAX),
+  /** Las salidas que se pueden tapar: `blank1` se tapa con `blank1_on` y se enseña con `blank1_off`. */
+  covers: z.array(matrixPointSchema).max(MATRIX_MAX).optional(),
 });
 
 export const widgetSchema = z.discriminatedUnion("kind", [
@@ -338,9 +340,12 @@ export function refKey(ref: DeviceRef): string {
 /** El comando que lleva una entrada a una salida. */
 export const crossCommand = (output: string, input: string): string => `${output}_${input}`;
 
-/** Todos los cruces de una matriz. */
-export const crossesOf = (widget: MatrixWidget): { output: string; input: string; command: string }[] =>
-  widget.outputs.flatMap((o) => widget.inputs.map((i) => ({ output: o.key, input: i.key, command: crossCommand(o.key, i.key) })));
+/** Todos los cruces de una matriz, y lo de tapar sus salidas, que va igual: «on» u «off» en lugar de la entrada. */
+export const crossesOf = (widget: Pick<MatrixWidget, "inputs" | "outputs" | "covers">): { output: string; input: string; command: string }[] =>
+  [
+    ...widget.outputs.flatMap((o) => widget.inputs.map((i) => ({ output: o.key, input: i.key }))),
+    ...(widget.covers ?? []).flatMap((c) => ["on", "off"].map((input) => ({ output: c.key, input }))),
+  ].map((c) => ({ ...c, command: crossCommand(c.output, c.input) }));
 
 /**
  * El `action` de un elemento, si lo tiene. Solo los elementos presentacionales de v2

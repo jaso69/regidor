@@ -22,7 +22,7 @@ import { isStanding } from "../runtime/adapt.js";
 import { Matrix } from "../runtime/Matrix.js";
 import { Strip } from "../runtime/Strip.js";
 import { GRID, guidesFor, snapMove, snapResize, straighten, type Rect } from "./align.js";
-import { controlsOf, deviceTitle, isCross, matrixOf, type RoomDevice } from "./generate.js";
+import { controlsOf, deviceTitle, matrixControls, type RoomDevice } from "./generate.js";
 import {
   addControls,
   addDevice,
@@ -33,6 +33,7 @@ import {
   changeControl,
   controlOf,
   goneIn,
+  hasLooseCovers,
   hasLooseCrosses,
   hasPowerMacros,
   isDrawnAsIs,
@@ -597,6 +598,7 @@ function Inspector({
       {widget.kind === "matrix" && (
         <p className="small">
           {deviceTitle(widget.ref.deviceId)}: {widget.inputs.length} entradas y {widget.outputs.length} salidas. Se toca una entrada, sus salidas y Enter.
+          {widget.covers ? " Tapar la imagen va aparte: pulsado, esa salida está tapada." : ""}
           Sus nombres, y cuáles salen, se eligen en Equipos.
         </p>
       )}
@@ -1210,7 +1212,8 @@ function DeviceEntry({
   const placed = all.filter((c) => !missing.includes(c));
   const renamed = renamedWidgets(layout, entry).size;
   // La matriz cuenta como una sola cosa, no como sus doscientos cruces.
-  const crosses = matrixOf(all) ? missing.filter(isCross) : [];
+  const inside = new Set(matrixControls(all));
+  const crosses = missing.filter((c) => inside.has(c));
   const lacking = missing.length - crosses.length + (crosses.length > 0 ? 1 : 0);
   if (all.length === 0) return null;
   // Lo que se toca va a la página que se está viendo, aunque el equipo esté en otra.
@@ -1250,8 +1253,8 @@ function DeviceEntry({
       {present && missing.length === 0 && !hasLooseCrosses(layout, entry) && <p className="small ok">✓ Está entero</p>}
       {hasLooseCrosses(layout, entry) && (
         <p className="small">
-          Está con un botón por cada cruce.{" "}
-          <button className="link" onClick={() => onEdit(toMatrix(layout, entry))}>Ponerla como una matriz</button>
+          {hasLooseCovers(layout, entry) ? "Tapar la imagen está en botones sueltos." : "Está con un botón por cada cruce."}{" "}
+          <button className="link" onClick={() => onEdit(toMatrix(layout, entry))}>{hasLooseCovers(layout, entry) ? "Meterlos en la matriz" : "Ponerla como una matriz"}</button>
         </p>
       )}
       {renamed > 0 && (
@@ -1276,7 +1279,7 @@ function Chips({ controls, onPick, onCarry }: { controls: DeviceControl[]; onPic
       + {controlName(control)}
     </button>
   );
-  const crosses = matrixOf(controls) ? controls.filter(isCross) : [];
+  const crosses = matrixControls(controls);
   return (
     <div className="chips">
       <p className="muted small">Arrástrala a su sitio, o tócala y se coloca sola en esta página.</p>

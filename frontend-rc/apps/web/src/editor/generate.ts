@@ -1,8 +1,8 @@
-import { LAYOUT_SCHEMA_VERSION, MATRIX_MAX, type DeviceControl, type DeviceView, crossCommand, type Layout, type MacroStep, type MatrixWidget, type Page, type Widget } from "@jaso-panel/shared";
+import { LAYOUT_SCHEMA_VERSION, MATRIX_MAX, type DeviceControl, type DeviceView, crossCommand, crossesOf, type Layout, type MacroStep, type MatrixWidget, type Page, type Widget } from "@jaso-panel/shared";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { MACROS } from "../macros.js";
 import { padBoxes, padOf } from "../pad.js";
-import { MATRIX_GAP, MATRIX_MID, matrixHeight } from "../runtime/matrix.js";
+import { MATRIX_GAP, MATRIX_MID, matrixHeight, matrixSizes } from "../runtime/matrix.js";
 import { STRIP_MAX_W, STRIP_MIN, STRIP_W } from "../runtime/adapt.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 
@@ -65,16 +65,22 @@ export function controlWidget(
 
 const CROSS = /^(out\d+)_(in\d+)$/;
 export const isCross = (c: { command: string }) => CROSS.test(c.command);
+/** Tapar la imagen de una salida, y volver a enseñarla. */
+const COVER = /^(blank\d+)_(on|off)$/;
+export const isCover = (c: { command: string }) => COVER.test(c.command);
 
-/** Las entradas y las salidas de unos controles, si entre todos hacen una matriz entera. Con una sola salida bastan sus botones. */
-export function matrixOf(controls: DeviceControl[]): Pick<MatrixWidget, "inputs" | "outputs"> | null {
+/** Las entradas y las salidas de unos controles, y las que se pueden tapar, si entre todos hacen una matriz entera. Con una sola salida bastan sus botones. */
+export type MatrixParts = Pick<MatrixWidget, "inputs" | "outputs" | "covers">;
+export function matrixOf(controls: DeviceControl[]): MatrixParts | null {
   const inputs = new Map<string, string>();
   const outputs = new Map<string, string>();
-  const commands = new Set<string>();
+  const covers = new Map<string, string>();
+  const commands = new Set(controls.map((c) => c.command));
   for (const c of controls) {
+    const [, cover] = COVER.exec(c.command) ?? [];
+    if (cover && c.group && commands.has(`${cover}_on`) && commands.has(`${cover}_off`)) covers.set(cover, c.group);
     const [, output, input] = CROSS.exec(c.command) ?? [];
     if (!output || !input || !c.group) continue;
-    commands.add(c.command);
     inputs.set(input, c.label);
     outputs.set(output, c.group);
   }
@@ -82,7 +88,15 @@ export function matrixOf(controls: DeviceControl[]): Pick<MatrixWidget, "inputs"
   if (!whole || inputs.size < 2 || outputs.size < 2 || Math.max(inputs.size, outputs.size) > MATRIX_MAX) return null;
   const list = (points: Map<string, string>) =>
     [...points].map(([key, label]) => ({ key, label })).sort((a, b) => Number(a.key.replace(/\D/g, "")) - Number(b.key.replace(/\D/g, "")));
-  return { inputs: list(inputs), outputs: list(outputs) };
+  return { inputs: list(inputs), outputs: list(outputs), ...(covers.size > 0 ? { covers: list(covers) } : {}) };
+}
+
+/** Los controles que van dentro de la matriz. Ninguno, si no la hay entera. */
+export function matrixControls(controls: DeviceControl[]): DeviceControl[] {
+  const matrix = matrixOf(controls);
+  if (!matrix) return [];
+  const inside = new Set(crossesOf(matrix).map((c) => c.command));
+  return controls.filter((c) => inside.has(c.command));
 }
 
 /** Un bloque del mando: su título y sus controles. */
@@ -98,9 +112,9 @@ export interface Chunk {
  */
 export function deviceChunks(device: DeviceView): Chunk[] {
   const title = deviceTitle(device.id);
-  const crosses = controlsOf(device).filter(isCross);
-  if (matrixOf(crosses)) {
-    const others = controlsOf(device).filter((c) => !isCross(c));
+  const crosses = matrixControls(controlsOf(device));
+  if (crosses.length > 0) {
+    const others = controlsOf(device).filter((c) => !crosses.includes(c));
     const more = others.length > 0 ? deviceChunks({ ...device, controls: others }) : [];
     return [{ title, controls: crosses }, ...more.map((c) => (c.title === title ? { ...c, title: `${title} · más` } : c))];
   }
@@ -154,8 +168,9 @@ export const blockWidth = (controls: DeviceControl[], width: number) => {
   const matrix = matrixOf(controls);
   if (!matrix) return stripsWidth(controls, width);
   const cols = (n: number) => Math.ceil(n / Math.min(4, Math.ceil(Math.sqrt(n))));
-  const all = cols(matrix.inputs.length) + cols(matrix.outputs.length);
-  return Math.max(width, Math.min(DEFAULT_CANVAS.w - 2 * MARGIN, all * (MATRIX_CELL + MATRIX_GAP) - 2 * MATRIX_GAP + MATRIX_MID));
+  const sizes = matrixSizes(matrix);
+  const all = sizes.reduce((n, size) => n + cols(size), 0);
+  return Math.max(width, Math.min(DEFAULT_CANVAS.w - 2 * MARGIN, all * (MATRIX_CELL + MATRIX_GAP) - sizes.length * MATRIX_GAP + (sizes.length - 1) * MATRIX_MID));
 };
 const stripsWidth = (controls: DeviceControl[], width: number) => Math.max(width, stripsPerRow(controls) * (STRIP_W + INNER) - INNER);
 
@@ -164,7 +179,7 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
   const matrix = matrixOf(controls);
   if (matrix) {
     const icon = titleIcon(title, entry.device.driver);
-    const h = matrixHeight(width, MATRIX_H, matrix.inputs.length, matrix.outputs.length);
+    const h = matrixHeight(width, MATRIX_H, matrixSizes(matrix));
     return {
       widgets: [
         { id: newId(), kind: "label", text: title, ...(icon ? { icon } : {}), x: 0, y: 0, w: width, h: TITLE_H, style: { fontSize: 22, fontWeight: "bold", align: "left" } },

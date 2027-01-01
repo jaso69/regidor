@@ -1,7 +1,7 @@
 import type { DeviceRef, MatrixWidget, Page, Widget } from "@jaso-panel/shared";
 import { MACROS } from "../macros.js";
 import { iconOnly, padBoxes, padOf } from "../pad.js";
-import { matrixFit, matrixHeight } from "./matrix.js";
+import { matrixFit, matrixHeight, matrixSizes } from "./matrix.js";
 import { refKey, refsOfWidget } from "@jaso-panel/shared";
 
 /**
@@ -221,7 +221,7 @@ function chooseShape(blocks: Block[], width: number, height: number): Shape {
       // Los faders, de pie si la pantalla da para ello.
       if (width >= STRIP_MIN_BLOCK && fit.strips === 0 && blocks.some((b) => b.widgets.filter((w) => isStrip(w) && !("orientation" in w && w.orientation)).length >= STRIP_MIN)) score -= 60;
       // Y una matriz, con los cuadros grandes.
-      for (const m of blocks.flatMap((b) => b.widgets)) if (m.kind === "matrix") score *= Math.min(1, matrixFit(blockW, heightOf(m, fit), m.inputs.length, m.outputs.length).cell / 110);
+      for (const m of blocks.flatMap((b) => b.widgets)) if (m.kind === "matrix") score *= Math.min(1, matrixFit(blockW, heightOf(m, fit), matrixSizes(m)).cell / 110);
       // A igual comodidad, cada equipo en su columna.
       score += (columns - 1) * 2;
       if (!best || score > best.score) best = { columns, ...fit, unit, gap, blockGap, packed, longest, score };
@@ -230,7 +230,7 @@ function chooseShape(blocks: Block[], width: number, height: number): Shape {
   return best!;
 }
 
-const heightOf = (m: MatrixWidget, { width, tall }: Fit) => matrixHeight(width, tall, m.inputs.length, m.outputs.length);
+const heightOf = (m: MatrixWidget, { width, tall }: Fit) => matrixHeight(width, tall, matrixSizes(m));
 
 /** Cada equipo, en orden, a la columna con más sitio. */
 function pack(blocks: Block[], columns: number, fit: Fit): Block[][] {

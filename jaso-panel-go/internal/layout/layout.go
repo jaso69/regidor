@@ -147,7 +147,8 @@ type Point struct {
 // MatrixMax son las entradas o las salidas que admite una matriz.
 const MatrixMax = 64
 
-// Cross es un cruce de una matriz: el comando que lleva una entrada a una salida.
+// Cross es un cruce de una matriz: el comando que lleva una entrada a una salida, o el que la tapa
+// («blank1» con «on» u «off»).
 type Cross struct{ Output, Input, Command string }
 
 // CrossesOf son todos los cruces de una matriz; de lo demás, ninguno.
@@ -155,10 +156,15 @@ func CrossesOf(w Widget) []Cross {
 	if w.Kind != KindMatrix {
 		return nil
 	}
-	cruces := make([]Cross, 0, len(w.Outputs)*len(w.Inputs))
+	cruces := make([]Cross, 0, len(w.Outputs)*len(w.Inputs)+2*len(w.Covers))
 	for _, o := range w.Outputs {
 		for _, i := range w.Inputs {
 			cruces = append(cruces, Cross{Output: o.Key, Input: i.Key, Command: o.Key + "_" + i.Key})
+		}
+	}
+	for _, t := range w.Covers {
+		for _, a := range []string{"on", "off"} {
+			cruces = append(cruces, Cross{Output: t.Key, Input: a, Command: t.Key + "_" + a})
 		}
 	}
 	return cruces
@@ -228,6 +234,8 @@ type Widget struct {
 	// matrix
 	Inputs  []Point `json:"inputs,omitempty"`
 	Outputs []Point `json:"outputs,omitempty"`
+	// Covers son las salidas que se pueden tapar.
+	Covers []Point `json:"covers,omitempty"`
 
 	// image / icon
 	AssetID string `json:"assetId,omitempty"`
@@ -667,8 +675,8 @@ func validarWidget(w Widget) error {
 		if w.Ref == nil || strings.TrimSpace(w.Ref.ServerID) == "" || strings.TrimSpace(w.Ref.DeviceID) == "" {
 			return fmt.Errorf("%w: una matriz necesita ref", ErrInvalido)
 		}
-		for _, puntos := range [][]Point{w.Inputs, w.Outputs} {
-			if len(puntos) == 0 || len(puntos) > MatrixMax {
+		for i, puntos := range [][]Point{w.Inputs, w.Outputs, w.Covers} {
+			if (len(puntos) == 0 && i < 2) || len(puntos) > MatrixMax {
 				return fmt.Errorf("%w: una matriz necesita entre 1 y %d entradas y salidas", ErrInvalido, MatrixMax)
 			}
 			for _, p := range puntos {

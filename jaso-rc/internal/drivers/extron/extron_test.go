@@ -32,6 +32,10 @@ func TestMatriz(t *testing.T) {
 			return "\r\nLogin Administrator\r\n"
 		case "3*1!":
 			return "Out1 In3 All\r\n"
+		case "1B":
+			return "1\r\n"
+		case "2B":
+			return "0\r\n"
 		case "1%":
 			return "3\r\n"
 		case "\x1b1NI\r":
@@ -44,7 +48,8 @@ func TestMatriz(t *testing.T) {
 		return "E12\r\n"
 	})
 	ctx := context.Background()
-	e.Cfg.Commands = map[string]string{"out1_in3": "3*1!", "out1_in2": "2*1!", "mal": "3*9!"}
+	e.Cfg.Commands = map[string]string{"out1_in3": "3*1!", "out1_in2": "2*1!", "mal": "3*9!",
+		"blank1_on": "1*1B", "blank1_off": "1*0B", "blank2_on": "2*1B", "blank2_off": "2*0B", "blank3_on": "3*1B"}
 	sin, _ := Driver{}.Connect(ctx, e.Cfg)
 	if _, err := sin.Do(ctx, "out1_in3", nil); err == nil || !strings.Contains(err.Error(), "contraseña") {
 		t.Errorf("sin contraseña: %v", err)
@@ -59,6 +64,8 @@ func TestMatriz(t *testing.T) {
 	}
 	if st, _ := c.Status(ctx); st["out1_in3"] != true || st["out1_in2"] != false {
 		t.Errorf("estado = %v", st)
+	} else if _, hay := st["blank3_on"]; hay || st["blank1_on"] != true || st["blank1_off"] != false || st["blank2_on"] != false || st["blank2_off"] != true {
+		t.Errorf("tapadas = %v", st)
 	}
 	n, err := Driver{}.PointNames(ctx, e.Cfg)
 	if err != nil || !maps.Equal(n, map[string]string{"in1": "Atril", "in2": "", "out1": "Pantalla"}) {

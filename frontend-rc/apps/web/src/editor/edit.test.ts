@@ -1,7 +1,7 @@
 import { layoutSchema, type DeviceControl, type Layout, type MatrixWidget, type Widget } from "@jaso-panel/shared";
 import { describe, expect, it } from "vitest";
 import { adaptPage } from "../runtime/adapt.js";
-import { changeControl, controlOf, addControls, addDevice, addPowerMacros, applyNames, blockUnder, brokenWidgets, goneIn, hasLooseCrosses, isPresent, missingControls, moveToPage, prune, removeDevice, looseWidget, renamedWidgets, renameLayout, toMatrix, turn } from "./edit.js";
+import { changeControl, controlOf, addControls, addDevice, addPowerMacros, applyNames, blockUnder, brokenWidgets, goneIn, hasLooseCovers, hasLooseCrosses, isPresent, missingControls, moveToPage, prune, removeDevice, looseWidget, renamedWidgets, renameLayout, toMatrix, turn } from "./edit.js";
 import { MACROS } from "../macros.js";
 import { controlsOf, deviceBlock, generateLayout, type RoomDevice } from "./generate.js";
 
@@ -289,6 +289,54 @@ describe("una matriz entera", () => {
     expect(matrices(prune(more, known(big(5, 2))))[0]).toMatchObject({ inputs: { length: 5 }, outputs: { length: 2 } });
     expect(matrices(prune(more, known(big(3, 4))))[0]).toMatchObject({ inputs: { length: 3 }, outputs: { length: 4 } });
     expect(matrices(prune(more, known(device("matriz", []))))).toHaveLength(0);
+  });
+
+  /** Una Extron con «Tapar imagen» en `n` salidas. */
+  const extron = (ins: number, outs: number, n: number) => {
+    const base = controlsOf(big(ins, outs).device);
+    const covers = Array.from({ length: n }, (_, k) => [["on", "Tapar imagen"], ["off", "Mostrar imagen"]].map(([to, label]): DeviceControl => ({ ...button(`blank${k + 1}_${to}`, label), group: `Salida ${k + 1}` }))).flat();
+    return device("matriz", [...base.slice(0, -1), ...covers, base.at(-1)!]);
+  };
+
+  it("tapar la imagen va dentro, con un botón por salida", () => {
+    for (const [i, o, n] of [[8, 16, 16], [16, 16, 16], [4, 4, 1], [2, 2, 2]] as const) {
+      const entry = extron(i, o, n);
+      for (const layout of [generateLayout("A", [entry]), generateLayout("A", [room[0]!, entry]), addDevice(generateLayout("A", room), 0, entry).layout]) {
+        check(layout, `${i}x${o}x${n}`);
+        expect(matrices(layout).map((m) => m.covers?.length)).toEqual([n]);
+        expect(missingControls(layout, entry)).toEqual([]);
+        expect(hasLooseCrosses(layout, entry)).toBe(false);
+        expect(widgets(layout).filter((w) => w.kind === "button" && w.command.startsWith("blank"))).toEqual([]);
+      }
+    }
+  });
+
+  it("si se marca después entra en la matriz, con su título; si estaba en botones sueltos, los recoge", () => {
+    const entry = extron(8, 16, 16);
+    const plain = addDevice(generateLayout("A", [room[0]!]), 0, big(8, 16)).layout;
+    const named = { ...plain, pages: plain.pages.map((p) => ({ ...p, widgets: p.widgets.map((w) => (w.kind === "label" && w.text === "Matriz" ? { ...w, text: "Matriz del aula" } : w)) })) };
+    const later = addControls(named, 0, entry, missingControls(named, entry)).layout;
+    check(later);
+    expect(matrices(later).map((m) => m.covers?.length)).toEqual([16]);
+    expect(texts(later)).toContain("Matriz del aula");
+
+    const loose = [...Array(16).keys()].map((k) => deviceBlock(entry, 270, controlsOf(entry.device).filter((c) => c.command.startsWith(`blank${k + 1}_`)), `Matriz · Salida ${k + 1}`).widgets.map((w) => ({ ...w, x: w.x + 40 + (k % 4) * 300, y: w.y + 40 + Math.floor(k / 4) * 170 })));
+    const old: Layout = { ...named, pages: [...named.pages, { ...named.pages[0]!, id: "sueltos", title: "Página 9", widgets: loose.flat() }] };
+    expect(hasLooseCovers(old, entry)).toBe(true);
+    const { layout, pageIndex } = toMatrix(old, entry);
+    check(layout);
+    expect(layout.pages).toHaveLength(named.pages.length);
+    expect(layout.pages[pageIndex]!.widgets.some((w) => w.kind === "matrix")).toBe(true);
+    expect(matrices(layout).map((m) => m.covers?.length)).toEqual([16]);
+    expect(hasLooseCrosses(layout, entry)).toBe(false);
+    expect(texts(layout).filter((t) => t.startsWith("Matriz"))).toEqual(["Matriz · más", "Matriz del aula"]);
+  });
+
+  it("una salida que ya no se puede tapar sale de ahí, y lo demás se queda", () => {
+    const layout = generateLayout("A", [extron(4, 4, 4)]);
+    const known = (entry: RoomDevice) => goneIn({ devices: [entry], answered: ["s"], known: ["s"] });
+    expect(matrices(prune(layout, known(extron(4, 4, 2))))[0]).toMatchObject({ outputs: { length: 4 }, covers: { length: 2 } });
+    expect(matrices(prune(layout, known(big(4, 4))))[0]!.covers).toBeUndefined();
   });
 
   it("toma los nombres del equipo", () => {

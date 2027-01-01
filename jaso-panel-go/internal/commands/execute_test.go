@@ -316,11 +316,12 @@ func TestUnaMatrizLlevaVariosCrucesDeUnaVez(t *testing.T) {
 	ref := &layout.Ref{ServerID: serverID, DeviceID: "luz"}
 	l.Pages[0].Widgets = append(l.Pages[0].Widgets, layout.Widget{ID: "matriz", Kind: layout.KindMatrix, W: 1, H: 1, Ref: ref,
 		Inputs:  []layout.Point{{Key: "in1", Label: "PC"}, {Key: "in2", Label: "Cámara"}},
-		Outputs: []layout.Point{{Key: "out1", Label: "Tele"}, {Key: "out2", Label: "Proyector"}}})
+		Outputs: []layout.Point{{Key: "out1", Label: "Tele"}, {Key: "out2", Label: "Proyector"}},
+		Covers:  []layout.Point{{Key: "blank1", Label: "Tele"}}})
 	if err := layout.Validar(l); err != nil {
 		t.Fatal(err)
 	}
-	for _, mal := range [][]string{nil, {"out1_in3"}, {"off"}, {"out1_in1", "out1_in2"}, {"out1_in1", "out1_in1"}} {
+	for _, mal := range [][]string{nil, {"out1_in3"}, {"off"}, {"out1_in1", "out1_in2"}, {"out1_in1", "out1_in1"}, {"blank2_on"}, {"blank1_on", "blank1_off"}} {
 		_, err := EjecutarWidget(context.Background(), l, "matriz", Entrada{Cruces: mal}, deps)
 		var fallo *WidgetExecutionError
 		if !errors.As(err, &fallo) || fallo.Codigo != ErrValorInvalido {
@@ -337,14 +338,17 @@ func TestUnaMatrizLlevaVariosCrucesDeUnaVez(t *testing.T) {
 	if e := strings.Join(mock.ejecutados(), ","); e != "luz out1_in2,luz out2_in2" {
 		t.Errorf("ejecutados = %s", e)
 	}
+	if _, err := EjecutarWidget(context.Background(), l, "matriz", Entrada{Cruces: []string{"blank1_on"}}, deps); err != nil {
+		t.Errorf("tapar: %v", err)
+	}
 	n := 0
 	for _, c := range layout.CommandRefsOf(l) {
-		if strings.HasPrefix(c.Command, "out") {
+		if strings.HasPrefix(c.Command, "out") || strings.HasPrefix(c.Command, "blank") {
 			n++
 		}
 	}
-	if n != 4 {
-		t.Errorf("la autorización tiene que conocer los cuatro cruces: %d", n)
+	if n != 6 {
+		t.Errorf("la autorización tiene que conocer los cuatro cruces y las dos de tapar: %d", n)
 	}
 	l.Pages[0].Widgets[len(l.Pages[0].Widgets)-1].Outputs = nil
 	if layout.Validar(l) == nil {

@@ -694,7 +694,6 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 /* Una matriz: entradas y salidas en cuadros. Cada entrada tiene su color, y las salidas llevan el de la suya. */
 .matrix { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .matrix-sides { display: flex; align-items: flex-start; }
-.matrix-sides.stacked { flex-direction: column; align-items: center; }
 .matrix h3 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
 .matrix-grid { display: grid; }
 .matrix-grid button {
@@ -709,7 +708,10 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .matrix-grid .matrix-out.on, .matrix-grid .matrix-out.on:not(:disabled):hover { background: var(--c); border-color: var(--c); color: #0b0f16; }
 /* Marcada, sin mandar: se ve el color, pero todavía no está lleno. */
 .matrix-grid .matrix-out.pending, .matrix-grid .matrix-out.pending:not(:disabled):hover { background: color-mix(in srgb, var(--c) 30%, var(--button)); border: 3px dashed var(--c); color: var(--text); }
-.matrix-grid .matrix-out.sending { animation: matrix-sending 0.7s ease-in-out infinite alternate; }
+/* Tapada: en negro, con el marco del color de su entrada. */
+.matrix-grid .matrix-out.covered:not(.pending), .matrix-grid .matrix-out.covered:not(.pending):not(:disabled):hover { background: #07090d; border: 3px solid var(--c, var(--button-line)); color: var(--text); }
+.matrix-grid .matrix-cover.on, .matrix-grid .matrix-cover.on:not(:disabled):hover { background: var(--bad); border-color: var(--bad); color: #0b0f16; }
+.matrix-grid .matrix-cover.sending, .matrix-grid .matrix-out.sending { animation: matrix-sending 0.7s ease-in-out infinite alternate; }
 @keyframes matrix-sending { to { opacity: 0.45; } }
 .matrix-bar { display: flex; align-items: stretch; gap: 10px; font-size: 1rem; }
 .matrix-hint { flex: 1; min-width: 0; align-self: center; color: var(--muted); line-height: 1.2; }

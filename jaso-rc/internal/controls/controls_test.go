@@ -98,8 +98,8 @@ func TestMatriz(t *testing.T) {
 		{Command: "out1_in2", Label: "Portátil", Kind: Button, StatusKey: "out1_in2", Group: "Pantalla"},
 		{Command: "out1_in10", Label: "Entrada 10", Kind: Button, StatusKey: "out1_in10", Group: "Pantalla"},
 		{Command: "out2_in1", Label: "Entrada 1", Kind: Button, StatusKey: "out2_in1", Group: "Salida 2"},
-		{Command: "blank1_on", Label: "Tapar imagen", Kind: Button, Group: "Pantalla"},
-		{Command: "blank1_off", Label: "Mostrar imagen", Kind: Button, Group: "Pantalla"},
+		{Command: "blank1_on", Label: "Tapar imagen", Kind: Button, StatusKey: "blank1_on", Group: "Pantalla"},
+		{Command: "blank1_off", Label: "Mostrar imagen", Kind: Button, StatusKey: "blank1_off", Group: "Pantalla"},
 		{Command: "preset_3", Label: "Preset 3", Kind: Button},
 	}
 	if !slices.Equal(l, quiero) {

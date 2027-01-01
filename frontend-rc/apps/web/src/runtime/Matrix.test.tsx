@@ -2,7 +2,7 @@ import type { MatrixWidget, StatusSnapshot, StepResult } from "@jaso-panel/share
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Matrix } from "./Matrix.js";
-import { inputColor, matrixFit, matrixHeight, MATRIX_GAP } from "./matrix.js";
+import { inputColor, matrixFit, matrixHeight } from "./matrix.js";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -93,24 +93,65 @@ describe("una matriz", () => {
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(output(2).textContent).toContain("Entrada 3");
   });
+
+  const withCovers: MatrixWidget = { ...widget, covers: points("blank", "Salida", 3) };
+  const covered = (on: number[], at = 1): StatusSnapshot => {
+    const base = snap([1, 2, 3], at);
+    return { ...base, status: { ...base.status, ...Object.fromEntries([1, 2, 3].flatMap((n) => [[`blank${n}_on`, on.includes(n)], [`blank${n}_off`, !on.includes(n)]])) } } as StatusSnapshot;
+  };
+  const coverView = (send: (c: string[]) => Promise<StepResult[]>, snapshot?: StatusSnapshot) => <Matrix widget={withCovers} width={1200} height={600} disabled={false} snapshot={snapshot} send={send} />;
+  const cover = (n: number) => within(screen.getByRole("region", { name: "Tapar imagen" })).getByRole("button", { name: new RegExp(`^Salida ${n}`) });
+
+  it("tapar va aparte: pulsado tapa la salida, sin Enter, y otra vez la enseña", async () => {
+    const send = vi.fn(ok);
+    const { rerender } = render(coverView(send, covered([2])));
+    const state = () => [1, 2, 3].map((n) => cover(n).getAttribute("aria-pressed"));
+    expect(state()).toEqual(["false", "true", "false"]);
+    expect(output(2).className).toContain("covered");
+    await act(async () => press(cover(1)));
+    expect(send).toHaveBeenLastCalledWith(["blank1_on"]);
+    expect(state()).toEqual(["true", "true", "false"]);
+    rerender(coverView(send, covered([1, 2], 2)));
+    await act(async () => press(cover(2)));
+    expect(send).toHaveBeenLastCalledWith(["blank2_off"]);
+    rerender(coverView(send, covered([1], 3)));
+    expect(state()).toEqual(["true", "false", "false"]);
+    expect(output(1).textContent).toContain("Entrada 1");
+    expect(enter()).toHaveProperty("disabled", true);
+    // Si alguien la destapa en el equipo, también se ve.
+    rerender(coverView(send, covered([], 4)));
+    expect(state()).toEqual(["false", "false", "false"]);
+  });
+
+  it("si tapar falla se queda como estaba; si el equipo no dice nada, vale lo mandado", async () => {
+    const { rerender } = render(coverView(async () => [{ step: 0, ok: false, error: { kind: "device_error", message: "No contesta", retryable: true } }], covered([])));
+    await act(async () => press(cover(3)));
+    expect(cover(3).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("alert").textContent).toBe("Salida 3: No contesta");
+    const send = vi.fn(ok);
+    rerender(coverView(send, undefined));
+    await act(async () => press(cover(3)));
+    await act(async () => press(cover(3)));
+    expect(send.mock.calls).toEqual([[["blank3_on"]], [["blank3_off"]]]);
+  });
 });
 
 describe("el reparto de una matriz", () => {
   it("de 16 por 16: entradas y salidas al lado, en cuadros grandes", () => {
-    expect(matrixFit(1200, 680, 16, 16)).toMatchObject({ beside: true, inCols: 4, outCols: 4 });
-    expect(matrixFit(1200, 680, 16, 16).cell).toBeGreaterThan(110);
+    expect(matrixFit(1200, 680, [16, 16])).toMatchObject({ rows: [[0, 1]], cols: [4, 4] });
+    expect(matrixFit(1200, 680, [16, 16]).cell).toBeGreaterThan(110);
   });
 
   it("cabe siempre en su caja, y el botón nunca es pequeño para el dedo", () => {
     for (const [w, h] of [[1200, 680], [740, 1150], [340, 700], [800, 260]] as const) {
-      for (const [i, o] of [[2, 2], [4, 2], [8, 8], [16, 16], [32, 16], [9, 3]] as const) {
-        const tall = matrixHeight(w, h, i, o);
-        const fit = matrixFit(w, tall, i, o);
-        const note = `${w}x${h} ${i}x${o}`;
+      for (const sizes of [[2, 2], [4, 2], [8, 8], [16, 16], [32, 16], [9, 3], [8, 16, 16], [16, 16, 16], [4, 4, 1]]) {
+        const tall = matrixHeight(w, h, sizes);
+        const fit = matrixFit(w, tall, sizes);
+        const note = `${w}x${h} ${sizes.join("x")}`;
         expect(fit.cell, note).toBeGreaterThanOrEqual(68);
         expect(fit.width, note).toBeLessThanOrEqual(w);
         expect(fit.height, note).toBeLessThanOrEqual(tall);
-        expect(fit.inCols * (fit.cell + MATRIX_GAP), note).toBeLessThanOrEqual(w + MATRIX_GAP);
+        expect(fit.rows.flat(), note).toEqual(sizes.map((_, i) => i));
       }
     }
   });

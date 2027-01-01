@@ -9,38 +9,48 @@ const MAX_CELL = 150;
 /** Más pequeño no se acierta con el dedo: mejor desplazarse. */
 const MIN_CELL = 72;
 
+/** Cuántos botones hay en cada grupo: entradas, salidas y, si las hay, las de tapar. */
+export type MatrixSizes = readonly number[];
+export const matrixSizes = (m: { inputs: unknown[]; outputs: unknown[]; covers?: unknown[] | undefined }): MatrixSizes =>
+  [m.inputs.length, m.outputs.length, m.covers?.length ?? 0].filter((n) => n > 0);
+
 export interface MatrixFit {
   /** El lado de un botón. */
   cell: number;
-  /** Las entradas a la izquierda y las salidas a la derecha; si no, unas encima de otras. */
-  beside: boolean;
-  inCols: number;
-  outCols: number;
+  /** Los grupos de cada fila: las entradas a la izquierda y las salidas a la derecha si caben; si no, unos encima de otros. */
+  rows: number[][];
+  /** Las columnas de botones de cada grupo. */
+  cols: number[];
   width: number;
   height: number;
 }
 
-export function matrixFit(width: number, height: number, inputs: number, outputs: number): MatrixFit {
+export function matrixFit(width: number, height: number, sizes: MatrixSizes): MatrixFit {
   const G = MATRIX_GAP;
-  const span = (n: number, cell: number) => n * cell + (n - 1) * G;
+  const all = sizes.map((_, i) => i);
+  const shapes = [[all], all.map((i) => [i]), ...(sizes.length === 3 ? [[[0, 1], [2]]] : [])];
+  // Las de tapar se reparten como las salidas cuando van al lado, y a lo ancho cuando van debajo.
+  const choices = (n: number) => Array.from({ length: Math.min(8, n) }, (_, i) => i + 1);
   let best: (MatrixFit & { score: number }) | undefined;
-  for (const beside of [true, false]) {
-    for (let inCols = 1; inCols <= Math.min(8, inputs); inCols++) {
-      for (let outCols = 1; outCols <= Math.min(8, outputs); outCols++) {
-        const inRows = Math.ceil(inputs / inCols);
-        const outRows = Math.ceil(outputs / outCols);
-        const cols = beside ? inCols + outCols : Math.max(inCols, outCols);
-        const rows = beside ? Math.max(inRows, outRows) : inRows + outRows;
-        const fixedW = beside ? MATRIX_MID + (cols - 2) * G : (cols - 1) * G;
-        // Cada grupo lleva su rótulo y su hueco debajo.
-        const fixedH = beside ? MATRIX_HEAD + (rows - 1) * G + G + MATRIX_BAR : 2 * MATRIX_HEAD + (rows - 2) * G + 2 * G + MATRIX_BAR;
-        const cell = Math.floor(Math.min(MAX_CELL, (width - fixedW) / cols, (height - fixedH) / rows));
-        // A igual tamaño, como en el equipo: al lado, cuadradas y sin huecos al final.
-        const holes = inCols * inRows - inputs + outCols * outRows - outputs;
-        const score = cell - Math.abs(inCols - inRows) - Math.abs(outCols - outRows) - holes - (beside ? 0 : 4);
-        if (!best || score > best.score) {
-          const w = beside ? span(inCols, cell) + MATRIX_MID + span(outCols, cell) : span(cols, cell);
-          best = { cell, beside, inCols, outCols, width: w, height: fixedH + rows * cell, score };
+  for (const rows of shapes) {
+    for (const a of choices(sizes[0]!)) {
+      for (const b of choices(sizes[1]!)) {
+        for (const c of sizes.length === 3 ? choices(sizes[2]!) : [0]) {
+          const cols = [a, b, c].slice(0, sizes.length);
+          const high = (i: number) => Math.ceil(sizes[i]! / cols[i]!);
+          const across = rows.map((r) => r.reduce((n, i) => n + cols[i]!, 0));
+          const fixedW = rows.map((r, k) => (across[k]! - r.length) * G + (r.length - 1) * MATRIX_MID);
+          const down = rows.map((r) => Math.max(...r.map(high)));
+          const total = down.reduce((n, d) => n + d, 0);
+          // Cada fila de grupos lleva su rótulo y su hueco debajo.
+          const fixedH = rows.length * MATRIX_HEAD + total * G + MATRIX_BAR;
+          const cell = Math.floor(Math.min(MAX_CELL, (height - fixedH) / total, ...across.map((n, k) => (width - fixedW[k]!) / n)));
+          // A igual tamaño, como en el equipo: al lado, cuadradas y sin huecos al final.
+          const uneven = all.reduce((n, i) => n + (rows.some((r) => r.length === 1 && r[0] === 2) && i === 2 ? 0 : Math.abs(cols[i]! - high(i))) + cols[i]! * high(i) - sizes[i]!, 0);
+          const score = cell - uneven - 4 * (rows.length - 1);
+          if (!best || score > best.score) {
+            best = { cell, rows, cols, width: Math.max(...across.map((n, k) => n * cell + fixedW[k]!)), height: fixedH + total * cell, score };
+          }
         }
       }
     }
@@ -50,11 +60,35 @@ export function matrixFit(width: number, height: number, inputs: number, outputs
 }
 
 /** El alto que pide con ese ancho: el que hay, o más si los botones quedarían pequeños. */
-export function matrixHeight(width: number, height: number, inputs: number, outputs: number): number {
-  for (let h = Math.max(200, height); ; h += 20) {
-    const fit = matrixFit(width, h, inputs, outputs);
-    if (fit.cell >= MIN_CELL || h > 6000) return fit.height;
+export function matrixHeight(width: number, height: number, sizes: MatrixSizes): number {
+  const from = Math.max(200, height);
+  const key = `${width} ${from} ${sizes.join()}`;
+  let found = heights.get(key);
+  if (found === undefined) {
+    if (heights.size > 500) heights.clear();
+    heights.set(key, (found = findHeight(width, from, sizes)));
   }
+  return found;
+}
+
+/** La tablet lo pregunta con cada cambio de estado, y siempre para lo mismo. */
+const heights = new Map<string, number>();
+
+function findHeight(width: number, from: number, sizes: MatrixSizes): number {
+  const at = (step: number) => matrixFit(width, from + step * 20, sizes);
+  const first = at(0);
+  if (first.cell >= MIN_CELL) return first.height;
+  let low = 0;
+  let high = 300;
+  let best = at(high);
+  // A más alto, botones más grandes: se busca por mitades el primero que vale.
+  while (best.cell >= MIN_CELL && high - low > 1) {
+    const middle = (low + high) >> 1;
+    const fit = at(middle);
+    if (fit.cell >= MIN_CELL) [high, best] = [middle, fit];
+    else low = middle;
+  }
+  return best.height;
 }
 
 const COLORS = [

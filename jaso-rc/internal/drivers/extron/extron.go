@@ -40,10 +40,15 @@ func (Driver) Points() []drivers.PointGroup {
 // Cross lleva una entrada a una salida, con su sonido.
 func (Driver) Cross(in, out int) string { return fmt.Sprintf("%d*%d!", in, out) }
 
-var cruce = regexp.MustCompile(`^(\d+)\*(\d+)[!%]$`)
+var (
+	cruce = regexp.MustCompile(`^(\d+)\*(\d+)[!%]$`)
+	// tapar es «1*1B» (tapa la salida 1) o «1*0B» (la enseña), y tapada, lo que contesta a «1B»: 2 es sin señal.
+	tapar  = regexp.MustCompile(`^(\d+)\*([01])B$`)
+	tapada = regexp.MustCompile(`^(?:Vmt\s?\d+\*)?([012])$`)
+)
 
-// Reports: lo que hay puesto en cada salida se puede leer.
-func (Driver) Reports(v string) bool { return cruce.MatchString(v) }
+// Reports: lo que hay puesto en cada salida, y si está tapada, se puede leer.
+func (Driver) Reports(v string) bool { return cruce.MatchString(v) || tapar.MatchString(v) }
 
 // Connect prepara la sesión, que se abre con el primer comando.
 func (Driver) Connect(_ context.Context, cfg drivers.DeviceConfig) (drivers.Conn, error) {
@@ -163,12 +168,14 @@ func (c *conn) Do(ctx context.Context, command string, params map[string]any) (d
 	return drivers.Result{Raw: r}, err
 }
 
-// Status dice qué entrada tiene cada salida elegida.
+// Status dice qué entrada tiene cada salida elegida, y si está tapada.
 func (c *conn) Status(ctx context.Context) (map[string]any, error) {
-	puestas := map[string]int{}
+	puestas, tapadas := map[string]int{}, map[string]int{}
 	for _, v := range c.cfg.Commands {
 		if m := cruce.FindStringSubmatch(v); m != nil {
 			puestas[m[2]] = -1
+		} else if m := tapar.FindStringSubmatch(v); m != nil {
+			tapadas[m[1]] = -1
 		}
 	}
 	if len(puestas) == 0 {
@@ -183,8 +190,20 @@ func (c *conn) Status(ctx context.Context) (map[string]any, error) {
 			puestas[salida] = n
 		}
 	}
+	for salida := range tapadas {
+		r, err := c.pedir(ctx, salida+"B")
+		if err != nil && r == "" {
+			break // hay modelos que no lo dicen: no es que el equipo no esté
+		}
+		if m := tapada.FindStringSubmatch(r); m != nil {
+			tapadas[salida] = min(1, int(m[1][0]-'0'))
+		}
+	}
 	st := map[string]any{"reachable": true}
 	drivers.Active(st, c.cfg.Commands, func(v string) (bool, bool) {
+		if m := tapar.FindStringSubmatch(v); m != nil {
+			return tapadas[m[1]] >= 0, strconv.Itoa(tapadas[m[1]]) == m[2]
+		}
 		m := cruce.FindStringSubmatch(v)
 		if m == nil || puestas[m[2]] < 0 {
 			return false, false

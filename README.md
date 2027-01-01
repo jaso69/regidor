@@ -21,7 +21,8 @@ delante. Tiene tres pestañas:
    En las que son Android se instala ahí mismo la aplicación, para ver el mando a pantalla completa; en las demás, el navegador.
 
 Una matriz sale entera, con sus entradas y sus salidas: se toca una entrada, las salidas a las que va y **Enter**. Cada entrada
-tiene su color, y cada salida lleva el de la que está puesta.
+tiene su color, y cada salida lleva el de la que está puesta. En las Extron, «Tapar imagen» va al
+lado, con un botón por salida: pulsado está tapada, y sin pulsar se ve.
 
 El mando se ajusta a cada pantalla: los botones crecen o se recolocan según los que haya y según esté la tablet de pie o
 apaisada. Con una casilla del diseñador se queda tal como se dibuja.
