@@ -4,6 +4,7 @@ import {
   type DeviceRef,
   type Layout,
   type Page,
+  type StatusSnapshot,
   type Widget,
 } from "@jaso-panel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,9 @@ import { AvIcon } from "../icons/av.js";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { IconPicker } from "../icons/IconPicker.js";
 import { MACROS } from "../macros.js";
+import { isStanding } from "../runtime/adapt.js";
+import { Strip } from "../runtime/Strip.js";
+import { GRID, guidesFor, snapMove, snapResize, straighten, type Rect } from "./align.js";
 import { controlsOf, deviceTitle, type RoomDevice } from "./generate.js";
 import {
   addControls,
@@ -31,6 +35,7 @@ import {
   hasPowerMacros,
   isDrawnAsIs,
   isPresent,
+  looseWidget,
   missingControls,
   moveToPage,
   placeWidgets,
@@ -39,6 +44,7 @@ import {
   removeDevice,
   renamedWidgets,
   renameLayout,
+  turn,
   type Edited,
 } from "./edit.js";
 import { useRoomDevices } from "./room.js";
@@ -66,6 +72,21 @@ export const forgetDraft = (id: string) => void drafts.delete(id);
 const SAME_CHANGE_MS = 600;
 const MAX_UNDO = 100;
 
+/** La opción que se está arrastrando desde la columna, y dónde caería. */
+interface Carried {
+  widget: Widget;
+  /** El puntero, en la ventana. */
+  x: number;
+  y: number;
+  over: boolean;
+  guides: Rect[];
+}
+type Carry = (entry: RoomDevice, control: DeviceControl, e: React.PointerEvent) => void;
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** A cuánto tira el imán, en píxeles de la pantalla. */
+const REACH = 8;
+
 export function LayoutEditor() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
@@ -82,6 +103,7 @@ export function LayoutEditor() {
   const undo = useRef<{ stack: Layout[]; at: number }>({ stack: [], at: 0 });
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [carried, setCarried] = useState<Carried | null>(null);
 
   const save = useMutation({
     mutationFn: (layout: Layout) => layouts.save(id!, layout),
@@ -143,6 +165,61 @@ export function LayoutEditor() {
     replacePage((p) => ({ ...p, widgets: p.widgets.map((w) => (w.id === elId ? updater(w) : w)) }));
   const setGeometry = (boxes: ReadonlyMap<string, Geometry>) =>
     replacePage((p) => ({ ...p, widgets: p.widgets.map((w) => (boxes.has(w.id) ? { ...w, ...boxes.get(w.id) } : w)) }));
+
+  /** Arrastrar una opción desde la columna hasta su sitio. Sin moverse es un toque, y la pone el programa. */
+  const startCarry: Carry = (entry, control, e) => {
+    if (!page.canvas || e.button !== 0) return;
+    const canvas = page.canvas;
+    const loose = looseWidget(page, entry, control);
+    const from = { x: e.clientX, y: e.clientY };
+    let now: Carried | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!now && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < 6) return;
+      ev.preventDefault();
+      now = { widget: loose, x: ev.clientX, y: ev.clientY, over: false, guides: [] };
+      const stage = document.querySelector(".editor-stage")?.getBoundingClientRect();
+      const surface = document.querySelector(".editor-stage .canvas-surface")?.getBoundingClientRect();
+      const inside = (r?: DOMRect) => r !== undefined && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      if (surface && inside(stage) && inside(surface)) {
+        const scale = surface.width / canvas.w;
+        const fit = (n: number, size: number, total: number) => Math.max(0, Math.min(Math.round(n), total - size));
+        const box = {
+          x: fit((ev.clientX - surface.left) / scale - loose.w / 2, loose.w, canvas.w),
+          y: fit((ev.clientY - surface.top) / scale - loose.h / 2, loose.h, canvas.h),
+          w: loose.w, h: loose.h,
+        };
+        const others = page.widgets.filter((w) => w.kind !== "spacer");
+        const to = ev.altKey ? box : snapMove(box, others, canvas, REACH / scale);
+        const at = { x: fit(to.x, box.w, canvas.w), y: fit(to.y, box.h, canvas.h) };
+        now = { ...now, over: true, widget: { ...loose, ...at }, guides: ev.altKey ? [] : guidesFor({ ...box, ...at }, others) };
+      }
+      setCarried(now);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", drop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("keydown", escape, true);
+      setCarried(null);
+    };
+    const drop = () => {
+      const last = now;
+      stop();
+      if (!last) return;
+      // Soltar encima del mismo botón no es tocarlo.
+      const mute = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener("click", mute, true);
+      setTimeout(() => window.removeEventListener("click", mute, true), 0);
+      if (!last.over) return;
+      edit({ layout: { ...layout, pages: layout.pages.map((p, i) => (i === current ? { ...p, widgets: [...p.widgets, last.widget] } : p)) }, pageIndex: current });
+      setSelectedId(last.widget.id);
+    };
+    const escape = (ev: KeyboardEvent) => { if (ev.key === "Escape") stop(); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", drop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("keydown", escape, true);
+  };
   const removeElement = (elId: string) =>
     edit({ layout: { ...layout, pages: layout.pages.map((p, i) => (i === current ? { ...p, widgets: p.widgets.filter((w) => w.id !== elId) } : p)) }, pageIndex: current });
 
@@ -150,12 +227,22 @@ export function LayoutEditor() {
     if (e.target instanceof Element && e.target.closest("input, select, textarea")) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") goBack();
     else if ((e.key === "Delete" || e.key === "Backspace") && selected) removeElement(selected.id);
-    else return;
+    else if (selected && e.key in ARROWS) {
+      // Con las flechas, de uno en uno: es para el último ajuste. Con mayúsculas, un paso de la rejilla.
+      const [dx, dy] = ARROWS[e.key]!;
+      const step = e.shiftKey ? GRID : 1;
+      const block = blockUnder(page, selected.id);
+      const moving = block.length > 0 ? block : [selected];
+      const mx = Math.max(dx * step, -Math.min(...moving.map((w) => w.x)));
+      const my = Math.max(dy * step, -Math.min(...moving.map((w) => w.y)));
+      setGeometry(new Map(moving.map((w) => [w.id, { x: w.x + mx, y: w.y + my }])));
+    } else return;
     e.preventDefault();
   };
 
   return (
-    <div className="editor">
+    <div className={carried ? "editor carrying" : "editor"}>
+      {carried && !carried.over && <span className="chip carried" style={{ left: carried.x, top: carried.y }}>{"label" in carried.widget ? carried.widget.label : ""}</span>}
       <header className="toolbar">
         <input className="name" aria-label="Nombre del mando" value={layout.name} onChange={(e) => change(renameLayout(layout, e.target.value))} />
         <span className="spacer" />
@@ -194,7 +281,7 @@ export function LayoutEditor() {
 
       <div className="editor-body">
         {page.canvas ? (
-          <EditorCanvas page={page} selectedId={selectedId} broken={broken} onSelect={setSelectedId} onGeometry={setGeometry} />
+          <EditorCanvas page={page} selectedId={selectedId} broken={broken} onSelect={setSelectedId} onGeometry={setGeometry} carried={carried?.over ? carried : null} />
         ) : (
           <section className="canvas-convert">
             <p className="muted">Esta página usa la rejilla antigua.</p>
@@ -218,7 +305,7 @@ export function LayoutEditor() {
               onDeselect={() => setSelectedId(null)}
             />
           ) : (
-            <AddPalette key={page.id} layout={layout} page={page} pageIndex={current} room={room} onAdd={addElement} onEdit={edit} onPage={replacePage} />
+            <AddPalette key={page.id} layout={layout} page={page} pageIndex={current} room={room} onAdd={addElement} onEdit={edit} onPage={replacePage} onCarry={startCarry} />
           )}
         </aside>
       </div>
@@ -234,7 +321,9 @@ function EditorCanvas({
   broken,
   onSelect,
   onGeometry,
+  carried,
 }: {
+  carried: Carried | null;
   page: Page;
   selectedId: string | null;
   broken: ReadonlySet<string>;
@@ -243,6 +332,7 @@ function EditorCanvas({
 }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const canvas = page.canvas!;
+  const [guides, setGuides] = useState<Rect[]>([]);
   const scale = size.width > 0 && size.height > 0 ? Math.min(size.width / canvas.w, size.height / canvas.h) : 1;
 
   return (
@@ -252,6 +342,7 @@ function EditorCanvas({
         className="canvas-surface"
         style={{ width: canvas.w, height: canvas.h, transform: `translate(-50%, -50%) scale(${scale})`, ...backgroundStyle(page.background) }}
       >
+        <span className="canvas-grid" style={{ backgroundSize: `${GRID * 5}px ${GRID * 5}px` }} />
         {page.widgets.map((widget) => (
           <ElementBox
             key={widget.id}
@@ -262,7 +353,17 @@ function EditorCanvas({
             onSelect={() => onSelect(widget.id)}
             group={() => blockUnder(page, widget.id)}
             onGeometry={onGeometry}
+            page={page}
+            onGuides={setGuides}
           />
+        ))}
+        {carried && (
+          <div className="el landing" style={{ position: "absolute", left: carried.widget.x, top: carried.widget.y, width: carried.widget.w, height: carried.widget.h, zIndex: 998 }}>
+            <ElementPreview widget={carried.widget} />
+          </div>
+        )}
+        {(carried?.guides ?? guides).map((g, i) => (
+          <span key={i} className="guide" style={{ left: g.x, top: g.y, width: Math.max(g.w, 1 / scale), height: Math.max(g.h, 1 / scale) }} />
         ))}
       </div>
     </div>
@@ -289,7 +390,11 @@ function ElementBox({
   group,
   onSelect,
   onGeometry,
+  page,
+  onGuides,
 }: {
+  page: Page;
+  onGuides: (guides: Rect[]) => void;
   widget: Widget;
   selected: boolean;
   broken: boolean;
@@ -314,14 +419,28 @@ function ElementBox({
     const dx = Math.round((e.clientX - d.px) / scale);
     const dy = Math.round((e.clientY - d.py) / scale);
     if (dx === 0 && dy === 0) return;
-    if (d.mode === "resize") return onGeometry(new Map([[widget.id, { w: Math.max(20, d.w + dx), h: Math.max(20, d.h + dy) }]]));
-    const moving = d.group.length > 0 ? d.group : [{ id: widget.id, x: d.x, y: d.y }];
-    const mx = Math.max(dx, -Math.min(...moving.map((w) => w.x)));
-    const my = Math.max(dy, -Math.min(...moving.map((w) => w.y)));
+    const moving: (Rect & { id: string })[] = d.group.length > 0 ? d.group : [{ id: widget.id, x: d.x, y: d.y, w: d.w, h: d.h }];
+    const others = page.widgets.filter((w) => w.kind !== "spacer" && !moving.some((m) => m.id === w.id));
+    // Con Alt no hay imán.
+    const reach = REACH / scale;
+    if (d.mode === "resize") {
+      const free = { x: d.x, y: d.y, w: Math.max(20, d.w + dx), h: Math.max(20, d.h + dy) };
+      const size = e.altKey ? free : snapResize(free, others, page.canvas!, reach);
+      onGuides(e.altKey ? [] : guidesFor({ ...free, ...size }, others));
+      return onGeometry(new Map([[widget.id, { w: size.w, h: size.h }]]));
+    }
+    const left = Math.min(...moving.map((w) => w.x));
+    const top = Math.min(...moving.map((w) => w.y));
+    const box = { x: Math.max(0, left + dx), y: Math.max(0, top + dy), w: Math.max(...moving.map((w) => w.x + w.w)) - left, h: Math.max(...moving.map((w) => w.y + w.h)) - top };
+    const to = e.altKey ? box : snapMove(box, others, page.canvas!, reach);
+    onGuides(e.altKey ? [] : guidesFor({ ...box, ...to }, others));
+    const mx = to.x - left;
+    const my = to.y - top;
     onGeometry(new Map(moving.map((w) => [w.id, { x: w.x + mx, y: w.y + my }])));
   };
   const end = (e: React.PointerEvent) => {
     drag.current = null;
+    onGuides([]);
     try {
       (e.currentTarget as Element).releasePointerCapture(e.pointerId);
     } catch {
@@ -338,6 +457,7 @@ function ElementBox({
       onPointerDown={start("move")}
       onPointerMove={move}
       onPointerUp={end}
+      onPointerCancel={end}
     >
       <ElementPreview widget={widget} />
       {selected && <span className="el-resize" onPointerDown={start("resize")} onPointerMove={move} onPointerUp={end} />}
@@ -365,7 +485,7 @@ function ElementPreview({ widget }: { widget: Widget }) {
     case "macro":
       return <span className="el-control action-look">{widget.icon && <AvIcon id={widget.icon} className="with-text" />}{!iconOnly(widget) && widget.label}</span>;
     case "slider":
-      return <span className="el-control">{widget.label}</span>;
+      return <SliderPreview widget={widget} />;
     case "status":
       return <span className="el-control muted">estado · {widget.ref.deviceId}</span>;
     case "text":
@@ -374,6 +494,20 @@ function ElementPreview({ widget }: { widget: Widget }) {
       return null;
   }
 }
+
+/** El mismo fader de la tablet, quieto y a media altura: aquí no hay equipo que diga cómo está. */
+function SliderPreview({ widget }: { widget: Extract<Widget, { kind: "slider" }> }) {
+  const at = widget.display === "db" ? 0.75 : 0.5;
+  const shown = { ...widget, statusKey: "muestra" };
+  const snapshot: StatusSnapshot = { ref: widget.ref, at: 0, status: { reachable: true, muestra: widget.min + (widget.max - widget.min) * at } };
+  return (
+    <span className="el-control el-strip" inert>
+      <Strip widget={shown} vertical={isStanding(widget)} disabled snapshot={snapshot} send={nothing} />
+    </span>
+  );
+}
+
+const nothing = async () => true;
 
 // ---------- inspector del elemento seleccionado ----------
 
@@ -470,6 +604,19 @@ function Inspector({
         </fieldset>
       )}
 
+      {widget.kind === "slider" && (
+        <fieldset>
+          <legend>Posición del fader</legend>
+          <div className="grid2">
+            {(["vertical", "horizontal"] as const).map((to) => (
+              <button key={to} className={(isStanding(widget) ? "vertical" : "horizontal") === to ? "chip active" : "chip"} aria-pressed={(isStanding(widget) ? "vertical" : "horizontal") === to}
+                onClick={() => onUpdate((w) => turn(w, to, pages[pageIndex]!.canvas ?? DEFAULT_CANVAS))}>
+                {to === "vertical" ? "Vertical" : "Horizontal"}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {"hold" in widget && widget.hold && (
         <p className="small">
           Mantener pulsado guarda el preset.{" "}
@@ -850,7 +997,9 @@ function AddPalette({
   onAdd,
   onEdit,
   onPage,
+  onCarry,
 }: {
+  onCarry: Carry;
   layout: Layout;
   page: Page;
   pageIndex: number;
@@ -890,6 +1039,7 @@ function AddPalette({
           entry={entry}
           serverName={serverList.length > 1 ? (serverList.find((s) => s.id === entry.serverId)?.name ?? "") : ""}
           onEdit={onEdit}
+          onCarry={onCarry}
         />
       ))}
       {!hasPowerMacros(layout) && powerMacros(layout, devices).length > 0 && (
@@ -938,6 +1088,12 @@ function AddPalette({
           ))}
         </div>
       </details>
+
+      <h3>Colocar</h3>
+      <button disabled={straighten(page.widgets) === page.widgets} onClick={() => onEdit({ layout: { ...layout, pages: layout.pages.map((p) => (p.id === page.id ? { ...p, widgets: straighten(p.widgets) } : p)) }, pageIndex })}>
+        Enderezar la página
+      </button>
+      <p className="muted small">Pone en línea lo que está casi alineado e iguala tamaños y huecos. Al arrastrar, las cosas se pegan solas; con Alt, no. Las flechas del teclado mueven poco a poco.</p>
 
       <h3>En la tablet</h3>
       <label className="check">
@@ -1022,7 +1178,9 @@ function DeviceEntry({
   entry,
   serverName,
   onEdit,
+  onCarry,
 }: {
+  onCarry: Carry;
   layout: Layout;
   pageIndex: number;
   entry: RoomDevice;
@@ -1036,6 +1194,9 @@ function DeviceEntry({
   const placed = all.filter((c) => !missing.includes(c));
   const renamed = renamedWidgets(layout, entry).size;
   if (all.length === 0) return null;
+  // Lo que se toca va a la página que se está viendo, aunque el equipo esté en otra.
+  const pick = (c: DeviceControl) => onEdit(addControls(layout, pageIndex, entry, [c], true));
+  const carry = (c: DeviceControl, e: React.PointerEvent) => onCarry(entry, c, e);
   const add = (controls: DeviceControl[]) => onEdit(addControls(layout, pageIndex, entry, controls));
 
   return (
@@ -1055,7 +1216,7 @@ function DeviceEntry({
       {!present && (
         <details>
           <summary className="small">Elegir solo algunas opciones</summary>
-          <Chips controls={all} onPick={(c) => add([c])} />
+          <Chips controls={all} onPick={pick} onCarry={carry} />
         </details>
       )}
       {present && missing.length > 0 && (
@@ -1064,7 +1225,7 @@ function DeviceEntry({
             {missing.length === 1 ? "Falta una opción:" : `Faltan ${missing.length} opciones:`}{" "}
             {missing.length > 1 && <button className="link" onClick={() => add(missing)}>añadir todas</button>}
           </p>
-          <Chips controls={missing} onPick={(c) => add([c])} />
+          <Chips controls={missing} onPick={pick} onCarry={carry} />
         </>
       )}
       {present && missing.length === 0 && <p className="small ok">✓ Está entero</p>}
@@ -1076,19 +1237,20 @@ function DeviceEntry({
       )}
       {present && placed.length > 0 && (
         <details>
-          <summary className="small">Repetir una que ya está</summary>
-          <Chips controls={placed} onPick={(c) => add([c])} />
+          <summary className="small">Poner otra vez una opción</summary>
+          <Chips controls={placed} onPick={pick} onCarry={carry} />
         </details>
       )}
     </div>
   );
 }
 
-function Chips({ controls, onPick }: { controls: DeviceControl[]; onPick: (control: DeviceControl) => void }) {
+function Chips({ controls, onPick, onCarry }: { controls: DeviceControl[]; onPick: (control: DeviceControl) => void; onCarry: (control: DeviceControl, e: React.PointerEvent) => void }) {
   return (
     <div className="chips">
+      <p className="muted small">Arrástrala a su sitio, o tócala y se coloca sola en esta página.</p>
       {controls.map((control) => (
-        <button key={control.command} title={control.command} className={control.kind === "slider" ? "chip slider" : "chip"} onClick={() => onPick(control)}>
+        <button key={control.command} title={control.command} className={control.kind === "slider" ? "chip slider" : "chip"} onPointerDown={(e) => onCarry(control, e)} onClick={() => onPick(control)}>
           + {controlName(control)}
         </button>
       ))}

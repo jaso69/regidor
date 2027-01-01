@@ -2,6 +2,7 @@ import { LAYOUT_SCHEMA_VERSION, type DeviceControl, type DeviceView, type Layout
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { MACROS } from "../macros.js";
 import { padBoxes, padOf } from "../pad.js";
+import { STRIP_MAX_W, STRIP_MIN, STRIP_W } from "../runtime/adapt.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 
 /** Un equipo y el servidor que lo lleva. */
@@ -103,18 +104,43 @@ function split(all: DeviceControl[]): DeviceControl[][] {
   return all.length <= MAX_PER_BLOCK ? [[...strips, ...rest]] : [...parts(strips), ...parts(rest)];
 }
 
-/** Un bloque: el nombre del equipo, sus botones de dos en dos y sus niveles, desde `(0, 0)`. */
+const STRIP_H = 260;
+/** Más bajo, a un fader de pie no le queda recorrido. */
+const STRIP_MIN_H = 180;
+/** Los que caben de pie a lo ancho del lienzo. */
+const STRIPS_PER_ROW = Math.floor((DEFAULT_CANVAS.w - 2 * MARGIN + INNER) / (STRIP_W + INNER));
+
+/** Cuántos faders de pie por fila, parejas: 7 y 6, no 11 y 2. 0 = son pocos y van tumbados. */
+function stripsPerRow(controls: DeviceControl[]): number {
+  const n = controls.filter((c) => c.mute).length;
+  return n < STRIP_MIN ? 0 : Math.ceil(n / Math.ceil(n / STRIPS_PER_ROW));
+}
+
+/** El ancho que pide un bloque: una mesa, el de sus faders de pie. */
+export const blockWidth = (controls: DeviceControl[], width: number) => Math.max(width, stripsPerRow(controls) * (STRIP_W + INNER) - INNER);
+
+/** Un bloque: el nombre del equipo, sus faders de pie, sus botones de dos en dos y sus niveles, desde `(0, 0)`. */
 export function deviceBlock(entry: RoomDevice, width: number, controls = controlsOf(entry.device), title = deviceTitle(entry.device.id)): { widgets: Widget[]; height: number } {
   const pad = padOf(controls);
-  const halves = controls.filter((c) => !pad.includes(c)).filter((c) => c.kind === "button" || c.mute);
+  const small = controls.filter((c) => !pad.includes(c)).filter((c) => c.kind === "button" || c.mute);
   const sliders = controls.filter((c) => c.kind === "slider" && !c.mute);
   // Con muchos se estrechan para que quepan en el lienzo; en la tablet se vuelven a repartir.
-  const rows = Math.ceil(halves.length / 2);
-  const saves = halves.some((c) => c.hold);
+  const saves = small.some((c) => c.hold);
   const above = TITLE_H + INNER + (pad.length > 0 ? PAD_H + INNER : 0) + (saves ? NOTE_H + INNER : 0);
   const room = DEFAULT_CANVAS.h - TOP - MARGIN - above - sliders.length * (SLIDER_H + INNER);
-  const buttonH = Math.min(BUTTON_H, Math.floor(room / Math.max(1, rows)) - INNER);
-  const half = Math.floor((width - INNER) / 2);
+  // Los faders, de pie como en la mesa y como los pone la tablet, si queda alto para ellos.
+  const perRow = stripsPerRow(controls);
+  const standing = perRow > 0 ? small.filter((c) => c.mute) : [];
+  const stripRows = Math.ceil(standing.length / Math.max(1, perRow));
+  // Debajo de una mesa, que es ancha, los botones van en más columnas.
+  const wideCols = Math.max(2, Math.floor((width + INNER) / (180 + INNER)));
+  const under = Math.ceil((small.length - standing.length) / wideCols) * (BUTTON_H + INNER);
+  const stripH = Math.min(STRIP_H, Math.floor((room - under) / Math.max(1, stripRows)) - INNER);
+  const stand = standing.length > 0 && stripH >= STRIP_MIN_H && width >= blockWidth(controls, 0);
+  const halves = stand ? small.filter((c) => !c.mute) : small;
+  const cols = stand ? wideCols : 2;
+  const buttonH = stand ? BUTTON_H : Math.min(BUTTON_H, Math.floor(room / Math.max(1, Math.ceil(halves.length / 2))) - INNER);
+  const half = Math.floor((width - (cols - 1) * INNER) / cols);
 
   const icon = titleIcon(title, entry.device.driver);
   const widgets: Widget[] = [
@@ -131,10 +157,18 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
     });
   }
   let y = above;
+  if (stand) {
+    const w = Math.min(STRIP_MAX_W, Math.floor((width - (perRow - 1) * INNER) / perRow));
+    standing.forEach((control, i) => {
+      widgets.push(controlWidget(entry, control, { x: (i % perRow) * (w + INNER), y: y + Math.floor(i / perRow) * (stripH + INNER), w, h: stripH }));
+    });
+    y += stripRows * (stripH + INNER);
+  }
   halves.forEach((control, i) => {
-    const alone = i % 2 === 0 && i === halves.length - 1;
-    widgets.push(controlWidget(entry, control, { x: i % 2 === 0 ? 0 : half + INNER, y, w: alone ? width : half, h: buttonH }));
-    if (i % 2 === 1 || alone) y += buttonH + INNER;
+    const last = i === halves.length - 1;
+    const alone = cols === 2 && i % 2 === 0 && last;
+    widgets.push(controlWidget(entry, control, { x: (i % cols) * (half + INNER), y, w: alone ? width : half, h: buttonH }));
+    if (i % cols === cols - 1 || last) y += buttonH + INNER;
   });
   for (const control of sliders) {
     widgets.push(controlWidget(entry, control, { x: 0, y, w: width, h: SLIDER_H }));
@@ -152,7 +186,8 @@ export function generateLayout(name: string, devices: RoomDevice[]): Layout {
   // Las macros, lo primero: es lo que más se usa.
   const usable = devices.filter((d) => controlsOf(d.device).length > 0).sort((a, b) => Number(b.device.id === MACROS) - Number(a.device.id === MACROS));
   const blocks = usable.flatMap((entry) => deviceChunks(entry.device).map((chunk) => ({ entry, ...chunk })));
-  const columns = Math.max(1, Math.min(3, blocks.length));
+  // Una mesa pide más de una columna: el lienzo se reparte en tres aunque esté sola.
+  const columns = blocks.some((b) => blockWidth(b.controls, 0) > 560) ? 3 : Math.max(1, Math.min(3, blocks.length));
   const width = Math.min(560, Math.floor((DEFAULT_CANVAS.w - 2 * MARGIN - (columns - 1) * GAP) / columns));
   const left = Math.floor((DEFAULT_CANVAS.w - columns * width - (columns - 1) * GAP) / 2);
 
@@ -175,18 +210,21 @@ export function generateLayout(name: string, devices: RoomDevice[]): Layout {
   );
 
   for (const { entry, controls, title } of blocks) {
-    const { widgets, height } = deviceBlock(entry, width, controls, title);
-    let column = heights.indexOf(Math.min(...heights));
-    if (heights[column]! + height > DEFAULT_CANVAS.h - MARGIN && pages.at(-1)!.widgets.some((w) => w.kind !== "label" && w.kind !== "macro")) {
+    const span = Math.min(columns, Math.ceil((blockWidth(controls, width) + GAP) / (width + GAP)));
+    const { widgets, height } = deviceBlock(entry, span * (width + GAP) - GAP, controls, title);
+    // Donde antes acabe lo que ya hay en las columnas que ocupa.
+    const tops = Array.from({ length: columns - span + 1 }, (_, c) => Math.max(...heights.slice(c, c + span)));
+    let column = tops.indexOf(Math.min(...tops));
+    if (tops[column]! + height > DEFAULT_CANVAS.h - MARGIN && pages.at(-1)!.widgets.some((w) => w.kind !== "label" && w.kind !== "macro")) {
       addPage();
       // Sin el título del mando, las páginas siguientes empiezan arriba.
       heights = heights.map(() => MARGIN);
       column = 0;
     }
     const x = left + column * (width + GAP);
-    const y = heights[column]!;
+    const y = Math.max(...heights.slice(column, column + span));
     pages.at(-1)!.widgets.push(...widgets.map((w) => ({ ...w, x: w.x + x, y: w.y + y })));
-    heights[column] = y + height + GAP;
+    heights.fill(y + height + GAP, column, column + span);
   }
   return { schemaVersion: LAYOUT_SCHEMA_VERSION, name, pages };
 }

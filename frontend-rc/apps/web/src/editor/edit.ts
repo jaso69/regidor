@@ -1,9 +1,9 @@
 import { actionOf, gestureActionsOf, refKey, refsOfWidget, type DeviceControl, type DeviceRef, type Layout, type MacroStep, type Page, type Widget } from "@jaso-panel/shared";
 import { MACROS } from "../macros.js";
-import { anyOverlap, blocksOf, isText } from "../runtime/adapt.js";
+import { anyOverlap, blocksOf, isStanding, isText } from "../runtime/adapt.js";
 import { buttonIcon } from "../icons/auto.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
-import { BUTTON_H, GAP, INNER, MARGIN, SLIDER_H, allOf, controlWidget, controlsOf, deviceBlock, deviceChunks, powerCommand, type RoomDevice } from "./generate.js";
+import { BUTTON_H, GAP, INNER, MARGIN, SLIDER_H, allOf, blockWidth, controlWidget, controlsOf, deviceBlock, deviceChunks, powerCommand, type RoomDevice } from "./generate.js";
 
 /** Cambios en un mando ya hecho. Todo son funciones puras: reciben un mando y devuelven otro. */
 
@@ -79,13 +79,13 @@ export function addDevice(layout: Layout, pageIndex: number, entry: RoomDevice):
   return placeChunks(withPower(layout, entry), pageIndex, entry, controlsOf(entry.device));
 }
 
-/** Unas opciones de un equipo: cada una junto a las que ya tiene; si no hay dónde, en un bloque nuevo. */
-export function addControls(layout: Layout, pageIndex: number, entry: RoomDevice, controls: DeviceControl[]): Edited {
+/** Unas opciones de un equipo: cada una junto a las que ya tiene; si no hay dónde, en un bloque nuevo. Con `here`, sin irse a otra página a buscarlas. */
+export function addControls(layout: Layout, pageIndex: number, entry: RoomDevice, controls: DeviceControl[], here = false): Edited {
   let out: Edited | undefined;
   let current = layout;
   const rest: DeviceControl[] = [];
   for (const control of controls) {
-    const next = insertControl(current, pageIndex, entry, control);
+    const next = insertControl(current, pageIndex, entry, control, here);
     if (next) {
       current = next.layout;
       out ??= next;
@@ -100,7 +100,7 @@ function placeChunks(layout: Layout, pageIndex: number, entry: RoomDevice, contr
   let out: Edited = { layout, pageIndex };
   let first: number | undefined;
   for (const chunk of deviceChunks({ ...entry.device, controls })) {
-    out = placeWidgets(out.layout, out.pageIndex, deviceBlock(entry, BLOCK_W, chunk.controls, chunk.title).widgets);
+    out = placeWidgets(out.layout, out.pageIndex, deviceBlock(entry, blockWidth(chunk.controls, BLOCK_W), chunk.controls, chunk.title).widgets);
     first ??= out.pageIndex;
   }
   return { ...out, pageIndex: first ?? pageIndex };
@@ -157,12 +157,12 @@ function freeSpot(page: Page, w: number, h: number, from: number): { x: number; 
 }
 
 /** Una opción, detrás de la que la precede en el equipo. `null` = no hay ninguna suya al lado, o no cabe. */
-function insertControl(layout: Layout, pageIndex: number, entry: RoomDevice, control: DeviceControl): Edited | null {
+function insertControl(layout: Layout, pageIndex: number, entry: RoomDevice, control: DeviceControl, here: boolean): Edited | null {
   // Las de una salida de la matriz, con esa salida.
   const siblings = controlsOf(entry.device).filter((c) => c.group === control.group);
   const at = siblings.findIndex((c) => c.command === control.command);
   const order = [...siblings.slice(0, at).reverse(), ...siblings.slice(at + 1)];
-  for (const index of new Set([pageIndex, ...layout.pages.keys()])) {
+  for (const index of new Set([pageIndex, ...(here ? [] : layout.pages.keys())])) {
     const page = layout.pages[index]!;
     if (!page.canvas) continue;
     for (const c of order) {
@@ -192,9 +192,25 @@ function insertAfter(page: Page, entry: RoomDevice, control: DeviceControl, neig
     return { ...page, widgets: page.widgets.flatMap((w) => (w === neighbor ? [{ ...w, w: half }, added] : [w])) };
   }
 
-  const h = isHalf(control) ? (isHalf(neighbor as { kind: string }) ? neighbor.h : BUTTON_H) : SLIDER_H;
+  // Un canal nuevo de una mesa va de pie, a continuación de los demás si queda sitio a la derecha.
+  const stands = control.mute !== undefined && isStanding(neighbor);
+  if (stands) {
+    const x = Math.max(...row.map((w) => w.x + w.w)) + INNER;
+    const box = { x, y: neighbor.y, w: neighbor.w, h: neighbor.h };
+    const clear = page.widgets.every((o) => block.includes(o) || x >= o.x + o.w + GAP || o.x >= x + box.w + GAP || box.y >= o.y + o.h + GAP || o.y >= box.y + box.h + GAP);
+    if (row.every(isStanding) && x + box.w <= page.canvas!.w - Math.min(MARGIN, 8) && clear && !block.some((o) => !row.includes(o) && o.x + o.w > x && o.y < box.y + box.h && box.y < o.y + o.h)) {
+      // Detrás del suyo: los siguientes de la fila se corren un sitio.
+      const step = neighbor.w + INNER;
+      const later = row.filter((w) => w.x > neighbor.x);
+      const added = controlWidget(entry, control, { ...box, x: neighbor.x + step });
+      const widgets = page.widgets.flatMap((w) => (w === neighbor ? [w, added] : later.includes(w) ? [{ ...w, x: w.x + step }] : [w]));
+      if (!anyOverlap(widgets)) return { ...page, widgets };
+    }
+  }
+
+  const h = stands ? neighbor.h : isHalf(control) ? (isHalf(neighbor as { kind: string }) && !isStanding(neighbor) ? neighbor.h : BUTTON_H) : SLIDER_H;
   const y = Math.max(...row.map((w) => w.y + w.h)) + INNER;
-  const added = controlWidget(entry, control, { x: left, y, w: Math.max(width, 120), h });
+  const added = controlWidget(entry, control, { x: left, y, w: stands ? neighbor.w : Math.max(width, 120), h });
   // Lo de debajo baja, y con ello lo que tenga debajo.
   const under = (o: Widget, box: { x: number; y: number; w: number; h: number }) => o.y + o.h / 2 > box.y && o.x < box.x + box.w && box.x < o.x + o.w;
   const pushed: Widget[] = page.widgets.filter((o) => !row.includes(o) && under(o, added));
@@ -226,10 +242,27 @@ export function changeControl(w: Widget, room: RoomDevice[], entry: RoomDevice, 
   const before = w.kind === "macro" ? undefined : (controlOf(w, room)?.control.label ?? w.command);
   const label = w.label === before ? control.label : w.label;
   const same = { ...next, id: w.id, label, ...(w.z !== undefined ? { z: w.z } : {}) } as Widget;
+  if (same.kind === "slider" && w.kind === "slider" && w.orientation) return { ...same, orientation: w.orientation };
   if (same.kind !== "button" || w.kind === "slider") return same;
   const auto = w.kind === "button" ? buttonIcon(w.label, w.command) : undefined;
   const icon = w.icon !== undefined && w.icon !== auto ? w.icon : (buttonIcon(label, control.command) ?? undefined);
   return { ...same, icon, ...(w.confirm ? { confirm: w.confirm } : {}), ...(same.hold ? { hold: { ...same.hold, message: `${label} guardado` } } : {}) };
+}
+
+/** Una opción suelta, con el tamaño con el que se arrastra al lienzo. En una mesa, como los faders que ya hay. */
+export function looseWidget(page: Page, entry: RoomDevice, control: DeviceControl): Widget {
+  const standing = control.mute ? page.widgets.filter((w) => isOf(w, refOf(entry)) && isStanding(w)) : [];
+  const size = control.kind === "button" ? { w: 183, h: BUTTON_H } : standing.length >= 3 ? { w: standing[0]!.w, h: standing[0]!.h } : { w: 378, h: BUTTON_H };
+  return controlWidget(entry, control, { x: 0, y: 0, ...size });
+}
+
+/** Un nivel, de pie o tumbado: cambia de forma en el mismo sitio, sin salirse del lienzo. */
+export function turn(w: Widget, orientation: "vertical" | "horizontal", canvas: { w: number; h: number }): Widget {
+  if (w.kind !== "slider") return w;
+  if (isStanding(w) === (orientation === "vertical")) return { ...w, orientation };
+  const within = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+  const size = orientation === "vertical" ? { w: within(w.h, 92, 120), h: within(w.w, 220, 300) } : { w: within(w.h, 260, 378), h: BUTTON_H };
+  return { ...w, ...size, orientation, x: Math.max(0, Math.min(w.x, canvas.w - size.w)), y: Math.max(0, Math.min(w.y, canvas.h - size.h)) };
 }
 
 // ---------- encender y apagar todo ----------

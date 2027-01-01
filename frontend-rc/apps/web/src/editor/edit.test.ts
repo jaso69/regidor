@@ -1,7 +1,7 @@
 import { layoutSchema, type DeviceControl, type Layout, type Widget } from "@jaso-panel/shared";
 import { describe, expect, it } from "vitest";
 import { adaptPage } from "../runtime/adapt.js";
-import { changeControl, controlOf, addControls, addDevice, addPowerMacros, applyNames, blockUnder, brokenWidgets, goneIn, isPresent, missingControls, moveToPage, prune, removeDevice, renamedWidgets, renameLayout } from "./edit.js";
+import { changeControl, controlOf, addControls, addDevice, addPowerMacros, applyNames, blockUnder, brokenWidgets, goneIn, isPresent, missingControls, moveToPage, prune, removeDevice, looseWidget, renamedWidgets, renameLayout, turn } from "./edit.js";
 import { MACROS } from "../macros.js";
 import { controlsOf, generateLayout, type RoomDevice } from "./generate.js";
 
@@ -69,6 +69,39 @@ describe("cambiar un mando ya hecho", () => {
         expect(widgets(before).every((w) => ids.has(w.id))).toBe(true);
       }
     }
+  });
+
+  it("una opción tocada se queda en la página que se ve, aunque su equipo esté en otra", () => {
+    const base = generateLayout("A", [room[0]!]);
+    const two: Layout = { ...base, pages: [...base.pages, { ...generateLayout("B", [desk]).pages[0]!, id: "mesa" }] };
+    const { layout, pageIndex } = addControls(two, 0, desk, [controlsOf(desk.device)[0]!], true);
+    check(layout);
+    expect(pageIndex).toBe(0);
+    expect(layout.pages[0]!.widgets.filter((w) => w.kind === "slider" && w.ref.deviceId === "mesa").map((w) => "command" in w && w.command)).toEqual(["ch0"]);
+    expect(layout.pages[1]).toEqual(two.pages[1]);
+  });
+
+  it("un fader cambia de vertical a horizontal sin salirse", () => {
+    const canvas = { w: 1280, h: 800 };
+    const w = { ...looseWidget(generateLayout("A", []).pages[0]!, desk, strip(1)), x: 900, y: 740 };
+    expect(w.w).toBeGreaterThan(w.h);
+    const up = turn(w, "vertical", canvas);
+    expect(up.h).toBeGreaterThan(up.w);
+    expect(up.y + up.h).toBeLessThanOrEqual(800);
+    const back = turn(up, "horizontal", canvas);
+    expect(back.w).toBeGreaterThan(back.h);
+    expect(back).toMatchObject({ orientation: "horizontal", command: "ch1" });
+  });
+
+  it("un canal nuevo de una mesa va de pie, detrás del anterior", () => {
+    const mesa = (is: number[]) => device("mesa", is.map(strip));
+    const before = generateLayout("A", [mesa([1, 2, 3, 5])]);
+    const entry = mesa([1, 2, 3, 4, 5]);
+    const { layout } = addControls(before, 0, entry, missingControls(before, entry));
+    check(layout);
+    const faders = widgets(layout).filter((w) => w.kind === "slider").sort((a, b) => a.y - b.y || a.x - b.x);
+    expect(faders.map((w) => w.command)).toEqual(["ch1", "ch2", "ch3", "ch4", "ch5"]);
+    expect(new Set(faders.map((w) => `${w.y} ${w.w} ${w.h}`)).size).toBe(1);
   });
 
   it("un preset nuevo va detrás del anterior, y una entrada, a su pantalla", () => {

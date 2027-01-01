@@ -175,6 +175,8 @@ export const sliderWidgetSchema = widgetBase
     statusKey: z.string().min(1).optional(),
     /** El botón de silencio de un fader: sus comandos, del mismo equipo, y dónde dice si está callado. Con `light`, apaga una luz. */
     mute: z.object({ on: z.string().min(1), off: z.string().min(1), statusKey: z.string().min(1).optional(), light: z.boolean().optional() }).optional(),
+    /** De pie o tumbado, elegido a mano. Ausente = lo decide la pantalla, según los que haya y lo que quepa. */
+    orientation: z.enum(["vertical", "horizontal"]).optional(),
   })
   .refine((w) => w.min < w.max, {
     message: "el mínimo del slider debe ser menor que el máximo",

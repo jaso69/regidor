@@ -36,11 +36,11 @@ const MAX_UNIT = 150;
 const MIN_BLOCK = 230;
 
 /** Lo que ocupa a lo ancho un fader de pie, y desde qué ancho de bloque y cuántos merece la pena. */
-const STRIP_W = 92;
-const STRIP_MAX_W = 150;
+export const STRIP_W = 92;
+export const STRIP_MAX_W = 150;
 const STRIP_UNITS = 3.8;
 const STRIP_MIN_BLOCK = 560;
-const STRIP_MIN = 3;
+export const STRIP_MIN = 3;
 
 type Line = { title: Widget; h: number } | { pad: Button[]; units: number } | { cells: Widget[]; units: number; strips?: number };
 
@@ -50,6 +50,8 @@ type Button = Extract<Widget, { kind: "button" }>;
 interface Fit {
   perRow: number;
   strips: number;
+  /** Los que caben de pie, aunque no merezca la pena: para los que se han pedido así. */
+  room: number;
 }
 
 interface Block {
@@ -168,6 +170,7 @@ interface Shape {
   columns: number;
   perRow: number;
   strips: number;
+  room: number;
   unit: number;
   gap: number;
   blockGap: number;
@@ -187,23 +190,24 @@ function chooseShape(blocks: Block[], width: number, height: number): Shape {
     if (columns > 1 && (width - (columns - 1) * blockGap) / columns < MIN_BLOCK) break;
     for (const perRow of [1, 2, 4]) {
       const blockW = (width - (columns - 1) * blockGap) / columns;
-      const fit: Fit = { perRow, strips: blockW >= STRIP_MIN_BLOCK ? Math.floor((blockW + gap) / (STRIP_W + gap)) : 0 };
+      const room = Math.max(1, Math.floor((blockW + gap) / (STRIP_W + gap)));
+      const fit: Fit = { perRow, strips: blockW >= STRIP_MIN_BLOCK ? room : 0, room };
       const packed = pack(blocks, columns, fit);
       const cell = (blockW - (perRow - 1) * gap) / perRow;
-      const room = Math.min(...packed.map((c) => (height - columnHeight(c, fit, 0, gap, blockGap)) / Math.max(0.1, columnUnits(c, fit))));
-      const unit = Math.max(MIN_UNIT, Math.min(MAX_UNIT, room, Math.max(72, cell * 0.62)));
+      const high = Math.min(...packed.map((c) => (height - columnHeight(c, fit, 0, gap, blockGap)) / Math.max(0.1, columnUnits(c, fit))));
+      const unit = Math.max(MIN_UNIT, Math.min(MAX_UNIT, high, Math.max(72, cell * 0.62)));
       // Cómodo es alto y ancho a la vez; el más ancho de lo que hace falta no suma, y si hay que
       // desplazarse, resta.
       let score = Math.min(unit, cell / 1.9);
       if (cell < longest * 9 + 20) score *= 0.5;
-      if (room < MIN_UNIT) score *= Math.max(0.2, room / MIN_UNIT);
+      if (high < MIN_UNIT) score *= Math.max(0.2, high / MIN_UNIT);
       if (perRow === 1) score *= 0.8;
       score -= Math.max(0, cell / unit - 3) * 6;
       // Los faders, de pie si la pantalla da para ello.
-      if (width >= STRIP_MIN_BLOCK && fit.strips === 0 && blocks.some((b) => b.widgets.filter(isStrip).length >= STRIP_MIN)) score -= 60;
+      if (width >= STRIP_MIN_BLOCK && fit.strips === 0 && blocks.some((b) => b.widgets.filter((w) => isStrip(w) && !("orientation" in w && w.orientation)).length >= STRIP_MIN)) score -= 60;
       // A igual comodidad, cada equipo en su columna.
       score += (columns - 1) * 2;
-      if (!best || score > best.score) best = { columns, perRow, strips: fit.strips, unit, gap, blockGap, packed, longest, score };
+      if (!best || score > best.score) best = { columns, ...fit, unit, gap, blockGap, packed, longest, score };
     }
   }
   return best!;
@@ -231,10 +235,12 @@ function columnHeight(blocks: Block[], fit: Fit, unit: number, gap: number, bloc
   }, 0);
 }
 
-function linesOf(block: Block, { perRow, strips }: Fit): Line[] {
+function linesOf(block: Block, { perRow, strips, room }: Fit): Line[] {
   const lines: Line[] = [];
-  const all = block.widgets.filter(isStrip);
-  const standing = strips > 0 && all.length >= STRIP_MIN;
+  // El que se ha elegido de pie o tumbado, así; los demás, de pie si son varios y hay sitio.
+  const chosen = (w: Widget) => (w.kind === "slider" ? w.orientation : undefined);
+  const standing = strips > 0 && block.widgets.filter((w) => isStrip(w) && chosen(w) !== "horizontal").length >= STRIP_MIN;
+  const all = block.widgets.filter((w) => chosen(w) === "vertical" || (standing && isStrip(w) && !chosen(w)));
   // De una cámara, las flechas y el zoom van en cruz, donde esté el primero.
   const pads = padsOf(block.widgets);
   let row: Widget[] = [];
@@ -252,11 +258,11 @@ function linesOf(block: Block, { perRow, strips }: Fit): Line[] {
       flush();
       // Dibujado en pequeño es una nota, no un título.
       lines.push({ title: w, h: w.kind === "label" && (w.style?.fontSize ?? 99) <= 16 ? NOTE : TITLE });
-    } else if (standing && isStrip(w)) {
+    } else if (all.includes(w)) {
       // Todos juntos, donde esté el primero, y las filas parejas: 9 y 8, no 12 y 5.
       if (w !== all[0]) continue;
       flush();
-      const n = Math.ceil(all.length / Math.ceil(all.length / strips));
+      const n = Math.ceil(all.length / Math.ceil(all.length / room));
       for (let i = 0; i < all.length; i += n) lines.push({ cells: all.slice(i, i + n), units: STRIP_UNITS, strips: n });
     } else if (isWide(w)) {
       flush();
@@ -277,7 +283,9 @@ function padsOf(widgets: Widget[]): Button[][] {
 }
 
 export const isText = (w: Widget) => w.kind === "text" || (w.kind === "label" && refsOfWidget(w).length === 0);
-const isStrip = (w: Widget) => w.kind === "slider" && w.mute !== undefined;
+export const isStrip = (w: Widget) => w.kind === "slider" && w.mute !== undefined;
+/** Como está dibujado: lo que se ha elegido o, si no, un fader más alto que ancho va de pie. */
+export const isStanding = (w: Widget) => w.kind === "slider" && (w.orientation ? w.orientation === "vertical" : isStrip(w) && w.h > w.w);
 const isWide = (w: Widget) => w.kind === "slider" || w.kind === "status";
 const longestWord = (text: string) => Math.max(0, ...text.split(/\s+/).map((word) => word.length));
 

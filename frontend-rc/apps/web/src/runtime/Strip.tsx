@@ -44,6 +44,15 @@ export function Strip({ widget, vertical, disabled, snapshot, send }: StripProps
   const share = value === null ? 0 : (value - widget.min) / range;
 
   // Una orden en vuelo como mucho; al volver sale la última posición, si ha cambiado.
+  // Sin silencio no es un fader de sonido ni una luz, sino un volumen o un brillo de una pantalla:
+  // su conexión es lenta, y se manda al soltar, no mientras se arrastra.
+  const onRelease = widget.mute === undefined;
+  const waiting = useRef<number | null>(null);
+  const release = () => {
+    drag.current = null;
+    if (waiting.current !== null) void push(waiting.current);
+    waiting.current = null;
+  };
   const next = useRef<number | null>(null);
   const flying = useRef(false);
   const push = async (v: number) => {
@@ -67,7 +76,8 @@ export function Strip({ widget, vertical, disabled, snapshot, send }: StripProps
     if (clean === value) return;
     setLocal(clean);
     if (light) setLocalMuted(clean <= widget.min);
-    void push(clean);
+    if (onRelease && drag.current) waiting.current = clean;
+    else void push(clean);
   };
 
   const shown = value === null ? "—" : widget.display === "db" ? faderDb(value) : widget.display === "percent" ? `${Math.round(share * 100)}%` : String(value);
@@ -100,8 +110,8 @@ export function Strip({ widget, vertical, disabled, snapshot, send }: StripProps
           const d = drag.current;
           if (d) move(d.from + ((at(e) - d.at) / d.length) * range);
         }}
-        onPointerUp={() => { drag.current = null; }}
-        onPointerCancel={() => { drag.current = null; }}
+        onPointerUp={release}
+        onPointerCancel={release}
         onKeyDown={(e) => {
           const way = e.key === "ArrowUp" || e.key === "ArrowRight" ? 1 : e.key === "ArrowDown" || e.key === "ArrowLeft" ? -1 : 0;
           if (disabled || way === 0) return;

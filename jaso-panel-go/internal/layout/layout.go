@@ -189,6 +189,8 @@ type Widget struct {
 	Display   string   `json:"display,omitempty"`
 	StatusKey string   `json:"statusKey,omitempty"`
 	Mute      *Mute    `json:"mute,omitempty"`
+	// Orientation es "vertical" u "horizontal" si se ha elegido; vacío, lo decide la pantalla.
+	Orientation string `json:"orientation,omitempty"`
 
 	// status
 	Keys []string `json:"keys,omitempty"`
@@ -579,6 +581,11 @@ func validarWidget(w Widget) error {
 		case "", "percent", "raw", "db":
 		default:
 			return fmt.Errorf("%w: display inválido: %q", ErrInvalido, w.Display)
+		}
+		switch w.Orientation {
+		case "", "vertical", "horizontal":
+		default:
+			return fmt.Errorf("%w: orientación inválida: %q", ErrInvalido, w.Orientation)
 		}
 		if w.Mute != nil && (w.Mute.On == "" || w.Mute.Off == "") {
 			return fmt.Errorf("%w: el silencio de un fader necesita sus dos comandos", ErrInvalido)

@@ -61,4 +61,18 @@ describe("canal de mesa", () => {
     rerender(at(3, { g_fader: 51, g_off: false }));
     expect(screen.getByText("20%")).toBeTruthy();
   });
+
+  it("un volumen sin silencio se manda al soltar, no mientras se arrastra", () => {
+    const sent: unknown[] = [];
+    const { mute: _, ...volume } = widget;
+    render(<Strip widget={volume} vertical disabled={false} snapshot={snap({ ch5_fader: 0.5 })} send={async (v) => { sent.push(v); return true; }} />);
+    const track = screen.getByRole("slider");
+    track.getBoundingClientRect = () => ({ height: 226, width: 40 }) as DOMRect;
+    fireEvent.pointerDown(track, { clientY: 100 });
+    fireEvent.pointerMove(track, { clientY: 80 });
+    fireEvent.pointerMove(track, { clientY: 60 });
+    expect(sent).toEqual([]);
+    fireEvent.pointerUp(track);
+    expect(sent).toHaveLength(1);
+  });
 });

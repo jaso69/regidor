@@ -91,3 +91,37 @@ describe("una cámara", () => {
     expect(page.widgets.find((w) => w.kind === "button" && w.command === "preset_2")).toMatchObject({ hold: { message: "Preset 2 guardado", action: { command: "preset_2_save" } } });
   });
 });
+
+describe("una mesa", () => {
+  const strip = (i: number): DeviceControl => ({
+    command: `ch${i}_fader`, label: `Canal ${i}`, kind: "slider", max: 1, step: 0.005, display: "db", mute: { on: `ch${i}_mute_on`, off: `ch${i}_mute_off`, statusKey: `ch${i}_mute` },
+  });
+  const strips = (n: number) => Array.from({ length: n }, (_, i) => strip(i));
+  const faders = (page: { widgets: Widget[] }) => page.widgets.filter((w) => w.kind === "slider");
+
+  it("sus faders salen de pie, en filas parejas, con otros equipos o sin ellos", () => {
+    for (const n of [3, 5, 11, 13, 16, 33]) {
+      for (const others of [[], [device("tv", power), device("luz", many(6))]]) {
+        for (const extra of [0, 4]) {
+          const layout = layoutSchema.parse(generateLayout("A", [...others, device("midas", [...strips(n), ...many(extra)])]));
+          expect(layout.pages.flatMap(faders)).toHaveLength(n);
+          for (const page of layout.pages) {
+            for (const w of faders(page)) expect(w.h, `${n} ${extra}`).toBeGreaterThan(w.w);
+            page.widgets.forEach((w, i) => {
+              expect(w.x + w.w).toBeLessThanOrEqual(DEFAULT_CANVAS.w);
+              expect(w.y + w.h).toBeLessThanOrEqual(DEFAULT_CANVAS.h);
+              for (const o of page.widgets.slice(i + 1)) expect(overlap(w, o)).toBe(false);
+            });
+            expect(adaptPage(page, 1280, 800)).not.toBeNull();
+          }
+        }
+      }
+    }
+    const rows = new Set(faders(generateLayout("A", [device("midas", strips(13))]).pages[0]!).map((w) => w.y));
+    expect(rows.size).toBe(2);
+  });
+
+  it("con uno o dos, tumbados", () => {
+    for (const w of faders(generateLayout("A", [device("midas", strips(2))]).pages[0]!)) expect(w.w).toBeGreaterThan(w.h);
+  });
+});

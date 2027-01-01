@@ -24,7 +24,7 @@ import { iconOnly } from "../pad.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon } from "../icons/av.js";
 import { familyOf, macroState, stateOf, stepsOf, type MacroState } from "./state.js";
-import { adaptPage, type Box } from "./adapt.js";
+import { adaptPage, isStanding, type Box } from "./adapt.js";
 import { AppOffer, useAppOffer } from "./AppOffer.js";
 import { Strip } from "./Strip.js";
 import { PairScreen } from "./PairScreen.js";
@@ -435,7 +435,7 @@ export function WidgetCell({
   snapshot,
   macro,
   style = {},
-  vertical = false,
+  vertical,
 }: CellProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -555,11 +555,12 @@ export function WidgetCell({
   const disabled = inFlight || brokenReason !== undefined || readonly;
   const title = brokenReason ?? (readonly && explainReadonly ? "Este servidor es de solo lectura" : undefined);
 
-  if (widget.kind === "slider" && widget.mute) {
+  const upright = vertical ?? isStanding(widget);
+  if (widget.kind === "slider" && (widget.mute || upright)) {
     // Un fader se mueve de continuo: ni se apaga ni parpadea con cada orden que manda.
     return (
       <div className="cell strip-cell" style={style} title={title}>
-        <Strip widget={widget} vertical={vertical} disabled={brokenReason !== undefined || readonly} snapshot={snapshot} send={run} />
+        <Strip widget={widget} vertical={upright} disabled={brokenReason !== undefined || readonly} snapshot={snapshot} send={run} />
         {error && <p className="error small failed">{error}</p>}
       </div>
     );

@@ -671,3 +671,21 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .inspector select { min-width: 0; max-width: 100%; }
 .inspector code { word-break: break-all; }
 .chip.active { border-color: var(--accent); color: var(--accent); }
+
+/* El fader en el diseñador: se ve entero, pero no se toca. */
+.el .el-control.el-strip { display: block; padding: 0; text-align: left; container-type: size; }
+.el-strip button:disabled { opacity: 1; }
+/* Tumbado y estrecho, el silencio se comería el recorrido; la tablet lo recoloca y sí lo enseña. */
+@container (max-width: 260px) and (orientation: landscape) { .el-strip .strip-mute { display: none; } }
+
+/* Ayudas para colocar: la rejilla de puntos y las líneas de lo que queda alineado. */
+.canvas-grid { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle at 1px 1px, #ffffff2e 1.5px, transparent 1.6px); }
+.guide { position: absolute; z-index: 999; pointer-events: none; background: #ff4fa3; }
+
+/* Una opción arrastrada desde la columna: la etiqueta sigue al puntero y, en el lienzo, se ve dónde cae. */
+.editor.carrying { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.chips .chip { touch-action: pan-y; }
+.chips > p { flex-basis: 100%; margin: 0; }
+.chip.carried { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%); background: var(--button); border: 1px solid var(--accent); border-radius: 8px; }
+.el.landing { opacity: 0.85; outline: 2px dashed var(--accent); pointer-events: none; }
+.chip.active { border-color: var(--accent); color: var(--accent); }

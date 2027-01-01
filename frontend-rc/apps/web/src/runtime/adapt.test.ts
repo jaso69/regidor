@@ -51,4 +51,20 @@ describe("el mando se recoloca según la pantalla", () => {
     const plano = { id: "plano", kind: "image" as const, assetId: "a", fit: "contain" as const, x: 0, y: 0, w: 1280, h: 800 };
     expect(adaptPage({ ...p, widgets: [plano, ...p.widgets] }, 390, 844)).toBeNull();
   });
+
+  it("un fader va como se ha elegido, aunque esté solo o la pantalla sea estrecha", () => {
+    const p = page(dev("tv", 4, 2));
+    const turned = (orientation: "vertical" | "horizontal"): Page => ({ ...p, widgets: p.widgets.map((w) => (w.kind === "slider" ? { ...w, orientation } : w)) });
+    for (const [w, h] of SCREENS) {
+      for (const to of ["vertical", "horizontal"] as const) {
+        const out = adaptPage(turned(to), w, h)!;
+        for (const x of p.widgets.filter((x) => x.kind === "slider")) {
+          const box = out.boxes.get(x.id)!;
+          expect(box.vertical ?? false).toBe(to === "vertical");
+          expect(box.h > box.w, `${w}x${h} ${to}`).toBe(to === "vertical");
+          expect(box.x + box.w).toBeLessThanOrEqual(w);
+        }
+      }
+    }
+  });
 });
