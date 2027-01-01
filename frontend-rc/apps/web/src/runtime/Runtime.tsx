@@ -17,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "../api/client.js";
-import { executeWidget, fetchSession, forgetCredential, readCredential, takeCodeFromUrl } from "../api/panel.js";
+import { executeWidget, routeMatrix, fetchSession, forgetCredential, readCredential, takeCodeFromUrl } from "../api/panel.js";
 import type { PanelSession } from "../api/types.js";
 import { deviceTitle } from "../editor/generate.js";
 import { iconOnly } from "../pad.js";
@@ -26,6 +26,7 @@ import { AvIcon } from "../icons/av.js";
 import { familyOf, macroState, stateOf, stepsOf, type MacroState } from "./state.js";
 import { adaptPage, isStanding, type Box } from "./adapt.js";
 import { AppOffer, useAppOffer } from "./AppOffer.js";
+import { Matrix } from "./Matrix.js";
 import { Strip } from "./Strip.js";
 import { PairScreen } from "./PairScreen.js";
 import { useDeviceStatus } from "./useDeviceStatus.js";
@@ -332,6 +333,7 @@ function isActionable(widget: Widget): boolean {
     widget.kind === "button" ||
     widget.kind === "slider" ||
     widget.kind === "macro" ||
+    widget.kind === "matrix" ||
     actionOf(widget) !== undefined ||
     gestureActionsOf(widget).length > 0
   );
@@ -544,6 +546,17 @@ export function WidgetCell({
   }
   if (widget.kind === "spacer") return <div style={style} />;
   if (widget.kind === "status") return <StatusCell widget={widget} snapshot={snapshot} style={style} />;
+
+  if (widget.kind === "matrix") {
+    // Ni se apaga mientras manda, ni porque le falte un cruce: los demás siguen valiendo.
+    const px = (n: unknown, or: number) => (typeof n === "number" ? n : or);
+    return (
+      <div className="matrix-cell" style={style} title={brokenReason}>
+        <Matrix widget={widget} width={px(style.width, 800)} height={px(style.height, 500)} disabled={readonly} snapshot={snapshot}
+          send={async (commands) => (await routeMatrix(credential, widget.id, commands)).results} />
+      </div>
+    );
+  }
 
   // `busy` sí deshabilita: hay un comando en vuelo sobre ese equipo (lo lanzó esta tablet o
   // cualquier otra) y el driver lo serializa. Encolar detrás es pedir un comando que tardará.

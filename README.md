@@ -20,8 +20,14 @@ delante. Tiene tres pestañas:
 3. **Tablets:** añade cada una y apunta con su cámara al código QR que sale. Se conecta una sola vez, y después entra sola.
    En las que son Android se instala ahí mismo la aplicación, para ver el mando a pantalla completa; en las demás, el navegador.
 
+Una matriz sale entera, con sus entradas y sus salidas: se toca una entrada, las salidas a las que va y **Enter**. Cada entrada
+tiene su color, y cada salida lleva el de la que está puesta.
+
 El mando se ajusta a cada pantalla: los botones crecen o se recolocan según los que haya y según esté la tablet de pie o
 apaisada. Con una casilla del diseñador se queda tal como se dibuja.
+
+Si el cortafuegos del equipo no deja entrar a las tablets, como en Fedora, lo dice al abrirse: «Permitir las tablets» abre el
+puerto 80, con la contraseña de un administrador. Al apagar Regidor se vuelve a cerrar.
 
 Para configurarlo desde otro ordenador hace falta una contraseña, que se pone en **Ajustes**. Para apagarlo, botón derecho
 en su icono, «Apagar Regidor».
@@ -51,8 +57,7 @@ La configuración está en `/etc/regidor`; los equipos y los paneles, en `/var/l
 SDK de Android, y antes, una vez, `(cd frontend-rc && npm ci)`. La aplicación de Android va dentro de los dos.
 
 - **StudioAV-OS y Ubuntu 24.04 o posterior:** `sudo apt install ./dist/regidor_VERSIÓN_amd64.deb`
-- **Fedora:** `sudo dnf install ./dist/regidor-VERSIÓN-1.x86_64.rpm`. Su cortafuegos cierra el puerto 80, y las tablets no
-  llegan hasta que se abre: `sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload`
+- **Fedora:** `sudo dnf install ./dist/regidor-VERSIÓN-1.x86_64.rpm`
 
 ## Licencia
 

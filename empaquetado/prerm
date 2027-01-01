@@ -3,4 +3,5 @@ set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
     systemctl disable regidor.target || true
     systemctl stop regidor.target regidor-despierto.service regidor-control.service regidor-panel.service regidor-preparar.service || true
+    /usr/libexec/regidor/ayudante retirar || true
 fi

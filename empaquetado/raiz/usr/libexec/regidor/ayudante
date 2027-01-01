@@ -5,10 +5,13 @@
   encender   lo pone en marcha, ahora y en cada arranque
   apagar     el icono: lo para y no vuelve a arrancar solo
   preparar   regidor-preparar.service: crea lo que falte
+  tablets    escribe «cerrado» si el cortafuegos de este equipo no deja entrar a las tablets
+  permitir   las deja entrar; al apagar se quita, si se puso aquí
+  retirar    lo quita, al desinstalar
 
 Todo se puede repetir: si se va la luz a mitad, el siguiente arranque sigue por donde iba.
 """
-import hashlib, json, os, secrets, shutil, socket, subprocess, sys, time
+import glob, hashlib, json, os, re, secrets, shutil, socket, subprocess, sys, time
 import urllib.request
 
 ETC, ESTADO = "/etc/regidor", "/var/lib/regidor"
@@ -20,6 +23,8 @@ URL_PANEL, URL_CONTROL = "http://127.0.0.1", f"http://127.0.0.1:{PUERTO_CONTROL}
 # El catálogo de las versiones que no apuntaban cuál habían puesto (hasta la 0.5.0).
 CATALOGOS_ANTERIORES = {"a96641bf5acbda55c66874c34a3739dd9b178882d650110e1d6785153abe2acc"}
 SERVICIOS = ("regidor-preparar", "regidor-control", "regidor-panel")
+# Lo que se ha abierto aquí en el cortafuegos: «ufw» y zonas de firewalld. Al apagar solo se quita eso.
+ABIERTO = f"{ESTADO}/cortafuegos"
 
 
 class Fallo(Exception):
@@ -186,10 +191,135 @@ def apagar():
     # al volver a abrir enseguida se encontraría con los de antes, a medio parar.
     orden("systemctl", "disable", "regidor.target")
     orden("systemctl", "stop", "regidor.target", "regidor-despierto.service", *(f"{s}.service" for s in SERVICIOS))
+    retirar()
+
+
+# --- el cortafuegos ---------------------------------------------------------------------------
+# firewalld (Fedora) y ufw (Ubuntu, si se ha encendido). Las reglas puestas a mano con nft o iptables no se miran.
+
+
+def consulta(*o):
+    return orden(*o, env={**os.environ, "LC_ALL": "C"})
+
+
+def tarjetas():
+    """Las de red de verdad, o el puente en el que estén: ni Docker, ni máquinas virtuales, ni VPN."""
+    salen = set()
+    for d in glob.glob("/sys/class/net/*/device"):
+        d = os.path.dirname(d)
+        if leer(d + "/operstate").strip() == "down":
+            continue
+        while os.path.exists(d + "/master"):
+            d = "/sys/class/net/" + os.path.basename(os.path.realpath(d + "/master"))
+        salen.add(os.path.basename(d))
+    if not salen:
+        salen = {c[0] for c in map(str.split, leer("/proc/net/route").splitlines()[1:]) if c[1] == "00000000"}
+    return salen
+
+
+def incluye(puertos, protocolo):
+    """Si el 80 está en «80», «80,443» o «1:1024» (ufw) o «1-1024» (firewalld)."""
+    if protocolo not in ("", "tcp"):
+        return False
+    for p in puertos.split(","):
+        desde, _, hasta = p.replace(":", "-").partition("-")
+        if desde.isdigit() and int(desde) <= 80 <= int(hasta or desde):
+            return True
+    return False
+
+
+def zona_abierta(zona, *permanente):
+    datos = dict(l.strip().partition(":")[::2] for l in consulta("firewall-cmd", *permanente, f"--info-zone={zona}").splitlines())
+    return (datos.get("target", "").strip() == "ACCEPT" or "http" in datos.get("services", "").split()
+            or any(incluye(*p.partition("/")[::2]) for p in datos.get("ports", "").split()))
+
+
+def zonas_cerradas():
+    if not activo("firewalld"):
+        return []
+    zonas = set()
+    for t in tarjetas():
+        r = subprocess.run(["firewall-cmd", f"--get-zone-of-interface={t}"], capture_output=True, text=True)
+        zonas.add(r.stdout.strip() if r.returncode == 0 else consulta("firewall-cmd", "--get-default-zone").strip())
+    return sorted(z for z in zonas if not zona_abierta(z))
+
+
+def ufw():
+    """«abierto», «cerrado», o «prohibido» si hay una regla que lo cierra a propósito."""
+    if not shutil.which("ufw"):
+        return "abierto"
+    texto = consulta("ufw", "status", "verbose")
+    if "Status: active" not in texto:
+        return "abierto"
+    for l in texto.splitlines():
+        c = re.split(r"\s{2,}", l.strip())
+        if len(c) < 3 or "(v6)" in l or c[1].split()[0] not in ("ALLOW", "LIMIT", "DENY", "REJECT") or c[1].endswith((" OUT", " FWD")):
+            continue
+        if not (c[0].startswith("Anywhere") or any(incluye(*p.partition("/")[::2]) for p in c[0].split())):
+            continue
+        if c[1].startswith(("ALLOW", "LIMIT")):
+            return "abierto"
+        if c[2].startswith("Anywhere"):  # a uno solo no es a las tablets
+            return "prohibido"
+    return "abierto" if re.search(r"^Default: allow \(incoming\)", texto, re.M) else "cerrado"
+
+
+def tablets():
+    if zonas_cerradas() or ufw() != "abierto":
+        print("cerrado")
+
+
+def permitir():
+    zonas, estado = zonas_cerradas(), ufw()
+    if estado == "prohibido":
+        raise Fallo("El cortafuegos de este equipo tiene una regla que cierra el puerto 80. Regidor no la cambia: hay que quitarla a mano.")
+    # Lo que ya estaba puesto para siempre no es de Regidor.
+    nuestras = [z for z in zonas if not zona_abierta(z, "--permanent")]
+    # Se apunta antes: si se va la luz a mitad, al apagar se quita igual.
+    carpeta(ESTADO, 0o700)
+    escribir(ABIERTO, json.dumps({"firewalld": sorted({*apuntado()["firewalld"], *nuestras}), "ufw": apuntado()["ufw"] or estado == "cerrado"}))
+    for z in nuestras:
+        orden("firewall-cmd", "--permanent", f"--zone={z}", "--add-service=http")
+    for z in zonas:
+        orden("firewall-cmd", f"--zone={z}", "--add-service=http")
+    if estado == "cerrado":
+        orden("ufw", "allow", "80/tcp")
+    if zonas_cerradas() or ufw() != "abierto":
+        raise Fallo("El cortafuegos de este equipo sigue sin dejar entrar a las tablets.")
+
+
+def apuntado():
+    return json.loads(leer(ABIERTO)) if os.path.exists(ABIERTO) else {"firewalld": [], "ufw": False}
+
+
+def retirar():
+    """Lo que no se pueda quitar ahora queda apuntado para la próxima vez; no impide apagar."""
+    queda = apuntado()
+    if queda["firewalld"] and activo("firewalld"):
+        mal = []
+        for z in queda["firewalld"]:
+            try:
+                for p in ([], ["--permanent"]):
+                    orden("firewall-cmd", *p, f"--zone={z}", "--remove-service=http")
+            except Fallo as e:
+                print(e, file=sys.stderr)
+                mal.append(z)
+        queda["firewalld"] = mal
+    if queda["ufw"]:
+        try:
+            orden("ufw", "delete", "allow", "80/tcp")
+            queda["ufw"] = False
+        except (Fallo, OSError) as e:
+            print(e, file=sys.stderr)
+    if os.path.exists(ABIERTO):
+        if any(queda.values()):
+            escribir(ABIERTO, json.dumps(queda))
+        else:
+            os.unlink(ABIERTO)
 
 
 if __name__ == "__main__":
-    ordenes = {f.__name__: f for f in (abrir, encender, apagar, preparar)}
+    ordenes = {f.__name__: f for f in (abrir, encender, apagar, preparar, tablets, permitir, retirar)}
     if len(sys.argv) != 2 or sys.argv[1] not in ordenes:
         sys.exit(__doc__)
     if os.geteuid():

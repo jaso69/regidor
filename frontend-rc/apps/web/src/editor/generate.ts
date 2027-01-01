@@ -1,7 +1,8 @@
-import { LAYOUT_SCHEMA_VERSION, type DeviceControl, type DeviceView, type Layout, type MacroStep, type Page, type Widget } from "@jaso-panel/shared";
+import { LAYOUT_SCHEMA_VERSION, MATRIX_MAX, type DeviceControl, type DeviceView, crossCommand, type Layout, type MacroStep, type MatrixWidget, type Page, type Widget } from "@jaso-panel/shared";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { MACROS } from "../macros.js";
 import { padBoxes, padOf } from "../pad.js";
+import { MATRIX_GAP, MATRIX_MID, matrixHeight } from "../runtime/matrix.js";
 import { STRIP_MAX_W, STRIP_MIN, STRIP_W } from "../runtime/adapt.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 
@@ -62,6 +63,28 @@ export function controlWidget(
   };
 }
 
+const CROSS = /^(out\d+)_(in\d+)$/;
+export const isCross = (c: { command: string }) => CROSS.test(c.command);
+
+/** Las entradas y las salidas de unos controles, si entre todos hacen una matriz entera. Con una sola salida bastan sus botones. */
+export function matrixOf(controls: DeviceControl[]): Pick<MatrixWidget, "inputs" | "outputs"> | null {
+  const inputs = new Map<string, string>();
+  const outputs = new Map<string, string>();
+  const commands = new Set<string>();
+  for (const c of controls) {
+    const [, output, input] = CROSS.exec(c.command) ?? [];
+    if (!output || !input || !c.group) continue;
+    commands.add(c.command);
+    inputs.set(input, c.label);
+    outputs.set(output, c.group);
+  }
+  const whole = [...outputs.keys()].every((o) => [...inputs.keys()].every((i) => commands.has(crossCommand(o, i))));
+  if (!whole || inputs.size < 2 || outputs.size < 2 || Math.max(inputs.size, outputs.size) > MATRIX_MAX) return null;
+  const list = (points: Map<string, string>) =>
+    [...points].map(([key, label]) => ({ key, label })).sort((a, b) => Number(a.key.replace(/\D/g, "")) - Number(b.key.replace(/\D/g, "")));
+  return { inputs: list(inputs), outputs: list(outputs) };
+}
+
 /** Un bloque del mando: su título y sus controles. */
 export interface Chunk {
   title: string;
@@ -69,12 +92,18 @@ export interface Chunk {
 }
 
 /**
- * Los controles de un equipo, repartidos en bloques parejos. En una matriz, cada salida es un bloque con
- * su nombre. Lo demás va con el del equipo: los faders seguidos y antes que sus botones, que son las
+ * Los controles de un equipo, repartidos en bloques parejos. Una matriz entera es uno; si le faltan cruces,
+ * o solo tiene una salida, cada salida es un bloque de botones con su nombre. Lo demás va con el del equipo: los faders seguidos y antes que sus botones, que son las
  * escenas y los grupos.
  */
 export function deviceChunks(device: DeviceView): Chunk[] {
   const title = deviceTitle(device.id);
+  const crosses = controlsOf(device).filter(isCross);
+  if (matrixOf(crosses)) {
+    const others = controlsOf(device).filter((c) => !isCross(c));
+    const more = others.length > 0 ? deviceChunks({ ...device, controls: others }) : [];
+    return [{ title, controls: crosses }, ...more.map((c) => (c.title === title ? { ...c, title: `${title} · más` } : c))];
+  }
   const every = controlsOf(device);
   const groups = new Map<string, DeviceControl[]>();
   for (const c of every) if (c.group) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
@@ -116,11 +145,34 @@ function stripsPerRow(controls: DeviceControl[]): number {
   return n < STRIP_MIN ? 0 : Math.ceil(n / Math.ceil(n / STRIPS_PER_ROW));
 }
 
-/** El ancho que pide un bloque: una mesa, el de sus faders de pie. */
-export const blockWidth = (controls: DeviceControl[], width: number) => Math.max(width, stripsPerRow(controls) * (STRIP_W + INNER) - INNER);
+/** El lado de un botón de una matriz en el lienzo, y el alto que se le da. */
+const MATRIX_CELL = 112;
+const MATRIX_H = 590;
+
+/** El ancho que pide un bloque: una mesa, el de sus faders de pie, y una matriz, el de sus entradas y sus salidas al lado. */
+export const blockWidth = (controls: DeviceControl[], width: number) => {
+  const matrix = matrixOf(controls);
+  if (!matrix) return stripsWidth(controls, width);
+  const cols = (n: number) => Math.ceil(n / Math.min(4, Math.ceil(Math.sqrt(n))));
+  const all = cols(matrix.inputs.length) + cols(matrix.outputs.length);
+  return Math.max(width, Math.min(DEFAULT_CANVAS.w - 2 * MARGIN, all * (MATRIX_CELL + MATRIX_GAP) - 2 * MATRIX_GAP + MATRIX_MID));
+};
+const stripsWidth = (controls: DeviceControl[], width: number) => Math.max(width, stripsPerRow(controls) * (STRIP_W + INNER) - INNER);
 
 /** Un bloque: el nombre del equipo, sus faders de pie, sus botones de dos en dos y sus niveles, desde `(0, 0)`. */
 export function deviceBlock(entry: RoomDevice, width: number, controls = controlsOf(entry.device), title = deviceTitle(entry.device.id)): { widgets: Widget[]; height: number } {
+  const matrix = matrixOf(controls);
+  if (matrix) {
+    const icon = titleIcon(title, entry.device.driver);
+    const h = matrixHeight(width, MATRIX_H, matrix.inputs.length, matrix.outputs.length);
+    return {
+      widgets: [
+        { id: newId(), kind: "label", text: title, ...(icon ? { icon } : {}), x: 0, y: 0, w: width, h: TITLE_H, style: { fontSize: 22, fontWeight: "bold", align: "left" } },
+        { id: newId(), kind: "matrix", ref: { serverId: entry.serverId, deviceId: entry.device.id }, ...matrix, x: 0, y: TITLE_H + INNER, w: width, h },
+      ],
+      height: TITLE_H + INNER + h,
+    };
+  }
   const pad = padOf(controls);
   const small = controls.filter((c) => !pad.includes(c)).filter((c) => c.kind === "button" || c.mute);
   const sliders = controls.filter((c) => c.kind === "slider" && !c.mute);

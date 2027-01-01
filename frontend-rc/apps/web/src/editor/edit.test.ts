@@ -1,9 +1,9 @@
-import { layoutSchema, type DeviceControl, type Layout, type Widget } from "@jaso-panel/shared";
+import { layoutSchema, type DeviceControl, type Layout, type MatrixWidget, type Widget } from "@jaso-panel/shared";
 import { describe, expect, it } from "vitest";
 import { adaptPage } from "../runtime/adapt.js";
-import { changeControl, controlOf, addControls, addDevice, addPowerMacros, applyNames, blockUnder, brokenWidgets, goneIn, isPresent, missingControls, moveToPage, prune, removeDevice, looseWidget, renamedWidgets, renameLayout, turn } from "./edit.js";
+import { changeControl, controlOf, addControls, addDevice, addPowerMacros, applyNames, blockUnder, brokenWidgets, goneIn, hasLooseCrosses, isPresent, missingControls, moveToPage, prune, removeDevice, looseWidget, renamedWidgets, renameLayout, toMatrix, turn } from "./edit.js";
 import { MACROS } from "../macros.js";
-import { controlsOf, generateLayout, type RoomDevice } from "./generate.js";
+import { controlsOf, deviceBlock, generateLayout, type RoomDevice } from "./generate.js";
 
 const button = (command: string, label = command): DeviceControl => ({ command, label, kind: "button" });
 const device = (id: string, controls: DeviceControl[]): RoomDevice => ({
@@ -243,5 +243,87 @@ describe("cambiar un mando ya hecho", () => {
     expect(layout.pages[0]!.canvas).toEqual({ w: 1280, h: 800 });
     expect(layout.pages.length).toBeGreaterThan(1);
     for (const e of room) expect(missingControls(layout, e)).toEqual([]);
+  });
+});
+
+describe("una matriz entera", () => {
+  const big = (ins: number, outs: number, name = "Entrada") =>
+    device("matriz", [
+      ...Array.from({ length: outs }, (_, o) => Array.from({ length: ins }, (_, i): DeviceControl => ({ ...button(`out${o + 1}_in${i + 1}`, `${name} ${i + 1}`), group: `Salida ${o + 1}` }))).flat(),
+      button("preset_1", "Preset 1"),
+    ]);
+  const matrices = (l: Layout) => widgets(l).filter((w): w is MatrixWidget => w.kind === "matrix");
+
+  it("es un solo elemento, en un mando nuevo o añadida, con cualquier tamaño", () => {
+    for (const [i, o] of [[2, 2], [4, 4], [16, 16], [8, 2], [32, 32]] as const) {
+      const entry = big(i, o);
+      for (const layout of [generateLayout("A", [entry]), generateLayout("A", [room[0]!, entry]), addDevice(generateLayout("A", room), 0, entry).layout]) {
+        check(layout, `${i}x${o}`);
+        expect(matrices(layout)).toHaveLength(1);
+        expect(matrices(layout)[0]).toMatchObject({ inputs: { length: i }, outputs: { length: o } });
+        expect(missingControls(layout, entry)).toEqual([]);
+        expect(widgets(layout).filter((w) => w.kind === "button" && w.ref.deviceId === "matriz" && w.command === "preset_1")).toHaveLength(1);
+      }
+    }
+    expect(matrices(generateLayout("A", [big(4, 1)]))).toHaveLength(0);
+  });
+
+  it("la tablet le da cuadros grandes, en cualquier pantalla", () => {
+    const page = generateLayout("A", [big(16, 16)]).pages.find((p) => p.widgets.some((w) => w.kind === "matrix"))!;
+    for (const [w, h] of [[1280, 800], [800, 1280], [390, 844], [844, 380]] as const) {
+      const box = adaptPage(page, w, h)!.boxes.get(page.widgets.find((x) => x.kind === "matrix")!.id)!;
+      expect(box.x + box.w).toBeLessThanOrEqual(w);
+      expect(box.h).toBeGreaterThan(300);
+    }
+  });
+
+  it("una entrada nueva entra en la que hay, y una que ya no existe sale", () => {
+    const { layout } = addDevice(generateLayout("A", [room[0]!]), 0, big(4, 4));
+    const missing = missingControls(layout, big(5, 4));
+    expect(missing).toHaveLength(4);
+    const more = addControls(layout, 0, big(5, 4), missing).layout;
+    check(more);
+    expect(matrices(more)).toHaveLength(1);
+    expect(matrices(more)[0]!.inputs).toHaveLength(5);
+    const known = (entry: RoomDevice) => goneIn({ devices: [room[0]!, entry], answered: ["s"], known: ["s"] });
+    expect(matrices(prune(more, known(big(5, 2))))[0]).toMatchObject({ inputs: { length: 5 }, outputs: { length: 2 } });
+    expect(matrices(prune(more, known(big(3, 4))))[0]).toMatchObject({ inputs: { length: 3 }, outputs: { length: 4 } });
+    expect(matrices(prune(more, known(device("matriz", []))))).toHaveLength(0);
+  });
+
+  it("toma los nombres del equipo", () => {
+    const { layout } = addDevice(generateLayout("A", [room[0]!]), 0, big(4, 4));
+    expect(renamedWidgets(layout, big(4, 4)).size).toBe(0);
+    expect(renamedWidgets(layout, big(4, 4, "PC")).size).toBe(1);
+    expect(matrices(applyNames(layout, big(4, 4, "PC")))[0]!.inputs[1]!.label).toBe("PC 2");
+  });
+
+  it("un cruce suelto sigue siendo un botón", () => {
+    const entry = big(4, 4);
+    const { layout } = addControls(generateLayout("A", [room[0]!]), 0, entry, [controlsOf(entry.device)[0]!]);
+    expect(matrices(layout)).toHaveLength(0);
+    expect(widgets(layout).filter((w) => w.kind === "button" && w.command === "out1_in1")).toHaveLength(1);
+    expect(hasLooseCrosses(layout, entry)).toBe(false);
+  });
+
+  it("la que estaba con un botón por cruce se cambia por la matriz, y las páginas vacías sobran", () => {
+    const entry = big(16, 16);
+    const before = generateLayout("A", [room[0]!]);
+    const old: Layout = { ...before, pages: [...before.pages] };
+    for (let p = 0; p < 4; p++) {
+      const blocks = [0, 1, 2].flatMap((k) => {
+        const controls = controlsOf(entry.device).filter((c) => c.group === `Salida ${p * 3 + k + 1}`);
+        return deviceBlock(entry, 378, controls, `Matriz · Salida ${p * 3 + k + 1}`).widgets.map((w) => ({ ...w, x: w.x + 40 + k * 410, y: w.y + 40 }));
+      });
+      old.pages.push({ ...before.pages[0]!, id: `m${p}`, title: p === 0 ? "Matriz Video" : `Página ${p}`, widgets: blocks });
+    }
+    expect(hasLooseCrosses(old, entry)).toBe(true);
+    const { layout, pageIndex } = toMatrix(old, entry);
+    check(layout);
+    expect(layout.pages).toHaveLength(before.pages.length + 1);
+    expect(layout.pages[pageIndex]!.title).toBe("Matriz Video");
+    expect(matrices(layout)).toHaveLength(1);
+    expect(hasLooseCrosses(layout, entry)).toBe(false);
+    expect(texts(layout).filter((t) => t.includes("Salida"))).toEqual([]);
   });
 });

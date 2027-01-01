@@ -138,6 +138,32 @@ type Mute struct {
 	Light bool `json:"light,omitempty"`
 }
 
+// Point es una entrada («in3») o una salida («out1») de una matriz.
+type Point struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// MatrixMax son las entradas o las salidas que admite una matriz.
+const MatrixMax = 64
+
+// Cross es un cruce de una matriz: el comando que lleva una entrada a una salida.
+type Cross struct{ Output, Input, Command string }
+
+// CrossesOf son todos los cruces de una matriz; de lo demás, ninguno.
+func CrossesOf(w Widget) []Cross {
+	if w.Kind != KindMatrix {
+		return nil
+	}
+	cruces := make([]Cross, 0, len(w.Outputs)*len(w.Inputs))
+	for _, o := range w.Outputs {
+		for _, i := range w.Inputs {
+			cruces = append(cruces, Cross{Output: o.Key, Input: i.Key, Command: o.Key + "_" + i.Key})
+		}
+	}
+	return cruces
+}
+
 // Kind es el tipo de un widget o elemento.
 type Kind string
 
@@ -152,6 +178,7 @@ const (
 	KindLabel  Kind = "label"
 	KindImage  Kind = "image"
 	KindIcon   Kind = "icon"
+	KindMatrix Kind = "matrix"
 )
 
 // Widget es un elemento del panel.
@@ -197,6 +224,10 @@ type Widget struct {
 
 	// macro
 	Steps []MacroStep `json:"steps,omitempty"`
+
+	// matrix
+	Inputs  []Point `json:"inputs,omitempty"`
+	Outputs []Point `json:"outputs,omitempty"`
 
 	// image / icon
 	AssetID string `json:"assetId,omitempty"`
@@ -254,6 +285,12 @@ func GestureActionsOf(w Widget) []Action {
 	if w.Mute != nil && w.Ref != nil {
 		acciones = append(acciones, Action{Ref: *w.Ref, Command: w.Mute.On}, Action{Ref: *w.Ref, Command: w.Mute.Off})
 	}
+	// Y los cruces de una matriz.
+	if w.Ref != nil {
+		for _, c := range CrossesOf(w) {
+			acciones = append(acciones, Action{Ref: *w.Ref, Command: c.Command})
+		}
+	}
 	return acciones
 }
 
@@ -284,6 +321,9 @@ func GestureActionOf(w Widget, gesto Trigger) *Action {
 // con `action`. Copiar este `switch` a mano en cada sitio es justo cómo un widget nuevo se
 // cuela sin que la autorización se entere.
 func RefsOfWidget(w Widget) []Ref {
+	if w.Kind == KindMatrix && w.Ref != nil {
+		return []Ref{*w.Ref} // todos sus cruces son del mismo equipo
+	}
 	var refs []Ref
 	switch w.Kind {
 	case KindButton, KindSlider, KindStatus:
@@ -620,6 +660,22 @@ func validarWidget(w Widget) error {
 		case "", "title", "body":
 		default:
 			return fmt.Errorf("%w: size inválido: %q", ErrInvalido, w.Size)
+		}
+		return nil
+
+	case KindMatrix:
+		if w.Ref == nil || strings.TrimSpace(w.Ref.ServerID) == "" || strings.TrimSpace(w.Ref.DeviceID) == "" {
+			return fmt.Errorf("%w: una matriz necesita ref", ErrInvalido)
+		}
+		for _, puntos := range [][]Point{w.Inputs, w.Outputs} {
+			if len(puntos) == 0 || len(puntos) > MatrixMax {
+				return fmt.Errorf("%w: una matriz necesita entre 1 y %d entradas y salidas", ErrInvalido, MatrixMax)
+			}
+			for _, p := range puntos {
+				if p.Key == "" || p.Label == "" {
+					return fmt.Errorf("%w: cada entrada y salida necesita key y label", ErrInvalido)
+				}
+			}
 		}
 		return nil
 

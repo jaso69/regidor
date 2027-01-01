@@ -8,7 +8,7 @@ import { openSseStream, type SseStream } from "../status/sse.js";
 import type { AppDeps } from "../app.js";
 
 const pairBody = z.object({ code: z.string().trim().min(1) });
-const executeBody = z.object({ value: z.unknown().optional(), trigger: triggerSchema.optional() });
+const executeBody = z.object({ value: z.unknown().optional(), trigger: triggerSchema.optional(), commands: z.array(z.string()).optional() });
 const widgetParams = z.object({ widgetId: z.string().min(1) });
 
 declare module "fastify" {
@@ -137,9 +137,9 @@ export function registerPanelRoutes(app: FastifyInstance, deps: AppDeps): void {
 
       // Un botón o un slider son una sola acción: si el equipo no respondió, la petición no
       // hizo nada y se dice con un 502 «el equipo no respondió», no con un 200 a medias. Una
-      // macro siempre responde 200 con el parte: apagó lo que pudo, y no callar lo que no.
+      // macro, o una matriz, siempre responde 200 con el parte: apagó lo que pudo, y no callar lo que no.
       const widget = findWidget(record.layout, widgetId)!;
-      const fallo = widget.kind !== "macro" && !results[0]!.ok ? results[0] : undefined;
+      const fallo = widget.kind !== "macro" && widget.kind !== "matrix" && !results[0]!.ok ? results[0] : undefined;
       if (fallo && !fallo.ok) {
         return reply.code(502).send({
           error: fallo.error.message,

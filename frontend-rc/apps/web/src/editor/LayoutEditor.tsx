@@ -19,9 +19,10 @@ import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { IconPicker } from "../icons/IconPicker.js";
 import { MACROS } from "../macros.js";
 import { isStanding } from "../runtime/adapt.js";
+import { Matrix } from "../runtime/Matrix.js";
 import { Strip } from "../runtime/Strip.js";
 import { GRID, guidesFor, snapMove, snapResize, straighten, type Rect } from "./align.js";
-import { controlsOf, deviceTitle, type RoomDevice } from "./generate.js";
+import { controlsOf, deviceTitle, isCross, matrixOf, type RoomDevice } from "./generate.js";
 import {
   addControls,
   addDevice,
@@ -32,6 +33,7 @@ import {
   changeControl,
   controlOf,
   goneIn,
+  hasLooseCrosses,
   hasPowerMacros,
   isDrawnAsIs,
   isPresent,
@@ -44,6 +46,7 @@ import {
   removeDevice,
   renamedWidgets,
   renameLayout,
+  toMatrix,
   turn,
   type Edited,
 } from "./edit.js";
@@ -60,6 +63,7 @@ const KIND_NAMES: Record<Widget["kind"], string> = {
   label: "Etiqueta",
   image: "Imagen",
   icon: "Icono",
+  matrix: "Matriz",
 };
 
 type Geometry = Partial<Pick<Widget, "x" | "y" | "w" | "h" | "z">>;
@@ -488,6 +492,12 @@ function ElementPreview({ widget }: { widget: Widget }) {
       return <SliderPreview widget={widget} />;
     case "status":
       return <span className="el-control muted">estado · {widget.ref.deviceId}</span>;
+    case "matrix":
+      return (
+        <span className="el-control el-matrix" inert>
+          <Matrix widget={widget} width={widget.w} height={widget.h} disabled={false} snapshot={undefined} send={async () => []} />
+        </span>
+      );
     case "text":
       return <span className="el-label">{widget.text}</span>;
     case "spacer":
@@ -583,6 +593,12 @@ function Inspector({
 
       {(widget.kind === "button" || widget.kind === "slider" || widget.kind === "macro") && (
         <WhatField widget={widget} room={room} onUpdate={onUpdate} />
+      )}
+      {widget.kind === "matrix" && (
+        <p className="small">
+          {deviceTitle(widget.ref.deviceId)}: {widget.inputs.length} entradas y {widget.outputs.length} salidas. Se toca una entrada, sus salidas y Enter.
+          Sus nombres, y cuáles salen, se eligen en Equipos.
+        </p>
       )}
       {widget.kind === "label" && (
         <fieldset>
@@ -1193,6 +1209,9 @@ function DeviceEntry({
   const missing = missingControls(layout, entry);
   const placed = all.filter((c) => !missing.includes(c));
   const renamed = renamedWidgets(layout, entry).size;
+  // La matriz cuenta como una sola cosa, no como sus doscientos cruces.
+  const crosses = matrixOf(all) ? missing.filter(isCross) : [];
+  const lacking = missing.length - crosses.length + (crosses.length > 0 ? 1 : 0);
   if (all.length === 0) return null;
   // Lo que se toca va a la página que se está viendo, aunque el equipo esté en otra.
   const pick = (c: DeviceControl) => onEdit(addControls(layout, pageIndex, entry, [c], true));
@@ -1222,13 +1241,19 @@ function DeviceEntry({
       {present && missing.length > 0 && (
         <>
           <p className="small">
-            {missing.length === 1 ? "Falta una opción:" : `Faltan ${missing.length} opciones:`}{" "}
+            {crosses.length > 0 && lacking === 1 ? "Falta la matriz, o parte de ella:" : lacking === 1 ? "Falta una opción:" : `Faltan ${lacking} opciones:`}{" "}
             {missing.length > 1 && <button className="link" onClick={() => add(missing)}>añadir todas</button>}
           </p>
           <Chips controls={missing} onPick={pick} onCarry={carry} />
         </>
       )}
-      {present && missing.length === 0 && <p className="small ok">✓ Está entero</p>}
+      {present && missing.length === 0 && !hasLooseCrosses(layout, entry) && <p className="small ok">✓ Está entero</p>}
+      {hasLooseCrosses(layout, entry) && (
+        <p className="small">
+          Está con un botón por cada cruce.{" "}
+          <button className="link" onClick={() => onEdit(toMatrix(layout, entry))}>Ponerla como una matriz</button>
+        </p>
+      )}
       {renamed > 0 && (
         <p className="small">
           {renamed === 1 ? "Un botón se llama" : `${renamed} botones se llaman`} distinto que en el equipo.{" "}
@@ -1246,14 +1271,22 @@ function DeviceEntry({
 }
 
 function Chips({ controls, onPick, onCarry }: { controls: DeviceControl[]; onPick: (control: DeviceControl) => void; onCarry: (control: DeviceControl, e: React.PointerEvent) => void }) {
+  const chip = (control: DeviceControl) => (
+    <button key={control.command} title={control.command} className={control.kind === "slider" ? "chip slider" : "chip"} onPointerDown={(e) => onCarry(control, e)} onClick={() => onPick(control)}>
+      + {controlName(control)}
+    </button>
+  );
+  const crosses = matrixOf(controls) ? controls.filter(isCross) : [];
   return (
     <div className="chips">
       <p className="muted small">Arrástrala a su sitio, o tócala y se coloca sola en esta página.</p>
-      {controls.map((control) => (
-        <button key={control.command} title={control.command} className={control.kind === "slider" ? "chip slider" : "chip"} onPointerDown={(e) => onCarry(control, e)} onClick={() => onPick(control)}>
-          + {controlName(control)}
-        </button>
-      ))}
+      {controls.filter((c) => !crosses.includes(c)).map(chip)}
+      {crosses.length > 0 && (
+        <details>
+          <summary className="small">Un botón para un solo cruce</summary>
+          <div className="chips">{crosses.map(chip)}</div>
+        </details>
+      )}
     </div>
   );
 }

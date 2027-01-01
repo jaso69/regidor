@@ -1,9 +1,11 @@
 import {
   actionOf,
+  crossesOf,
   findWidget,
   gestureActionOf,
   type Layout,
   type MacroStep,
+  type MatrixWidget,
   type StepResult,
   type Trigger,
   type Widget,
@@ -27,6 +29,13 @@ export interface ExecutionDeps {
   lock: DeviceLock;
 }
 
+/** Lo que manda la tablet: el gesto, el valor de un slider o los cruces de una matriz. */
+export interface ExecutionInput {
+  value?: unknown;
+  trigger?: Trigger;
+  commands?: string[];
+}
+
 /**
  * Ejecuta un widget **del layout de ese panel**, y nada más.
  *
@@ -46,7 +55,7 @@ export interface ExecutionDeps {
 export async function executeWidget(
   layout: Layout,
   widgetId: string,
-  input: { value?: unknown; trigger?: Trigger },
+  input: ExecutionInput,
   deps: ExecutionDeps,
 ): Promise<StepResult[]> {
   const widget = findWidget(layout, widgetId);
@@ -63,7 +72,7 @@ export async function executeWidget(
 }
 
 /** Los comandos concretos que un widget dispara, ya con el valor del slider resuelto. */
-function stepsOf(widget: Widget, input: { value?: unknown; trigger?: Trigger }): MacroStep[] {
+function stepsOf(widget: Widget, input: ExecutionInput): MacroStep[] {
   const trigger = input.trigger ?? "press";
   if (trigger !== "press") {
     // Mantener o soltar solo ejecutan lo que el editor colgó de ese gesto. Un elemento sin
@@ -89,6 +98,9 @@ function stepsOf(widget: Widget, input: { value?: unknown; trigger?: Trigger }):
       // Sin atomicidad: jaso-rc no la ofrece (§7.5). Pero con orden garantizado, ejecutado
       // en el servidor, y con un solo viaje desde la tablet.
       return widget.steps;
+
+    case "matrix":
+      return readCrosses(widget, input.commands).map((command) => ({ ref: widget.ref, command }));
   }
 
   // Un elemento presentacional (etiqueta, imagen, icono) con `action` dispara su comando como
@@ -97,6 +109,20 @@ function stepsOf(widget: Widget, input: { value?: unknown; trigger?: Trigger }):
   if (action) return [{ ref: action.ref, command: action.command, params: action.params }];
 
   throw new WidgetExecutionError("not_executable", `un widget "${widget.kind}" no ejecuta nada`);
+}
+
+/** Los cruces que pide la tablet: de esa matriz, y a cada salida una sola entrada. */
+function readCrosses(widget: MatrixWidget, commands: string[] | undefined): string[] {
+  if (!commands || commands.length === 0) throw new WidgetExecutionError("bad_value", "la matriz necesita los cruces");
+  const outputs = new Map(crossesOf(widget).map((c) => [c.command, c.output]));
+  const used = new Set<string>();
+  for (const command of commands) {
+    const output = outputs.get(command);
+    if (output === undefined) throw new WidgetExecutionError("bad_value", "ese cruce no está en la matriz");
+    if (used.has(output)) throw new WidgetExecutionError("bad_value", "una salida solo puede tener una entrada");
+    used.add(output);
+  }
+  return commands;
 }
 
 async function runStep(step: number, { ref, command, params }: MacroStep, { registry, lock }: ExecutionDeps): Promise<StepResult> {

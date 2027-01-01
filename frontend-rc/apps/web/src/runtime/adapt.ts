@@ -1,6 +1,7 @@
-import type { DeviceRef, Page, Widget } from "@jaso-panel/shared";
+import type { DeviceRef, MatrixWidget, Page, Widget } from "@jaso-panel/shared";
 import { MACROS } from "../macros.js";
 import { iconOnly, padBoxes, padOf } from "../pad.js";
+import { matrixFit, matrixHeight } from "./matrix.js";
 import { refKey, refsOfWidget } from "@jaso-panel/shared";
 
 /**
@@ -44,6 +45,7 @@ const STRIP_UNITS = 3.8;
 const STRIP_MIN_BLOCK = 560;
 export const STRIP_MIN = 3;
 
+/** `title`: lo que va a lo ancho con su alto ya decidido, un rótulo o una matriz. */
 type Line = { title: Widget; h: number } | { pad: Button[]; units: number } | { cells: Widget[]; units: number; strips?: number };
 
 type Button = Extract<Widget, { kind: "button" }>;
@@ -54,6 +56,9 @@ interface Fit {
   strips: number;
   /** Los que caben de pie, aunque no merezca la pena: para los que se han pedido así. */
   room: number;
+  /** El ancho de un bloque, y el alto para una matriz. */
+  width: number;
+  tall: number;
 }
 
 interface Block {
@@ -174,6 +179,8 @@ interface Shape {
   perRow: number;
   strips: number;
   room: number;
+  width: number;
+  tall: number;
   unit: number;
   gap: number;
   blockGap: number;
@@ -194,10 +201,15 @@ function chooseShape(blocks: Block[], width: number, height: number): Shape {
     for (const perRow of [1, 2, 4]) {
       const blockW = (width - (columns - 1) * blockGap) / columns;
       const room = Math.max(1, Math.floor((blockW + gap) / (STRIP_W + gap)));
-      const fit: Fit = { perRow, strips: blockW >= STRIP_MIN_BLOCK ? room : 0, room };
+      const fit: Fit = { perRow, strips: blockW >= STRIP_MIN_BLOCK ? room : 0, room, width: blockW, tall: (height - TITLE - gap) * (blocks.length > columns ? 0.6 : 1) };
       const packed = pack(blocks, columns, fit);
       const cell = (blockW - (perRow - 1) * gap) / perRow;
-      const high = Math.min(...packed.map((c) => (height - columnHeight(c, fit, 0, gap, blockGap)) / Math.max(0.1, columnUnits(c, fit))));
+      const high = Math.min(...packed.map((c) => {
+        const left = height - columnHeight(c, fit, 0, gap, blockGap);
+        const units = columnUnits(c, fit);
+        // Una matriz sola ya se ha medido: o cabe, o no.
+        return units === 0 ? (left >= -1 ? MAX_UNIT : MIN_UNIT / 2) : left / units;
+      }));
       const unit = Math.max(MIN_UNIT, Math.min(MAX_UNIT, high, Math.max(72, cell * 0.62)));
       // Cómodo es alto y ancho a la vez; el más ancho de lo que hace falta no suma, y si hay que
       // desplazarse, resta.
@@ -208,6 +220,8 @@ function chooseShape(blocks: Block[], width: number, height: number): Shape {
       score -= Math.max(0, cell / unit - 3) * 6;
       // Los faders, de pie si la pantalla da para ello.
       if (width >= STRIP_MIN_BLOCK && fit.strips === 0 && blocks.some((b) => b.widgets.filter((w) => isStrip(w) && !("orientation" in w && w.orientation)).length >= STRIP_MIN)) score -= 60;
+      // Y una matriz, con los cuadros grandes.
+      for (const m of blocks.flatMap((b) => b.widgets)) if (m.kind === "matrix") score *= Math.min(1, matrixFit(blockW, heightOf(m, fit), m.inputs.length, m.outputs.length).cell / 110);
       // A igual comodidad, cada equipo en su columna.
       score += (columns - 1) * 2;
       if (!best || score > best.score) best = { columns, ...fit, unit, gap, blockGap, packed, longest, score };
@@ -215,6 +229,8 @@ function chooseShape(blocks: Block[], width: number, height: number): Shape {
   }
   return best!;
 }
+
+const heightOf = (m: MatrixWidget, { width, tall }: Fit) => matrixHeight(width, tall, m.inputs.length, m.outputs.length);
 
 /** Cada equipo, en orden, a la columna con más sitio. */
 function pack(blocks: Block[], columns: number, fit: Fit): Block[][] {
@@ -238,7 +254,8 @@ function columnHeight(blocks: Block[], fit: Fit, unit: number, gap: number, bloc
   }, 0);
 }
 
-function linesOf(block: Block, { perRow, strips, room }: Fit): Line[] {
+function linesOf(block: Block, fit: Fit): Line[] {
+  const { perRow, strips, room } = fit;
   const lines: Line[] = [];
   // El que se ha elegido de pie o tumbado, así; los demás, de pie si son varios y hay sitio.
   const chosen = (w: Widget) => (w.kind === "slider" ? w.orientation : undefined);
@@ -261,6 +278,9 @@ function linesOf(block: Block, { perRow, strips, room }: Fit): Line[] {
       flush();
       // Dibujado en pequeño es una nota, no un título.
       lines.push({ title: w, h: isNote(w) ? NOTE : TITLE });
+    } else if (w.kind === "matrix") {
+      flush();
+      lines.push({ title: w, h: heightOf(w, fit) });
     } else if (all.includes(w)) {
       // Todos juntos, donde esté el primero, y las filas parejas: 9 y 8, no 12 y 5.
       if (w !== all[0]) continue;

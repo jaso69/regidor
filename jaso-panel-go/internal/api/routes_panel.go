@@ -166,8 +166,9 @@ func (a *App) ejecutarWidget(w http.ResponseWriter, r *http.Request, panel panel
 	}
 
 	var cuerpo struct {
-		Value   any            `json:"value"`
-		Trigger layout.Trigger `json:"trigger"`
+		Value    any            `json:"value"`
+		Trigger  layout.Trigger `json:"trigger"`
+		Commands []string       `json:"commands"`
 	}
 	if err := leerJSON(r, &cuerpo); err != nil {
 		escribirError(w, http.StatusBadRequest, "cuerpo inválido")
@@ -180,7 +181,7 @@ func (a *App) ejecutarWidget(w http.ResponseWriter, r *http.Request, panel panel
 		return
 	}
 
-	entrada := commands.Entrada{Valor: cuerpo.Value, Gesto: cuerpo.Trigger}
+	entrada := commands.Entrada{Valor: cuerpo.Value, Gesto: cuerpo.Trigger, Cruces: cuerpo.Commands}
 	resultados, err := commands.EjecutarWidget(r.Context(), documento, widgetID, entrada, commands.Deps{
 		Registro: a.deps.Registry,
 		Cerrojo:  a.deps.Lock,
@@ -211,9 +212,9 @@ func (a *App) ejecutarWidget(w http.ResponseWriter, r *http.Request, panel panel
 
 	// Un botón o un slider son UNA sola acción: si el equipo no respondió, la petición no
 	// hizo nada y se dice con un 502 «el equipo no respondió», no con un 200 a medias. Una
-	// macro siempre responde 200 con el parte: apagó lo que pudo, y no calla lo que no.
+	// macro, o una matriz, siempre responde 200 con el parte: apagó lo que pudo, y no calla lo que no.
 	if widget, hay := layout.FindWidget(documento, widgetID); hay &&
-		widget.Kind != layout.KindMacro && len(resultados) > 0 &&
+		widget.Kind != layout.KindMacro && widget.Kind != layout.KindMatrix && len(resultados) > 0 &&
 		!resultados[0].OK && resultados[0].Error != nil {
 
 		fallo := resultados[0].Error

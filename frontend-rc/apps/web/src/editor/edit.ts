@@ -1,9 +1,9 @@
-import { actionOf, gestureActionsOf, refKey, refsOfWidget, type DeviceControl, type DeviceRef, type Layout, type MacroStep, type Page, type Widget } from "@jaso-panel/shared";
+import { actionOf, crossCommand, crossesOf, gestureActionsOf, refKey, refsOfWidget, type DeviceControl, type DeviceRef, type Layout, type MacroStep, type MatrixWidget, type Page, type Widget } from "@jaso-panel/shared";
 import { MACROS } from "../macros.js";
 import { anyOverlap, blocksOf, isStanding, isText } from "../runtime/adapt.js";
 import { buttonIcon } from "../icons/auto.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
-import { BUTTON_H, GAP, INNER, MARGIN, SLIDER_H, allOf, blockWidth, controlWidget, controlsOf, deviceBlock, deviceChunks, powerCommand, type RoomDevice } from "./generate.js";
+import { BUTTON_H, GAP, INNER, MARGIN, SLIDER_H, allOf, blockWidth, controlWidget, controlsOf, deviceBlock, deviceChunks, isCross, matrixOf, powerCommand, type RoomDevice } from "./generate.js";
 
 /** Cambios en un mando ya hecho. Todo son funciones puras: reciben un mando y devuelven otro. */
 
@@ -24,6 +24,7 @@ const isOf = (w: Widget, ref: DeviceRef) => w.kind !== "macro" && refsOfWidget(w
 /** Lo que hace un elemento al tocarlo, mantenerlo o soltarlo. */
 function usesOf(w: Widget): { ref: DeviceRef; command?: string }[] {
   const main = w.kind === "button" || w.kind === "slider" ? [{ ref: w.ref, command: w.command }] : w.kind === "status" ? [{ ref: w.ref }] : [];
+  if (w.kind === "matrix") return crossesOf(w).map(({ command }) => ({ ref: w.ref, command }));
   const action = actionOf(w);
   return [...main, ...(action ? [action] : [])];
 }
@@ -44,16 +45,32 @@ export function missingControls(layout: Layout, entry: RoomDevice): DeviceContro
 export function renamedWidgets(layout: Layout, entry: RoomDevice): Set<string> {
   const labels = new Map(controlsOf(entry.device).map((c) => [c.command, c.label]));
   const out = new Set<string>();
+  const names = matrixOf(controlsOf(entry.device));
   for (const w of layout.pages.flatMap((p) => p.widgets)) {
+    if (w.kind === "matrix" && names && isOf(w, refOf(entry)) && withNames(w, names) !== w) out.add(w.id);
     if ((w.kind === "button" || w.kind === "slider") && isOf(w, refOf(entry)) && labels.has(w.command) && labels.get(w.command) !== w.label) out.add(w.id);
   }
   return out;
 }
 
+/** La matriz con los nombres que tienen ahora sus entradas y sus salidas. La misma, si ya los lleva. */
+function withNames(w: MatrixWidget, names: Pick<MatrixWidget, "inputs" | "outputs">): MatrixWidget {
+  const fix = (points: MatrixWidget["inputs"], now: MatrixWidget["inputs"]) =>
+    points.map((p) => {
+      const label = now.find((n) => n.key === p.key)?.label;
+      return label === undefined || label === p.label ? p : { ...p, label };
+    });
+  const inputs = fix(w.inputs, names.inputs);
+  const outputs = fix(w.outputs, names.outputs);
+  return inputs.every((p, i) => p === w.inputs[i]) && outputs.every((p, i) => p === w.outputs[i]) ? w : { ...w, inputs, outputs };
+}
+
 export function applyNames(layout: Layout, entry: RoomDevice): Layout {
   const renamed = renamedWidgets(layout, entry);
   const controls = new Map(controlsOf(entry.device).map((c) => [c.command, c]));
+  const names = matrixOf(controlsOf(entry.device));
   return eachWidget(layout, (w) => {
+    if (w.kind === "matrix" && names && isOf(w, refOf(entry))) return withNames(w, names);
     if (!renamed.has(w.id) || (w.kind !== "button" && w.kind !== "slider")) return w;
     const { label } = controls.get(w.command)!;
     if (w.kind === "button" && w.hold) return { ...w, label, hold: { ...w.hold, message: `${label} guardado` } };
@@ -84,6 +101,20 @@ export function addControls(layout: Layout, pageIndex: number, entry: RoomDevice
   let out: Edited | undefined;
   let current = layout;
   const rest: DeviceControl[] = [];
+  const crosses = controls.filter(isCross);
+  const whole = matrixOf(controlsOf(entry.device));
+  const mine = layout.pages.findIndex((p) => p.widgets.some((w) => w.kind === "matrix" && isOf(w, refOf(entry))));
+  if (whole && mine >= 0 && crosses.some((c) => missingControls(layout, entry).some((m) => m.command === c.command))) {
+    // Una entrada o una salida nueva: entra en la matriz que ya hay.
+    current = eachWidget(layout, (w) => (w.kind === "matrix" && isOf(w, refOf(entry)) ? { ...w, ...whole } : w));
+    out = { layout: current, pageIndex: mine };
+    controls = controls.filter((c) => !isCross(c));
+  } else if (whole && crosses.length > 1 && !hasLooseCrosses(layout, entry)) {
+    // Varios cruces de golpe son la matriz. Uno solo es un botón, para tenerlo a mano.
+    out = placeChunks(layout, pageIndex, entry, controlsOf(entry.device).filter(isCross));
+    current = out.layout;
+    controls = controls.filter((c) => !isCross(c));
+  }
   for (const control of controls) {
     const next = insertControl(current, pageIndex, entry, control, here);
     if (next) {
@@ -94,6 +125,34 @@ export function addControls(layout: Layout, pageIndex: number, entry: RoomDevice
   if (rest.length === 0) return { layout: current, pageIndex: out?.pageIndex ?? pageIndex };
   const placed = placeChunks(current, pageIndex, entry, rest);
   return { layout: placed.layout, pageIndex: out?.pageIndex ?? placed.pageIndex };
+}
+
+const looseCrosses = (layout: Layout, entry: RoomDevice) =>
+  layout.pages.flatMap((p) => p.widgets).filter((w) => w.kind === "button" && isCross(w) && isOf(w, refOf(entry)));
+
+/** La matriz está puesta como antes, con un botón por cruce. Unos pocos sueltos pueden ser a propósito. */
+export function hasLooseCrosses(layout: Layout, entry: RoomDevice): boolean {
+  const whole = matrixOf(controlsOf(entry.device));
+  return whole !== null && looseCrosses(layout, entry).length >= 2 * whole.inputs.length;
+}
+
+/** Cambia los botones sueltos de los cruces por la matriz entera, donde estaba el primero. Las páginas que se vacían, sobran. */
+export function toMatrix(layout: Layout, entry: RoomDevice): Edited {
+  const loose = new Set(looseCrosses(layout, entry).map((w) => w.id));
+  const from = Math.max(0, layout.pages.findIndex((p) => p.widgets.some((w) => loose.has(w.id))));
+  const used = new Set(layout.pages.filter((p) => p.widgets.length > 0).map((p) => p.id));
+  // Solo los botones: una macro o una etiqueta que use un cruce se queda.
+  const pages = layout.pages.map((page) => {
+    const kept = page.widgets.filter((w) => !loose.has(w.id));
+    const orphans = new Set(
+      blocksOf(page.widgets).filter((b) => b.widgets.some((w) => loose.has(w.id)) && b.widgets.every((w) => loose.has(w.id) || isText(w))).flatMap((b) => b.widgets.map((w) => w.id)),
+    );
+    return { ...page, widgets: kept.filter((w) => !orphans.has(w.id)) };
+  });
+  const placed = placeChunks({ ...layout, pages }, from, entry, controlsOf(entry.device).filter(isCross));
+  const target = placed.layout.pages[placed.pageIndex]!.id;
+  const left = placed.layout.pages.filter((p) => p.id === target || p.widgets.length > 0 || !used.has(p.id));
+  return { layout: { ...placed.layout, pages: left }, pageIndex: left.findIndex((p) => p.id === target) };
 }
 
 function placeChunks(layout: Layout, pageIndex: number, entry: RoomDevice, controls: DeviceControl[]): Edited {
@@ -318,6 +377,11 @@ function prunePage(page: Page, gone: (ref: DeviceRef, command?: string) => boole
       if (steps.length > 0) kept.set(w.id, steps.length === w.steps.length ? w : { ...w, steps });
       continue;
     }
+    if (w.kind === "matrix") {
+      const next = withoutCrosses(w, gone);
+      if (next) kept.set(w.id, next);
+      continue;
+    }
     if (isPlain(w)) {
       // Una etiqueta o una imagen con función sigue sirviendo sin ella.
       kept.set(w.id, w.action && gone(w.action.ref, w.action.command) ? { ...w, action: undefined } : w);
@@ -332,6 +396,15 @@ function prunePage(page: Page, gone: (ref: DeviceRef, command?: string) => boole
     if (controls.length > 0 && controls.every((w) => !kept.has(w.id))) for (const w of block.widgets) kept.delete(w.id);
   }
   return { ...page, widgets: page.widgets.flatMap((w) => kept.get(w.id) ?? []) };
+}
+
+/** La matriz con lo que queda. Una salida sobra si no le llega nada; una entrada, si no llega a alguna de las que quedan. */
+function withoutCrosses(w: MatrixWidget, gone: (ref: DeviceRef, command?: string) => boolean): MatrixWidget | null {
+  const lost = (o: { key: string }, i: { key: string }) => gone(w.ref, crossCommand(o.key, i.key));
+  const outputs = w.outputs.filter((o) => !w.inputs.every((i) => lost(o, i)));
+  const inputs = w.inputs.filter((i) => !outputs.some((o) => lost(o, i)));
+  if (outputs.length === 0 || inputs.length === 0) return null;
+  return outputs.length === w.outputs.length && inputs.length === w.inputs.length ? w : { ...w, inputs, outputs };
 }
 
 const isPlain = (w: Widget): w is Extract<Widget, { kind: "label" | "image" | "icon" }> => w.kind === "label" || w.kind === "image" || w.kind === "icon";

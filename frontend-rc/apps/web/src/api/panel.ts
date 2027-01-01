@@ -46,6 +46,11 @@ export function fetchSession(credential: string): Promise<PanelSession> {
   return api<PanelSession>("/api/panel/me", { credential });
 }
 
+/** Los cruces de una matriz, en una sola petición. */
+export function routeMatrix(credential: string, widgetId: string, commands: string[]): Promise<WidgetExecution> {
+  return api(`/api/panel/widgets/${encodeURIComponent(widgetId)}/execute`, { method: "POST", credential, body: { commands } });
+}
+
 /** `trigger` ausente = toque (`press`), que es lo que el servidor asume. */
 export function executeWidget(
   credential: string,

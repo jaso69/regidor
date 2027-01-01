@@ -45,6 +45,7 @@ fi
 if [ \$1 -eq 0 ] && [ -d /run/systemd/system ]; then
     systemctl disable regidor.target || :
     systemctl stop regidor.target regidor-despierto.service regidor-control.service regidor-panel.service regidor-preparar.service || :
+    /usr/libexec/regidor/ayudante retirar || :
 fi
 
 %files

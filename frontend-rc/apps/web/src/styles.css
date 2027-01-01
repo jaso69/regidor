@@ -690,3 +690,31 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .chip.carried { position: fixed; z-index: 1000; pointer-events: none; transform: translate(-50%, -50%); background: var(--button); border: 1px solid var(--accent); border-radius: 8px; }
 .el.landing { opacity: 0.85; outline: 2px dashed var(--accent); pointer-events: none; }
 .chip.active { border-color: var(--accent); color: var(--accent); }
+
+/* Una matriz: entradas y salidas en cuadros. Cada entrada tiene su color, y las salidas llevan el de la suya. */
+.matrix { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.matrix-sides { display: flex; align-items: flex-start; }
+.matrix-sides.stacked { flex-direction: column; align-items: center; }
+.matrix h3 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.matrix-grid { display: grid; }
+.matrix-grid button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; min-width: 0; padding: 0.35em; overflow: hidden;
+  border-radius: 12px; border: 2px solid var(--button-line); background: var(--button); font-weight: 600; line-height: 1.15; text-align: center; touch-action: manipulation;
+}
+.matrix-grid span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.matrix-grid small { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.85em; font-weight: 500; opacity: 0.85; }
+.matrix-grid .matrix-in, .matrix-grid .matrix-in:not(:disabled):hover { border-color: color-mix(in srgb, var(--c) 55%, var(--button)); box-shadow: inset 0 -6px 0 var(--c); }
+.matrix-grid .matrix-in.used { background: color-mix(in srgb, var(--c) 24%, var(--button)); }
+.matrix-grid .matrix-in.picked, .matrix-grid .matrix-in.picked:not(:disabled):hover { background: var(--c); border-color: #fff; color: #0b0f16; box-shadow: 0 0 0 3px #ffffff70; }
+.matrix-grid .matrix-out.on, .matrix-grid .matrix-out.on:not(:disabled):hover { background: var(--c); border-color: var(--c); color: #0b0f16; }
+/* Marcada, sin mandar: se ve el color, pero todavía no está lleno. */
+.matrix-grid .matrix-out.pending, .matrix-grid .matrix-out.pending:not(:disabled):hover { background: color-mix(in srgb, var(--c) 30%, var(--button)); border: 3px dashed var(--c); color: var(--text); }
+.matrix-grid .matrix-out.sending { animation: matrix-sending 0.7s ease-in-out infinite alternate; }
+@keyframes matrix-sending { to { opacity: 0.45; } }
+.matrix-bar { display: flex; align-items: stretch; gap: 10px; font-size: 1rem; }
+.matrix-hint { flex: 1; min-width: 0; align-self: center; color: var(--muted); line-height: 1.2; }
+.matrix-bar button { border-radius: 12px; background: var(--button); border-color: var(--button-line); font-weight: 600; }
+.matrix-bar.narrow button { flex: 1; }
+.matrix-bar .matrix-enter { min-width: 9rem; font-size: 1.15rem; }
+.matrix-bar .matrix-enter:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #06121f; }
+.el .el-control.el-matrix { display: block; padding: 0; text-align: left; border: none; background: none; }

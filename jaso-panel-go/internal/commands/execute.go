@@ -44,11 +44,12 @@ type Deps struct {
 	Cerrojo  *DeviceLock
 }
 
-// Entrada es lo que la tablet manda al pulsar: el gesto (vacío = toque) y, en un slider, el
-// valor.
+// Entrada es lo que la tablet manda al pulsar: el gesto (vacío = toque); en un slider, el valor, y
+// en una matriz, los cruces.
 type Entrada struct {
-	Valor any
-	Gesto layout.Trigger
+	Valor  any
+	Gesto  layout.Trigger
+	Cruces []string
 }
 
 // EjecutarWidget ejecuta un widget **del layout de ese panel**, y nada más.
@@ -136,6 +137,16 @@ func pasosDe(widget layout.Widget, entrada Entrada) ([]layout.MacroStep, error) 
 		// Sin atomicidad: jaso-rc no la ofrece (§7.5). Pero con orden garantizado, ejecutado
 		// en el servidor, y con un solo viaje desde la tablet.
 		return widget.Steps, nil
+
+	case layout.KindMatrix:
+		if err := comprobarCruces(widget, entrada.Cruces); err != nil {
+			return nil, err
+		}
+		pasos := make([]layout.MacroStep, 0, len(entrada.Cruces))
+		for _, c := range entrada.Cruces {
+			pasos = append(pasos, layout.MacroStep{Ref: *widget.Ref, Command: c})
+		}
+		return pasos, nil
 	}
 
 	// Un elemento presentacional (etiqueta, imagen, icono) con `action` dispara su comando
@@ -148,6 +159,31 @@ func pasosDe(widget layout.Widget, entrada Entrada) ([]layout.MacroStep, error) 
 		Codigo:  ErrNoEjecutable,
 		Mensaje: fmt.Sprintf("un widget %q no ejecuta nada", widget.Kind),
 	}
+}
+
+// comprobarCruces: los que pide la tablet son de esa matriz, y a cada salida va una sola entrada.
+func comprobarCruces(widget layout.Widget, cruces []string) error {
+	mal := func(mensaje string) error {
+		return &WidgetExecutionError{Codigo: ErrValorInvalido, Mensaje: mensaje}
+	}
+	if len(cruces) == 0 {
+		return mal("la matriz necesita los cruces")
+	}
+	salidas, usadas := map[string]string{}, map[string]bool{}
+	for _, c := range layout.CrossesOf(widget) {
+		salidas[c.Command] = c.Output
+	}
+	for _, c := range cruces {
+		salida, hay := salidas[c]
+		if !hay {
+			return mal("ese cruce no está en la matriz")
+		}
+		if usadas[salida] {
+			return mal("una salida solo puede tener una entrada")
+		}
+		usadas[salida] = true
+	}
+	return nil
 }
 
 func ejecutarPaso(ctx context.Context, indice int, paso layout.MacroStep, deps Deps) Paso {

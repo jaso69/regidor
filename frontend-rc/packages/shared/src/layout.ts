@@ -254,7 +254,23 @@ export const iconWidgetSchema = widgetBase.extend({
   ...gestures,
 });
 
+/** Una entrada («in3») o una salida («out1») de una matriz. */
+const matrixPointSchema = z.object({ key: z.string().min(1), label: z.string().min(1) });
+export const MATRIX_MAX = 64;
+
+/**
+ * Una matriz entera: se elige una entrada, se tocan las salidas y se aplica. Cada cruce es un comando del
+ * equipo (`crossCommand`), y su estado lleva el mismo nombre. Una salida solo tiene una entrada.
+ */
+export const matrixWidgetSchema = widgetBase.extend({
+  kind: z.literal("matrix"),
+  ref: deviceRefSchema,
+  inputs: z.array(matrixPointSchema).min(1).max(MATRIX_MAX),
+  outputs: z.array(matrixPointSchema).min(1).max(MATRIX_MAX),
+});
+
 export const widgetSchema = z.discriminatedUnion("kind", [
+  matrixWidgetSchema,
   buttonWidgetSchema,
   statusWidgetSchema,
   macroWidgetSchema,
@@ -310,6 +326,7 @@ export type SpacerWidget = z.infer<typeof spacerWidgetSchema>;
 export type LabelWidget = z.infer<typeof labelWidgetSchema>;
 export type ImageWidget = z.infer<typeof imageWidgetSchema>;
 export type IconWidget = z.infer<typeof iconWidgetSchema>;
+export type MatrixWidget = z.infer<typeof matrixWidgetSchema>;
 export type Widget = z.infer<typeof widgetSchemaWithSlider>;
 export type Page = z.infer<typeof pageSchema>;
 export type Layout = z.infer<typeof layoutSchema>;
@@ -317,6 +334,13 @@ export type Layout = z.infer<typeof layoutSchema>;
 export function refKey(ref: DeviceRef): string {
   return `${ref.serverId} ${ref.deviceId}`;
 }
+
+/** El comando que lleva una entrada a una salida. */
+export const crossCommand = (output: string, input: string): string => `${output}_${input}`;
+
+/** Todos los cruces de una matriz. */
+export const crossesOf = (widget: MatrixWidget): { output: string; input: string; command: string }[] =>
+  widget.outputs.flatMap((o) => widget.inputs.map((i) => ({ output: o.key, input: i.key, command: crossCommand(o.key, i.key) })));
 
 /**
  * El `action` de un elemento, si lo tiene. Solo los elementos presentacionales de v2
@@ -341,6 +365,8 @@ export function gestureActionsOf(widget: Widget): Action[] {
     // El silencio de un fader pasa por la misma autorización.
     actions.push({ ref: widget.ref, command: widget.mute.on }, { ref: widget.ref, command: widget.mute.off });
   }
+  // Y los cruces de una matriz.
+  if (widget.kind === "matrix") for (const { command } of crossesOf(widget)) actions.push({ ref: widget.ref, command });
   return actions;
 }
 
@@ -364,6 +390,8 @@ export function holdMsOf(hold: Hold): number {
  * que la autorización se entere de él.
  */
 export function refsOfWidget(widget: Widget): DeviceRef[] {
+  // Todos sus cruces son del mismo equipo.
+  if (widget.kind === "matrix") return [widget.ref];
   const refs: DeviceRef[] = [];
   switch (widget.kind) {
     case "button":

@@ -309,3 +309,45 @@ func TestElSilencioDeUnFader(t *testing.T) {
 		t.Errorf("la autorización tiene que conocer los dos comandos: %d", n)
 	}
 }
+
+func TestUnaMatrizLlevaVariosCrucesDeUnaVez(t *testing.T) {
+	deps, mock, serverID := montarEjecucion(t)
+	l := panelDePrueba(serverID)
+	ref := &layout.Ref{ServerID: serverID, DeviceID: "luz"}
+	l.Pages[0].Widgets = append(l.Pages[0].Widgets, layout.Widget{ID: "matriz", Kind: layout.KindMatrix, W: 1, H: 1, Ref: ref,
+		Inputs:  []layout.Point{{Key: "in1", Label: "PC"}, {Key: "in2", Label: "Cámara"}},
+		Outputs: []layout.Point{{Key: "out1", Label: "Tele"}, {Key: "out2", Label: "Proyector"}}})
+	if err := layout.Validar(l); err != nil {
+		t.Fatal(err)
+	}
+	for _, mal := range [][]string{nil, {"out1_in3"}, {"off"}, {"out1_in1", "out1_in2"}, {"out1_in1", "out1_in1"}} {
+		_, err := EjecutarWidget(context.Background(), l, "matriz", Entrada{Cruces: mal}, deps)
+		var fallo *WidgetExecutionError
+		if !errors.As(err, &fallo) || fallo.Codigo != ErrValorInvalido {
+			t.Errorf("%v: err = %v", mal, err)
+		}
+	}
+	if e := mock.ejecutados(); len(e) != 0 {
+		t.Fatalf("lo rechazado no llega al equipo: %v", e)
+	}
+	pasos, err := EjecutarWidget(context.Background(), l, "matriz", Entrada{Cruces: []string{"out1_in2", "out2_in2"}}, deps)
+	if err != nil || len(pasos) != 2 {
+		t.Fatalf("pasos = %v, err = %v", pasos, err)
+	}
+	if e := strings.Join(mock.ejecutados(), ","); e != "luz out1_in2,luz out2_in2" {
+		t.Errorf("ejecutados = %s", e)
+	}
+	n := 0
+	for _, c := range layout.CommandRefsOf(l) {
+		if strings.HasPrefix(c.Command, "out") {
+			n++
+		}
+	}
+	if n != 4 {
+		t.Errorf("la autorización tiene que conocer los cuatro cruces: %d", n)
+	}
+	l.Pages[0].Widgets[len(l.Pages[0].Widgets)-1].Outputs = nil
+	if layout.Validar(l) == nil {
+		t.Error("una matriz sin salidas no vale")
+	}
+}
