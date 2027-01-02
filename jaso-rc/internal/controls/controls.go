@@ -40,6 +40,11 @@ type Control struct {
 	// Release es lo que se manda al soltar (la cámara se para) y Hold, al mantener pulsado (guarda el preset).
 	Release string `json:"release,omitempty"`
 	Hold    string `json:"hold,omitempty"`
+	// Save es lo que graba encima de un preset o de una escena en lo que no es una cámara. Borra el ajuste
+	// de la sala, así que no va puesto: se activa botón a botón en el diseñador.
+	Save string `json:"save,omitempty"`
+	// Preset: carga algo guardado en el equipo. Debajo de ellos, el mando dice si se pueden guardar.
+	Preset bool `json:"preset,omitempty"`
 }
 
 // Mute son los comandos de silenciar y volver a oír, y la clave del estado que dice si está callado.
@@ -197,11 +202,34 @@ func Of(driver string, commands, labels map[string]string) []Control {
 		return cmp.Or(cmp.Compare(puesto(a.Command), puesto(b.Command)), cmp.Compare(sinPar(a.Command), sinPar(b.Command)),
 			cmp.Compare(b.Command, a.Command)) // «on» antes que «off»
 	})
-	return gestos(lista, commands)
+	return gestos(driver, lista, commands)
 }
 
+// esCamara: su driver guarda los presets al mantener pulsado, o es una dada de alta a mano, que se mueve.
+func esCamara(driver string, commands map[string]string) bool {
+	if slices.ContainsFunc(drivers.Points(driver), func(g drivers.PointGroup) bool { return g.HoldSaves }) {
+		return true
+	}
+	for c := range commands {
+		if strings.HasPrefix(c, "ptz_") {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	numerado = regexp.MustCompile(`^(?:preset|scene|escena|snapshot)_?\d+$`)
+	// Los snapshots de Q-SYS llevan el nombre que les puso quien hizo el diseño.
+	cargaQSys = regexp.MustCompile(`^set "[^"]+" "load\.\d+" true$`)
+)
+
 // gestos junta con su botón lo que se manda al soltarlo o al mantenerlo. En una cámara, primero moverla.
-func gestos(lista []Control, commands map[string]string) []Control {
+func gestos(driver string, lista []Control, commands map[string]string) []Control {
+	graba := esCamara(driver, commands)
+	for i, c := range lista {
+		lista[i].Preset = c.Kind == Button && (numerado.MatchString(c.Command) || commands[c.Command+"_save"] != "" || cargaQSys.MatchString(commands[c.Command]))
+	}
 	camara := false
 	lista = slices.DeleteFunc(lista, func(c Control) bool {
 		base, guarda := strings.CutSuffix(c.Command, "_save")
@@ -219,7 +247,11 @@ func gestos(lista []Control, commands map[string]string) []Control {
 			lista[i].Release, camara = parar, true
 		}
 		if commands[c.Command+"_save"] != "" {
-			lista[i].Hold, camara = c.Command+"_save", true
+			if graba {
+				lista[i].Hold, camara = c.Command+"_save", true
+			} else {
+				lista[i].Save = c.Command + "_save"
+			}
 		}
 	}
 	if camara {

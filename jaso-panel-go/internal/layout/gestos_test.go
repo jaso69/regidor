@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -119,5 +120,16 @@ func TestValidarRechazaGestosMalMontados(t *testing.T) {
 				t.Errorf("error = %q, debería mencionar %q", err, caso.espera)
 			}
 		})
+	}
+}
+
+// La pregunta antes de grabar no se puede perder al guardar el mando: sin ella, mantener pulsado grabaría.
+func TestPreguntarAntesDeGrabar(t *testing.T) {
+	var h Hold
+	if err := json.Unmarshal([]byte(`{"ms":4000,"ask":true,"action":{"ref":{"serverId":"s","deviceId":"m"},"command":"scene_7_save"}}`), &h); err != nil || !h.Ask {
+		t.Fatalf("%+v %v", h, err)
+	}
+	if b, _ := json.Marshal(h); !strings.Contains(string(b), `"ask":true`) {
+		t.Errorf("se pierde la pregunta: %s", b)
 	}
 }

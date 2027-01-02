@@ -85,6 +85,9 @@ func (t Target) String() string {
 // Target al que aplica. Las implementaciones deben ser seguras para uso
 // concurrente (el bus solo admite una trama a la vez: se serializa por dentro).
 type DaliBus interface {
+	// SaveScene guarda en una escena (0–15) el nivel que tiene ahora cada luz del destino.
+	SaveScene(ctx context.Context, t Target, scene uint8) error
+
 	// SetLevel fija el nivel de arco (0–254) del destino.
 	SetLevel(ctx context.Context, t Target, level uint8) error
 	// Off apaga el destino (nivel 0).

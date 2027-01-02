@@ -59,7 +59,7 @@ func (driver) Points() []drivers.PointGroup {
 			drivers.Func("ptz_home", "Volver al centro", "ptz_home", "home"),
 			drivers.Func("ptz_speed", "Velocidad de las flechas", "ptz_speed", "speed %v"),
 		}},
-		{ID: "preset_", Label: "Presets", Item: "Preset", From: 1, To: maxPresets, Auto: true, Commands: []drivers.CommandSpec{
+		{ID: "preset_", Label: "Presets", Item: "Preset", From: 1, To: maxPresets, Auto: true, HoldSaves: true, Commands: []drivers.CommandSpec{
 			{Name: "preset_{n}", Value: "preset {n}"}, {Name: "preset_{n}_save", Value: "save {n}"},
 		}},
 		{ID: "f", Label: "Funciones", Fixed: []drivers.Point{

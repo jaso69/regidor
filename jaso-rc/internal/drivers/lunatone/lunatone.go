@@ -100,6 +100,18 @@ func (b *Bus) RecallScene(ctx context.Context, t dali.Target, scene uint8) error
 	return b.control(ctx, t, controlRequest{Scene: &s})
 }
 
+// SaveScene guarda el nivel que tiene ahora cada luz del destino como su escena (0–15).
+func (b *Bus) SaveScene(ctx context.Context, t dali.Target, scene uint8) error {
+	if err := t.Validate(); err != nil {
+		return err
+	}
+	if scene > 15 {
+		return fmt.Errorf("escena fuera de rango (0-15): %d", scene)
+	}
+	s := int(scene)
+	return b.control(ctx, t, controlRequest{SaveToScene: &s})
+}
+
 // Lights devuelve las luminarias registradas en la pasarela. Se guardan un momento: el estado de un mando
 // las pide una vez por cada luz.
 func (b *Bus) Lights(ctx context.Context) ([]dali.Light, error) {
@@ -255,6 +267,8 @@ func (b *Bus) doJSON(ctx context.Context, method, path string, in, out any) erro
 type controlRequest struct {
 	Dimmable *int `json:"dimmable,omitempty"` // tanto por ciento
 	Scene    *int `json:"scene,omitempty"`
+	// SaveToScene es «Storing a Scene Level», en el apartado 3.1.5 de su API.
+	SaveToScene *int `json:"saveToScene,omitempty"`
 }
 
 // --- Conversión nivel de arco (0–254) ↔ porcentaje (0–100) ---

@@ -23,7 +23,7 @@ import { iconOnly } from "../pad.js";
 import { assetUrl, backgroundStyle, elementStyleToCss } from "../elements.js";
 import { AvIcon } from "../icons/av.js";
 import { familyOf, macroState, stateOf, stepsOf, type MacroState } from "./state.js";
-import { adaptPage, isStanding, type Box } from "./adapt.js";
+import { adaptPage, drawnNotes, noteStyle, isStanding, type Box } from "./adapt.js";
 import { AppOffer, useAppOffer } from "./AppOffer.js";
 import { Matrix } from "./Matrix.js";
 import { Strip } from "./Strip.js";
@@ -236,6 +236,7 @@ function PageSurface({
             const shown = down.some((t) => t.box === box) ? { ...box, w: box.w - DOWN_W } : box;
             return children(withFont(w, box.font), { ...boxStyle(shown), ...(titled.has(w.id) ? { "--dot": "none" } : {}) }, box.vertical === true);
           })}
+          {adapted.notes.map((n) => <p key={n.id} className="preset-note" style={noteStyle(n)}>{n.text}</p>)}
           {down.map(({ box }) => (
             <span key={`${box.x} ${box.y}`} className="block-down" style={{ top: box.y, height: box.h, left: box.x + box.w - DOWN_W, width: DOWN_W }}>{tr("No responde", "Not responding")}</span>
           ))}
@@ -255,6 +256,7 @@ function PageSurface({
         style={{ width: w, height: h, transform: `translate(-50%, -50%) scale(${scale})`, ...bg }}
       >
         {page.widgets.map((widget) => children(widget, positionStyle(widget, page)))}
+        {drawnNotes(page).map((n) => <p key={n.id} className="preset-note" style={noteStyle(n)}>{n.text}</p>)}
       </div>
     </div>
   );
@@ -497,6 +499,14 @@ export function WidgetCell({
   const hasPress = widget.kind === "button" || widget.kind === "macro" || actionOf(widget) !== undefined;
   const confirmText = "confirm" in widget ? widget.confirm : actionOf(widget)?.confirm;
 
+  const holdName = "label" in widget && widget.label ? widget.label : tr("lo guardado", "what is saved");
+  const save = async () => {
+    const message = hold?.message || (hold?.ask ? tr(`Guardado: ${holdName}`, `Saved: ${holdName}`) : tr("Guardado", "Saved"));
+    setNotice({ state: "sending", message: hold?.ask ? tr("Guardando…", "Saving…") : message });
+    const ok = await run(undefined, "hold");
+    setNotice(ok ? { state: "done", message } : { state: "failed", message: tr("No se pudo guardar", "Could not save") });
+  };
+
   const gesture = usePressGesture(
     { holdMs: hold ? holdMsOf(hold) : undefined, momentary },
     async (trigger) => {
@@ -510,10 +520,9 @@ export function WidgetCell({
       }
       if (trigger === "hold") {
         navigator.vibrate?.(60);
-        const message = hold?.message || tr("Guardado", "Saved");
-        setNotice({ state: "sending", message });
-        const ok = await run(undefined, "hold");
-        setNotice(ok ? { state: "done", message } : { state: "failed", message: tr("No se pudo guardar", "Could not save") });
+        // Grabar encima del ajuste de la sala se pregunta; un preset de cámara, no.
+        if (hold?.ask) setNotice({ state: "ask", message: tr(`¿Cambiar «${holdName}»?`, `Replace “${holdName}”?`) });
+        else await save();
         return;
       }
       await run(undefined, "release");
@@ -531,7 +540,7 @@ export function WidgetCell({
         }
       : { onClick: onTap };
 
-  const noticeView = notice && <HoldNotice notice={notice} onClose={() => setNotice(null)} />;
+  const noticeView = notice && <HoldNotice notice={notice} fingerDown={gesture.active} onSave={() => void save()} onClose={() => setNotice(null)} />;
 
   if (widget.kind === "text") {
     return (
@@ -698,7 +707,7 @@ function PressButton({
   );
 }
 
-type HoldNoticeState = { state: "sending" | "done" | "failed"; message: string };
+type HoldNoticeState = { state: "ask" | "sending" | "done" | "failed"; message: string };
 
 /** Lo que tarda en cerrarse solo el aviso cuando salió bien. Un fallo se queda hasta que se cierra. */
 const HOLD_NOTICE_MS = 2500;
@@ -711,7 +720,13 @@ const HOLD_NOTICE_MS = 2500;
  * Va en un portal sobre `body`: el lienzo se escala con `transform`, y dentro de un ancestro
  * transformado un `position: fixed` deja de ser relativo a la pantalla.
  */
-function HoldNotice({ notice, onClose }: { notice: HoldNoticeState; onClose: () => void }) {
+function HoldNotice({ notice, fingerDown, onSave, onClose }: {
+  notice: HoldNoticeState;
+  /** Sigue pulsando el botón del mando: levantar el dedo no puede contestar a la pregunta. */
+  fingerDown: boolean;
+  onSave: () => void;
+  onClose: () => void;
+}) {
   useEffect(() => {
     if (notice.state !== "done") return;
     const timer = setTimeout(onClose, HOLD_NOTICE_MS);
@@ -719,13 +734,22 @@ function HoldNotice({ notice, onClose }: { notice: HoldNoticeState; onClose: () 
   }, [notice.state, onClose]);
 
   return createPortal(
-    <div className="hold-notice-backdrop" onClick={notice.state === "sending" ? undefined : onClose}>
-      <div className={`hold-notice ${notice.state}`} role={notice.state === "failed" ? "alert" : "status"}>
+    <div className="hold-notice-backdrop" onClick={notice.state === "sending" || notice.state === "ask" ? undefined : onClose}>
+      <div className={`hold-notice ${notice.state}`} role={notice.state === "ask" ? "alertdialog" : notice.state === "failed" ? "alert" : "status"} aria-label={notice.state === "ask" ? notice.message : undefined}>
         <span className="hold-notice-mark" aria-hidden="true">
-          {notice.state === "done" ? "✓" : notice.state === "failed" ? "!" : "…"}
+          {notice.state === "done" ? "✓" : notice.state === "failed" ? "!" : notice.state === "ask" ? "?" : "…"}
         </span>
         <strong>{notice.message}</strong>
-        {notice.state === "sending" && <span className="muted small">{tr("Ya puedes soltar", "You can let go now")}</span>}
+        {notice.state === "ask" && (
+          <>
+            <span className="muted small">{tr("Lo que tenía guardado se pierde, y queda lo que hay puesto ahora.", "What was stored is lost, and replaced with what is set now.")}</span>
+            <div className="hold-notice-answer">
+              <button disabled={fingerDown} onClick={onClose}>{tr("Cancelar", "Cancel")}</button>
+              <button className="danger" disabled={fingerDown} onClick={onSave}>{tr("Sí, cambiar", "Yes, replace")}</button>
+            </div>
+          </>
+        )}
+        {notice.state === "sending" && fingerDown && <span className="muted small">{tr("Ya puedes soltar", "You can let go now")}</span>}
         {notice.state === "failed" && <span className="muted small">{tr("El equipo no lo confirmó. Inténtalo de nuevo.", "The device did not confirm it. Try again.")}</span>}
       </div>
     </div>,

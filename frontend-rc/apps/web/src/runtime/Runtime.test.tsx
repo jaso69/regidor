@@ -234,6 +234,37 @@ describe("WidgetCell — gestos: mantener y soltar", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 
+  describe("si pregunta antes de grabar (todo menos las cámaras)", () => {
+    const escena: Widget = { ...preset, id: "escena7", label: "Escena 7", hold: { ms: 300, ask: true, action: { ref: cam, command: "scene_7_save" } } };
+    const mantener = async () => {
+      render(cell(escena));
+      const boton = screen.getByRole("button", { name: "Escena 7" });
+      fireEvent.pointerDown(boton);
+      await screen.findByRole("alertdialog", { name: "¿Cambiar «Escena 7»?" });
+      const si = screen.getByRole<HTMLButtonElement>("button", { name: "Sí, cambiar" });
+      expect(si.disabled).toBe(true); // con el dedo puesto no se contesta
+      fireEvent.pointerUp(boton);
+      await waitFor(() => expect(si.disabled).toBe(false));
+      expect(execute).not.toHaveBeenCalled();
+      return si;
+    };
+
+    it("solo graba si se dice que sí", async () => {
+      execute.mockResolvedValue(ok);
+      fireEvent.click(await mantener());
+      await screen.findByText("Guardado: Escena 7");
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(execute).toHaveBeenCalledWith(CREDENTIAL, "escena7", undefined, "hold");
+    });
+
+    it("cancelar no envía nada, ni siquiera el toque", async () => {
+      await mantener();
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(execute).not.toHaveBeenCalled();
+    });
+  });
+
   it("si el gesto se cancela antes de tiempo no se envía nada", async () => {
     render(cell(preset));
     const boton = screen.getByRole("button", { name: "Preset 1" });

@@ -32,6 +32,10 @@ type Control struct {
 	Group     string  `json:"group,omitempty"`
 	Release   string  `json:"release,omitempty"`
 	Hold      string  `json:"hold,omitempty"`
+	// Save graba encima del preset o de la escena: no va puesto, se activa en el diseñador.
+	Save string `json:"save,omitempty"`
+	// Preset: carga algo guardado en el equipo.
+	Preset bool `json:"preset,omitempty"`
 	// Steps es lo que hace una macro de la sala: con ello se sabe si ya está todo como ella lo deja.
 	Steps []ControlStep `json:"steps,omitempty"`
 }

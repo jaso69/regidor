@@ -132,7 +132,11 @@ func (Driver) Find(ctx context.Context, cfg drivers.DeviceConfig) ([]drivers.Fou
 			case carga.MatchString(k.Name):
 				n := carga.FindStringSubmatch(k.Name)[1]
 				eid := id + "_" + n
-				escenas.Points = append(escenas.Points, drivers.Input(eid, parte.Name+" "+n, fmt.Sprintf(`set "%s" "%s" true`, parte.Name, k.Name)))
+				escena := drivers.Input(eid, parte.Name+" "+n, fmt.Sprintf(`set "%s" "%s" true`, parte.Name, k.Name))
+				if slices.ContainsFunc(r.Controls, func(o control) bool { return o.Name == "save."+n }) {
+					escena.Commands[eid+"_save"] = fmt.Sprintf(`set "%s" "save.%s" true`, parte.Name, n)
+				}
+				escenas.Points = append(escenas.Points, escena)
 			}
 		}
 		if len(p.Commands) > 0 {

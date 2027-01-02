@@ -4,6 +4,7 @@ import { MACROS } from "../macros.js";
 import { padBoxes, padOf } from "../pad.js";
 import { MATRIX_GAP, MATRIX_MID, matrixHeight, matrixSizes } from "../runtime/matrix.js";
 import { STRIP_MAX_W, STRIP_MIN, STRIP_W } from "../runtime/adapt.js";
+import { DRAWN_NOTE_GAP, DRAWN_NOTE_H, isPreset } from "../runtime/notes.js";
 import { DEFAULT_CANVAS, newId } from "./canvas.js";
 import { tr } from "../idioma.js";
 
@@ -20,7 +21,6 @@ export const SLIDER_H = 104;
 export const INNER = 12;
 const TITLE_H = 44;
 const PAD_H = 240;
-const NOTE_H = 20;
 const TOP = 128;
 /** Lo que cabe en un bloque del lienzo. Un equipo con más, como una mesa, ocupa varios. */
 const MAX_PER_BLOCK = 16;
@@ -50,7 +50,7 @@ export function controlWidget(
     ...(control.release ? { release: action(control.release) } : {}),
     ...(control.hold ? { hold: { message: tr(`${control.label} guardado`, `${control.label} saved`), action: action(control.hold) } } : {}),
   };
-  if (control.kind === "button") return { ...base, kind: "button", ...gestures, ...(icon ? { icon } : {}), ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
+  if (control.kind === "button") return { ...base, kind: "button", ...gestures, ...(isPreset(control) ? { preset: true } : {}), ...(icon ? { icon } : {}), ...(control.statusKey ? { statusKey: control.statusKey } : {}) };
   return {
     ...base,
     kind: "slider",
@@ -195,21 +195,27 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
   const small = controls.filter((c) => !pad.includes(c)).filter((c) => c.kind === "button" || c.mute);
   const sliders = controls.filter((c) => c.kind === "slider" && !c.mute);
   // Con muchos se estrechan para que quepan en el lienzo; en la tablet se vuelven a repartir.
-  const saves = small.some((c) => c.hold);
-  const above = TITLE_H + INNER + (pad.length > 0 ? PAD_H + INNER : 0) + (saves ? NOTE_H + INNER : 0);
-  const room = DEFAULT_CANVAS.h - TOP - MARGIN - above - sliders.length * (SLIDER_H + INNER);
+  // Debajo del último preset va cómo se usan, y lo demás empieza fila.
+  const presets = small.findLastIndex((c) => !c.mute && isPreset(c)) + 1;
+  const noteH = presets > 0 ? DRAWN_NOTE_H + 2 * DRAWN_NOTE_GAP : 0;
+  const above = TITLE_H + INNER + (pad.length > 0 ? PAD_H + INNER : 0);
+  const room = DEFAULT_CANVAS.h - TOP - MARGIN - above - noteH - sliders.length * (SLIDER_H + INNER);
   // Los faders, de pie como en la mesa y como los pone la tablet, si queda alto para ellos.
   const perRow = stripsPerRow(controls);
   const standing = perRow > 0 ? small.filter((c) => c.mute) : [];
   const stripRows = Math.ceil(standing.length / Math.max(1, perRow));
   // Debajo de una mesa, que es ancha, los botones van en más columnas.
   const wideCols = Math.max(2, Math.floor((width + INNER) / (180 + INNER)));
-  const under = Math.ceil((small.length - standing.length) / wideCols) * (BUTTON_H + INNER);
+  const rowsOf = (list: DeviceControl[], n: number) => {
+    const first = presets > 0 ? list.indexOf(small[presets - 1]!) + 1 : 0;
+    return Math.ceil(first / n) + Math.ceil((list.length - first) / n);
+  };
+  const under = rowsOf(small.filter((c) => !standing.includes(c)), wideCols) * (BUTTON_H + INNER);
   const stripH = Math.min(STRIP_H, Math.floor((room - under) / Math.max(1, stripRows)) - INNER);
   const stand = standing.length > 0 && stripH >= STRIP_MIN_H && width >= blockWidth(controls, 0);
   const halves = stand ? small.filter((c) => !c.mute) : small;
   const cols = stand ? wideCols : 2;
-  const buttonH = stand ? BUTTON_H : Math.min(BUTTON_H, Math.floor(room / Math.max(1, Math.ceil(halves.length / 2))) - INNER);
+  const buttonH = stand ? BUTTON_H : Math.min(BUTTON_H, Math.floor(room / Math.max(1, rowsOf(halves, 2))) - INNER);
   const half = Math.floor((width - (cols - 1) * INNER) / cols);
 
   const icon = titleIcon(title, entry.device.driver);
@@ -220,12 +226,6 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
     },
   ];
   padBoxes(pad.map((c) => c.command), { x: 0, y: TITLE_H + INNER, w: width, h: PAD_H }, INNER).forEach((box, i) => widgets.push(controlWidget(entry, pad[i]!, box)));
-  if (saves) {
-    widgets.push({
-      id: newId(), kind: "label", text: tr("Presets: toca para ir, mantén 2 s para guardar", "Presets: tap to recall, hold 2 s to save"), x: 0, y: above - NOTE_H - INNER, w: width, h: NOTE_H,
-      style: { fontSize: 14, color: "#98a2b0", align: "left" },
-    });
-  }
   let y = above;
   if (stand) {
     const w = Math.min(STRIP_MAX_W, Math.floor((width - (perRow - 1) * INNER) / perRow));
@@ -234,11 +234,14 @@ export function deviceBlock(entry: RoomDevice, width: number, controls = control
     });
     y += stripRows * (stripH + INNER);
   }
+  let col = 0;
   halves.forEach((control, i) => {
-    const last = i === halves.length - 1;
-    const alone = cols === 2 && i % 2 === 0 && last;
-    widgets.push(controlWidget(entry, control, { x: (i % cols) * (half + INNER), y, w: alone ? width : half, h: buttonH }));
-    if (i % cols === cols - 1 || last) y += buttonH + INNER;
+    const noted = presets > 0 && control === small[presets - 1];
+    const last = i === halves.length - 1 || noted;
+    const alone = cols === 2 && col === 0 && last;
+    widgets.push(controlWidget(entry, control, { x: col * (half + INNER), y, w: alone ? width : half, h: buttonH }));
+    col = last ? 0 : (col + 1) % cols;
+    if (col === 0) y += buttonH + (noted ? noteH : INNER);
   });
   for (const control of sliders) {
     widgets.push(controlWidget(entry, control, { x: 0, y, w: width, h: SLIDER_H }));

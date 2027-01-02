@@ -41,6 +41,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,7 +91,7 @@ func (Driver) Points() []drivers.PointGroup {
 			{Name: "mute_group{n}_off", Value: "/config/mute/{n} i:0"},
 		}},
 		{ID: "scene_", Label: "Escenas", Item: "Escena", From: 0, To: 99, NameQuery: "/-show/showfile/scene/{nnn}/name", Commands: []drivers.CommandSpec{
-			{Name: "scene_{n}", Value: "/load s:scene i:{n}"},
+			{Name: "scene_{n}", Value: "/load s:scene i:{n}"}, {Name: "scene_{n}_save", Value: "/save s:scene i:{n}"},
 		}},
 	}
 }
@@ -181,6 +182,13 @@ func (c *conn) Do(ctx context.Context, command string, params map[string]any) (d
 	if !ok {
 		return drivers.Result{}, fmt.Errorf("comando %q no configurado para el equipo %q", command, c.cfg.ID)
 	}
+	if m := grabar.FindStringSubmatch(spec); m != nil {
+		n, err := strconv.Atoi(m[1])
+		if err != nil || n > 99 {
+			return drivers.Result{}, fmt.Errorf("las escenas van de la 0 a la 99: %s", m[1])
+		}
+		return c.grabarEscena(ctx, n)
+	}
 	cmd, err := parseCommand(spec)
 	if err != nil {
 		return drivers.Result{}, err
@@ -205,6 +213,55 @@ func (c *conn) Do(ctx context.Context, command string, params map[string]any) (d
 		return drivers.Result{Raw: fmt.Sprintf("% X", resp)}, nil
 	}
 	return drivers.Result{Raw: strings.TrimSpace(addr + " " + formatArgs(args))}, nil
+}
+
+var grabar = regexp.MustCompile(`^/save s:scene i:(\d+)$`)
+
+// esperaGrabar es lo que se da a la mesa para escribir una escena en su memoria.
+const esperaGrabar = 5 * time.Second
+
+// grabarEscena guarda en una escena cómo está ahora la mesa. /save lleva también el nombre y la nota, y
+// los cambia: se leen antes para dejarlos como estaban. Si no se pueden leer, no se graba.
+func (c *conn) grabarEscena(ctx context.Context, n int) (drivers.Result, error) {
+	base := fmt.Sprintf("/-show/showfile/scene/%03d/", n)
+	antes, err := c.preguntar(ctx, []string{"/info", base + "name", base + "notes"})
+	if err != nil {
+		return drivers.Result{}, err
+	}
+	if len(antes) == 0 {
+		return drivers.Result{}, fmt.Errorf("la mesa no responde en %s", c.addr)
+	}
+	textos := [2]string{}
+	for i, campo := range []string{"name", "notes"} {
+		v := antes[base+campo]
+		if len(v) == 0 {
+			return drivers.Result{}, fmt.Errorf("la mesa no dice cómo se llama la escena %d: no se ha grabado", n)
+		}
+		textos[i], _ = v[0].(string)
+	}
+	if strings.TrimSpace(textos[0]) == "" {
+		textos[0] = fmt.Sprintf("Escena %d", n) // estaba vacía
+	}
+	paquete, err := oscCommand{address: "/save", args: []oscArg{{typ: 's', sval: "scene"}, {typ: 'i', ival: int32(n)},
+		{typ: 's', sval: textos[0]}, {typ: 's', sval: textos[1]}}}.encode(nil)
+	if err != nil {
+		return drivers.Result{}, err
+	}
+	lenta := *c
+	lenta.timeout = max(c.timeout, esperaGrabar)
+	resp, err := lenta.send(ctx, paquete, true)
+	if err != nil {
+		return drivers.Result{}, err
+	}
+	// Contesta /save ,si scene 1 si ha podido, y 0 si no.
+	dir, args, err := parseMessage(resp)
+	if err != nil || dir != "/save" || len(args) == 0 {
+		return drivers.Result{}, fmt.Errorf("la mesa no ha confirmado que haya grabado la escena %d", n)
+	}
+	if bien, ok := args[len(args)-1].(int32); !ok || bien != 1 {
+		return drivers.Result{}, fmt.Errorf("la mesa no ha podido grabar la escena %d", n)
+	}
+	return drivers.Result{Raw: "OK"}, nil
 }
 
 // Status dice si la mesa responde y cómo están los faders y silencios configurados: un nivel con el

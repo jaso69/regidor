@@ -5,6 +5,7 @@
 //	fader "Level1" 1 -100 12    el nivel del canal 1, con el mínimo y el máximo del bloque
 //	mute "Level1" 1 on          silenciar (off: volver a oír)
 //	preset 1001                 cargar un preset
+//	save 1001                   grabarlo con lo que hay ahora
 //	cualquier otra cosa         se manda tal cual, en TTP
 package tesira
 
@@ -37,13 +38,13 @@ func (Driver) Hint() string {
 
 // Points son los presets, que no dicen su nombre. Lo demás lo encuentra Find.
 func (Driver) Points() []drivers.PointGroup {
-	return []drivers.PointGroup{{ID: "preset_", Label: "Presets", Item: "Preset", From: 1001, To: 1016, Commands: []drivers.CommandSpec{{Name: "preset_{n}", Value: "preset {n}"}}}}
+	return []drivers.PointGroup{{ID: "preset_", Label: "Presets", Item: "Preset", From: 1001, To: 1016, Commands: []drivers.CommandSpec{{Name: "preset_{n}", Value: "preset {n}"}, {Name: "preset_{n}_save", Value: "save {n}"}}}}
 }
 
 var (
 	fader  = regexp.MustCompile(`^fader "([^"]+)" (\d+) (-?[\d.]+) (-?[\d.]+)$`)
 	mute   = regexp.MustCompile(`^mute "([^"]+)" (\d+) (on|off)$`)
-	preset = regexp.MustCompile(`^preset (\d+)$`)
+	preset = regexp.MustCompile(`^(preset|save) (\d+)$`)
 )
 
 // Level: los faders.
@@ -248,7 +249,10 @@ func (c *conn) Do(ctx context.Context, command string, params map[string]any) (d
 	} else if m := mute.FindStringSubmatch(v); m != nil {
 		orden = fmt.Sprintf(`"%s" set mute %s %t`, m[1], m[2], m[3] == "on")
 	} else if m := preset.FindStringSubmatch(v); m != nil {
-		orden = "DEVICE recallPreset " + m[1]
+		orden = "DEVICE recallPreset " + m[2]
+		if m[1] == "save" {
+			orden = "DEVICE savePreset " + m[2]
+		}
 	} else {
 		var err error
 		if orden, err = drivers.RenderPayload(v, params); err != nil {

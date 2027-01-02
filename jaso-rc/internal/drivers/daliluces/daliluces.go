@@ -39,7 +39,7 @@ func (Driver) Points() []drivers.PointGroup {
 	return []drivers.PointGroup{
 		{ID: "all", Label: "Todas", Item: "Todas las luces", Commands: luz("all", "all")},
 		{ID: "group", Label: "Grupos", Item: "Grupo", From: 0, To: 15, Commands: luz("group{n}", "group {n}"), Auto: true},
-		{ID: "scene_", Label: "Escenas", Item: "Escena", From: 0, To: 15, Commands: []drivers.CommandSpec{{Name: "scene_{n}", Value: "all scene {n}"}}},
+		{ID: "scene_", Label: "Escenas", Item: "Escena", From: 0, To: 15, Commands: []drivers.CommandSpec{{Name: "scene_{n}", Value: "all scene {n}"}, {Name: "scene_{n}_save", Value: "all save {n}"}}},
 		{ID: "light", Label: "Luminarias", Item: "Luminaria", From: 0, To: 63, Commands: luz("light{n}", "light {n}")},
 	}
 }

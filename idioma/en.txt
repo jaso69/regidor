@@ -249,6 +249,10 @@ construyendo petición: %w ⇒ building the request: %w
 %s %s: la pasarela respondió %s ⇒ %s %s: the gateway answered %s
 decodificando respuesta de %s: %w ⇒ decoding the answer from %s: %w
 la mesa no responde en %s ⇒ the console does not respond at %s
+las escenas van de la 0 a la 99: %s ⇒ scenes go from 0 to 99: %s
+la mesa no dice cómo se llama la escena %d: no se ha grabado ⇒ the console does not say what scene %d is called: it has not been saved
+la mesa no ha confirmado que haya grabado la escena %d ⇒ the console has not confirmed that it saved scene %d
+la mesa no ha podido grabar la escena %d ⇒ the console could not save scene %d
 midas-x32: comando %q inválido: %w ⇒ midas-x32: invalid command %q: %w
 philips-sicp: comando %q inválido: %w ⇒ philips-sicp: invalid command %q: %w
 samsung-mdc: comando %q inválido: %w ⇒ samsung-mdc: invalid command %q: %w

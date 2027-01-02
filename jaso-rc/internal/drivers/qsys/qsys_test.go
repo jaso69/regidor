@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"jaso-rc/internal/drivers"
 	"jaso-rc/internal/drivers/pruebas"
 )
 
@@ -48,6 +49,12 @@ func TestQSys(t *testing.T) {
 	}
 	if len(g[0].Points) != 1 || len(g[1].Points) != 1 || g[1].Points[0].Commands["escenas_1"] != `set "Escenas" "load.1" true` {
 		t.Fatalf("encontrado = %+v", g)
+	}
+	if g[1].Points[0].Commands["escenas_1_save"] != `set "Escenas" "save.1" true` {
+		t.Errorf("grabar = %+v", g[1].Points[0])
+	}
+	if p := drivers.Found(Driver{}, g[1].Points[0].Commands, nil); len(p) != 1 || p[0].ID != "escenas_1" || len(p[0].Commands) != 2 {
+		t.Errorf("la escena se rehace entera: %+v", p)
 	}
 	e.Cfg.Commands = g[0].Points[0].Commands
 	e.Cfg.Commands["escenas_1"] = `set "Escenas" "load.1" true`

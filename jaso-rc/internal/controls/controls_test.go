@@ -100,7 +100,7 @@ func TestMatriz(t *testing.T) {
 		{Command: "out2_in1", Label: "Entrada 1", Kind: Button, StatusKey: "out2_in1", Group: "Salida 2"},
 		{Command: "blank1_on", Label: "Tapar imagen", Kind: Button, StatusKey: "blank1_on", Group: "Pantalla"},
 		{Command: "blank1_off", Label: "Mostrar imagen", Kind: Button, StatusKey: "blank1_off", Group: "Pantalla"},
-		{Command: "preset_3", Label: "Preset 3", Kind: Button},
+		{Command: "preset_3", Label: "Preset 3", Kind: Button, Preset: true},
 	}
 	if !slices.Equal(l, quiero) {
 		t.Errorf("matriz = %+v", l)
@@ -164,7 +164,41 @@ func TestCamara(t *testing.T) {
 	if !slices.Equal(nombres(l), quiero) {
 		t.Errorf("controles = %q", nombres(l))
 	}
+	if slices.ContainsFunc(l, func(c Control) bool { return c.Save != "" }) {
+		t.Errorf("en una cámara se graba sin activarlo: %+v", l)
+	}
 	if l[0].Release != "ptz_stop" || l[5].Release != "zoom_stop" || l[8].Hold != "preset_2_save" || l[8].StatusKey != "preset_2" || l[11].Min != 1 {
 		t.Errorf("gestos: %+v", l)
+	}
+}
+
+// Fuera de las cámaras se puede grabar, pero no va puesto, y el orden del mando no cambia.
+func TestGrabarNoVaPuesto(t *testing.T) {
+	for driver, c := range map[string]string{"midas-x32": "scene_7", "extron-sis": "preset_7", "kramer-matriz": "preset_7", "biamp-tesira": "preset_1007", "dali-lunatone": "scene_7"} {
+		todo := map[string]string{}
+		for _, g := range drivers.Points(driver) {
+			for _, p := range g.List() {
+				if p.ID == c {
+					todo = p.Commands
+				}
+			}
+		}
+		l := Of(driver, todo, nil)
+		if len(l) != 1 || l[0].Command != c || l[0].Save != c+"_save" || !l[0].Preset || l[0].Hold != "" {
+			t.Errorf("%s: %+v", driver, l)
+		}
+	}
+}
+
+// El mando avisa debajo de los presets que no se pueden guardar: tiene que saber cuáles lo son.
+func TestPresetsQueNoSeGraban(t *testing.T) {
+	for driver, c := range map[string][2]string{"novastar-vx": {"preset_3", "preset 3"}, "casambi-lithernet": {"scene_3", "scene 3 on"}, "qsys-core": {"ambiente_1", `set "Ambiente" "load.1" true`}} {
+		l := Of(driver, map[string]string{c[0]: c[1]}, nil)
+		if len(l) != 1 || !l[0].Preset || l[0].Save != "" || l[0].Hold != "" {
+			t.Errorf("%s: %+v", driver, l)
+		}
+	}
+	if l := Of("pjlink", map[string]string{"power_on": "POWR 1"}, nil); l[0].Preset {
+		t.Errorf("encender no es un preset: %+v", l)
 	}
 }

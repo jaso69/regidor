@@ -33,7 +33,7 @@ func (Driver) Points() []drivers.PointGroup {
 		{ID: "out", Label: "Salidas", Item: "Salida", From: 1, To: 16, NameQuery: "\x1b{n}NO\r"},
 		{ID: "blank", Label: "Tapar la imagen de una salida", Item: "Salida", From: 1, To: 16, Unnamed: true, Commands: []drivers.CommandSpec{
 			{Name: "blank{n}_on", Value: "{n}*1B"}, {Name: "blank{n}_off", Value: "{n}*0B"}}},
-		{ID: "preset_", Label: "Presets", Item: "Preset", From: 1, To: 32, Commands: []drivers.CommandSpec{{Name: "preset_{n}", Value: "{n}."}}},
+		{ID: "preset_", Label: "Presets", Item: "Preset", From: 1, To: 32, Commands: []drivers.CommandSpec{{Name: "preset_{n}", Value: "{n}."}, {Name: "preset_{n}_save", Value: "{n},"}}},
 	}
 }
 

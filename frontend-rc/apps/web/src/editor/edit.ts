@@ -1,4 +1,4 @@
-import { actionOf, crossCommand, crossesOf, gestureActionsOf, refKey, refsOfWidget, type DeviceControl, type DeviceRef, type Layout, type MacroStep, type MatrixWidget, type Page, type Widget } from "@jaso-panel/shared";
+import { HOLD_MS_SAVE, actionOf, crossCommand, crossesOf, gestureActionsOf, refKey, refsOfWidget, type DeviceControl, type DeviceRef, type Layout, type MacroStep, type MatrixWidget, type Page, type Widget } from "@jaso-panel/shared";
 import { MACROS } from "../macros.js";
 import { anyOverlap, blocksOf, isStanding, isText } from "../runtime/adapt.js";
 import { buttonIcon } from "../icons/auto.js";
@@ -76,7 +76,7 @@ export function applyNames(layout: Layout, entry: RoomDevice): Layout {
     if (w.kind === "matrix" && names && isOf(w, refOf(entry))) return withNames(w, names);
     if (!renamed.has(w.id) || (w.kind !== "button" && w.kind !== "slider")) return w;
     const { label } = controls.get(w.command)!;
-    if (w.kind === "button" && w.hold) return { ...w, label, hold: { ...w.hold, message: tr(`${label} guardado`, `${label} saved`) } };
+    if (w.kind === "button" && w.hold?.message) return { ...w, label, hold: { ...w.hold, message: tr(`${label} guardado`, `${label} saved`) } };
     return { ...w, label };
   });
 }
@@ -325,6 +325,22 @@ export function changeControl(w: Widget, room: RoomDevice[], entry: RoomDevice, 
   const auto = w.kind === "button" ? buttonIcon(w.label, w.command) : undefined;
   const icon = w.icon !== undefined && w.icon !== auto ? w.icon : (buttonIcon(label, control.command) ?? undefined);
   return { ...same, icon, ...(w.confirm ? { confirm: w.confirm } : {}), ...(same.hold ? { hold: { ...same.hold, message: tr(`${label} guardado`, `${label} saved`) } } : {}) };
+}
+
+/** Lo que puede grabar un botón al mantenerlo pulsado, esté activado o no. */
+export const savesWith = (control: DeviceControl | undefined): string | undefined => control?.hold ?? control?.save;
+
+/**
+ * Activa o quita el grabar al mantener pulsado. En una cámara, dos segundos y ya. En lo demás se borra
+ * el ajuste de la sala: cuatro segundos, y la tablet pregunta antes.
+ */
+export function toggleSave(w: Widget, control: DeviceControl, on: boolean): Widget {
+  if (w.kind !== "button") return w;
+  const { hold: _, ...rest } = w;
+  const command = savesWith(control);
+  if (!on || command === undefined) return rest;
+  const action = { ref: w.ref, command };
+  return { ...rest, hold: control.hold ? { message: tr(`${w.label} guardado`, `${w.label} saved`), action } : { ms: HOLD_MS_SAVE, ask: true, action } };
 }
 
 /** Una opción suelta, con el tamaño con el que se arrastra al lienzo. En una mesa, como los faders que ya hay. */

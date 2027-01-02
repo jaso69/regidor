@@ -51,7 +51,7 @@ func TestTesira(t *testing.T) {
 			case `"Nivel Sala" get mute 1`, `"Nivel Sala" get mute 2`:
 				return eco + valor("true")
 			}
-			if strings.Contains(o, " set ") || strings.Contains(o, "recallPreset") || strings.Contains(o, "get verbose") {
+			if strings.Contains(o, " set ") || strings.Contains(o, "recallPreset") || strings.Contains(o, "savePreset") || strings.Contains(o, "get verbose") {
 				return eco + "+OK\r\n"
 			}
 			return eco + "-ERR address not found\r\n"
@@ -68,7 +68,7 @@ func TestTesira(t *testing.T) {
 		if len(p) != 2 || p[0].Label != "Atril" || p[0].ID != "nivel_sala_1" || p[1].Label != "Nivel Sala 2" || p[0].Commands["nivel_sala_1_fader"] != `fader "Nivel Sala" 1 -100 6` {
 			t.Fatalf("encontrado = %+v", p)
 		}
-		e.Cfg.Commands = map[string]string{"preset_1001": "preset 1001"}
+		e.Cfg.Commands = map[string]string{"preset_1001": "preset 1001", "preset_1001_save": "save 1001"}
 		for _, x := range p {
 			for n, v := range x.Commands {
 				e.Cfg.Commands[n] = v
@@ -84,7 +84,7 @@ func TestTesira(t *testing.T) {
 			v      any
 			quiero string
 		}{{"nivel_sala_1_fader", 0.75, `"Nivel Sala" set level 1 0.00`}, {"nivel_sala_1_fader", 1.0, `set level 1 6.00`}, {"nivel_sala_1_fader", 0, `set level 1 -100.00`},
-			{"nivel_sala_2_mute_off", nil, `"Nivel Sala" set mute 2 false`}, {"preset_1001", nil, "DEVICE recallPreset 1001"}} {
+			{"nivel_sala_2_mute_off", nil, `"Nivel Sala" set mute 2 false`}, {"preset_1001", nil, "DEVICE recallPreset 1001"}, {"preset_1001_save", nil, "DEVICE savePreset 1001"}} {
 			_, err := c.Do(ctx, o.c, map[string]any{"value": o.v})
 			ped := e.Pedido()
 			if err != nil || !strings.Contains(ped[len(ped)-1], o.quiero) {

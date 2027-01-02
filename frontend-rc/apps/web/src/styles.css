@@ -228,8 +228,8 @@ h1, h2, h3, h4 { margin: 0 0 0.5rem; }
 .checks { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
 .checks legend { padding: 0; margin-bottom: 0.5rem; }
 .checks label { display: flex; align-items: center; gap: 0.4rem; }
-.palette label.check { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
-.palette label.check input { width: auto; flex: none; }
+.palette label.check, .inspector label.check { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
+.palette label.check input, .inspector label.check input { width: auto; flex: none; }
 .chip.all { background: var(--accent); color: #06121f; border-color: var(--accent); }
 .chip.slider { border-color: var(--accent); }
 
@@ -536,6 +536,9 @@ input[type="range"] { width: 100%; }
 }
 @keyframes hold-fill { to { width: 100%; } }
 
+/* Cómo se usan los presets, debajo de ellos. */
+.preset-note { position: absolute; margin: 0; overflow: hidden; font-size: small; line-height: 1.3; color: var(--muted); pointer-events: none; }
+
 /* Aviso de «mantener pulsado»: grande y centrado, se lee de pie con el dedo aún puesto. */
 .hold-notice-backdrop {
   position: fixed;
@@ -561,6 +564,9 @@ input[type="range"] { width: 100%; }
 }
 .hold-notice-mark { font-size: 2.2rem; line-height: 1; }
 .hold-notice.done .hold-notice-mark { color: var(--accent); }
+.hold-notice.ask { max-width: min(28rem, 90vw); }
+.hold-notice-answer { display: flex; gap: 0.8rem; margin-top: 0.8rem; }
+.hold-notice-answer button { min-height: 3.2rem; padding: 0 1.4rem; font-size: 1.1rem; }
 .hold-notice.failed { border-color: var(--warn); }
 .hold-notice.failed .hold-notice-mark { color: var(--warn); }
 

@@ -19,7 +19,7 @@ func orden(r *bufio.Reader) (string, error) {
 			return "", err
 		}
 		s += string(rune(b))
-		if s[0] == 0x1b && b == '\r' || s[0] != 0x1b && strings.ContainsRune("!%$B.\r", rune(b)) {
+		if s[0] == 0x1b && b == '\r' || s[0] != 0x1b && strings.ContainsRune("!%$B.,\r", rune(b)) {
 			return s, nil
 		}
 	}
@@ -32,6 +32,8 @@ func TestMatriz(t *testing.T) {
 			return "\r\nLogin Administrator\r\n"
 		case "3*1!":
 			return "Out1 In3 All\r\n"
+		case "4,":
+			return "Spr04\r\n"
 		case "1B":
 			return "1\r\n"
 		case "2B":
@@ -48,7 +50,7 @@ func TestMatriz(t *testing.T) {
 		return "E12\r\n"
 	})
 	ctx := context.Background()
-	e.Cfg.Commands = map[string]string{"out1_in3": "3*1!", "out1_in2": "2*1!", "mal": "3*9!",
+	e.Cfg.Commands = map[string]string{"out1_in3": "3*1!", "out1_in2": "2*1!", "mal": "3*9!", "preset_4_save": "4,",
 		"blank1_on": "1*1B", "blank1_off": "1*0B", "blank2_on": "2*1B", "blank2_off": "2*0B", "blank3_on": "3*1B"}
 	sin, _ := Driver{}.Connect(ctx, e.Cfg)
 	if _, err := sin.Do(ctx, "out1_in3", nil); err == nil || !strings.Contains(err.Error(), "contraseña") {
@@ -58,6 +60,9 @@ func TestMatriz(t *testing.T) {
 	c, _ := Driver{}.Connect(ctx, e.Cfg)
 	if r, err := c.Do(ctx, "out1_in3", nil); err != nil || r.Raw != "Out1 In3 All" {
 		t.Errorf("%v %v", r, err)
+	}
+	if r, err := c.Do(ctx, "preset_4_save", nil); err != nil || r.Raw != "Spr04" {
+		t.Errorf("grabar: %v %v", r, err)
 	}
 	if _, err := c.Do(ctx, "mal", nil); err == nil || !strings.Contains(err.Error(), "salida no existe") {
 		t.Errorf("error del equipo: %v", err)

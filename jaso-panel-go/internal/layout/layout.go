@@ -82,7 +82,9 @@ const (
 type Hold struct {
 	Ms      *int   `json:"ms,omitempty"`
 	Message string `json:"message,omitempty"`
-	Action  Action `json:"action"`
+	// Ask: al cumplirse el tiempo la tablet pregunta, y solo se envía si se contesta que sí.
+	Ask    bool   `json:"ask,omitempty"`
+	Action Action `json:"action"`
 }
 
 // HoldMsOf es cuánto hay que mantener pulsado para que cuente como `hold`.
@@ -247,7 +249,9 @@ type Widget struct {
 	Action *Action `json:"action,omitempty"`
 
 	// Gestos de los elementos que se pulsan (button, label, image, icon).
-	Hold    *Hold   `json:"hold,omitempty"`
+	Hold *Hold `json:"hold,omitempty"`
+	// Preset: el botón carga algo guardado en el equipo. Debajo, la tablet dice cómo se usa.
+	Preset  bool    `json:"preset,omitempty"`
 	Release *Action `json:"release,omitempty"`
 }
 

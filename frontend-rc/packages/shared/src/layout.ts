@@ -55,6 +55,8 @@ export const triggerSchema = z.enum(TRIGGERS);
 
 /** Lo que dura «mantener pulsado» si el editor no dice otra cosa: el gesto de los mandos. */
 export const HOLD_MS_DEFAULT = 2000;
+/** Lo que hay que mantener para grabar encima de algo que no es un preset de cámara. */
+export const HOLD_MS_SAVE = 4000;
 export const HOLD_MS_MIN = 300;
 export const HOLD_MS_MAX = 10_000;
 export const HOLD_MESSAGE_DEFAULT = "Guardado";
@@ -68,6 +70,8 @@ export const holdSchema = z.object({
    * dice a quien mantiene el dedo que ya puede soltar. Ausente = `HOLD_MESSAGE_DEFAULT`.
    */
   message: z.string().max(120).optional(),
+  /** Al cumplirse el tiempo, la tablet pregunta, y solo se envía si se contesta que sí. */
+  ask: z.boolean().optional(),
   action: actionSchema,
 });
 
@@ -146,6 +150,8 @@ export const buttonWidgetSchema = widgetBase.extend({
   confirm: z.string().optional(),
   /** Clave de `status` que dice si es lo que está puesto (la entrada activa): el botón se ilumina. */
   statusKey: z.string().min(1).optional(),
+  /** Carga algo guardado en el equipo: debajo, la tablet dice cómo se usa. */
+  preset: z.boolean().optional(),
   ...gestures,
 });
 

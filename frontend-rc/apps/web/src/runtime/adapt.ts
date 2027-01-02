@@ -1,6 +1,7 @@
 import type { DeviceRef, MatrixWidget, Page, Widget } from "@jaso-panel/shared";
 import { MACROS } from "../macros.js";
 import { iconOnly, padBoxes, padOf } from "../pad.js";
+import { DRAWN_NOTE_GAP, DRAWN_NOTE_H, isOldNote, noteFor, noteHeight, presetGroups } from "./notes.js";
 import { matrixFit, matrixHeight, matrixSizes } from "./matrix.js";
 import { refKey, refsOfWidget } from "@jaso-panel/shared";
 
@@ -21,10 +22,19 @@ export interface Box {
   vertical?: boolean;
 }
 
+export interface Note {
+  /** El último preset, que es debajo de quien va. */
+  id: string;
+  text: string;
+  box: Omit<Box, "font">;
+}
+
 export interface Adapted {
   boxes: Map<string, Box>;
   /** Los bloques con título, cada uno en su tarjeta: ahí se dice, una vez, si su equipo no responde. */
   titles: { box: Box; card: Omit<Box, "font">; refs: DeviceRef[]; widgets: string[] }[];
+  /** Debajo de los presets de cada equipo, cómo se usan. */
+  notes: Note[];
   /** Más que la pantalla: hay que desplazarse. */
   height: number;
 }
@@ -46,7 +56,7 @@ const STRIP_MIN_BLOCK = 560;
 export const STRIP_MIN = 3;
 
 /** `title`: lo que va a lo ancho con su alto ya decidido, un rótulo o una matriz. */
-type Line = { title: Widget; h: number } | { pad: Button[]; units: number } | { cells: Widget[]; units: number; strips?: number };
+type Line = { title: Widget; h: number } | { note: string; id: string; h: number } | { pad: Button[]; units: number } | { cells: Widget[]; units: number; strips?: number };
 
 type Button = Extract<Widget, { kind: "button" }>;
 
@@ -100,6 +110,7 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
   // Lo que sobresale la tarjeta de un bloque: entre dos queda un hueco.
   const edge = Math.min(gap, pad - 4);
   const titles: Adapted["titles"] = [];
+  const notes: Note[] = [];
   let bottom = top;
   best.packed.forEach((column, c) => {
     let y = top;
@@ -111,6 +122,11 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
           const box = { x: x0, y, w: blockW, h: line.h, font: line.h === TITLE ? titleFont : 14 };
           boxes.set(line.title.id, box);
           if (line.title === block.title && block.refs.length > 0) titles.push({ box, card, refs: block.refs, widgets: block.widgets.map((w) => w.id) });
+          y += line.h + gap;
+          continue;
+        }
+        if ("note" in line) {
+          notes.push({ id: line.id, text: line.note, box: { x: x0, y: y - gap / 2, w: blockW, h: line.h } });
           y += line.h + gap;
           continue;
         }
@@ -139,8 +155,22 @@ export function adaptPage(page: Page, width: number, height: number): Adapted | 
       y += blockGap - gap;
     }
   });
-  return { boxes, titles, height: Math.max(height, bottom + pad) };
+  return { boxes, titles, notes, height: Math.max(height, bottom + pad) };
 }
+
+/** Las mismas indicaciones, en una página que se enseña como está dibujada: solo donde quepan sin pisar nada. */
+export function drawnNotes(page: Page): Note[] {
+  if (!page.canvas || page.widgets.some(isOldNote)) return [];
+  return blocksOf(page.widgets.filter((w) => w.kind !== "spacer")).flatMap((b) => presetGroups(b.widgets)).flatMap((own) => {
+    const x = Math.min(...own.map((w) => w.x));
+    const box = { x, y: Math.max(...own.map((w) => w.y + w.h)) + DRAWN_NOTE_GAP, w: Math.max(...own.map((w) => w.x + w.w)) - x, h: DRAWN_NOTE_H };
+    const free = box.y + box.h <= page.canvas!.h && !page.widgets.some((o) => o.kind !== "spacer" && o.x < box.x + box.w && box.x < o.x + o.w && o.y < box.y + box.h && box.y < o.y + o.h);
+    return free ? [{ id: own.at(-1)!.id, text: noteFor(own), box }] : [];
+  });
+}
+
+/** Lo que ocupa una indicación, en las mismas medidas que lo demás. */
+export const noteStyle = ({ box }: Note) => ({ left: box.x, top: box.y, width: box.w, height: box.h });
 
 const TITLE = 34;
 const NOTE = 20;
@@ -245,12 +275,12 @@ function pack(blocks: Block[], columns: number, fit: Fit): Block[][] {
 }
 
 const columnUnits = (blocks: Block[], fit: Fit) =>
-  blocks.reduce((sum, b) => sum + linesOf(b, fit).reduce((s, l) => s + ("title" in l ? 0 : l.units), 0), 0);
+  blocks.reduce((sum, b) => sum + linesOf(b, fit).reduce((s, l) => s + ("h" in l ? 0 : l.units), 0), 0);
 
 function columnHeight(blocks: Block[], fit: Fit, unit: number, gap: number, blockGap: number): number {
   return blocks.reduce((sum, block, i) => {
     const lines = linesOf(block, fit);
-    return sum + (i > 0 ? blockGap : 0) + (lines.length - 1) * gap + lines.reduce((s, l) => s + ("title" in l ? l.h : l.units * unit), 0);
+    return sum + (i > 0 ? blockGap : 0) + (lines.length - 1) * gap + lines.reduce((s, l) => s + ("h" in l ? l.h : l.units * unit), 0);
   }, 0);
 }
 
@@ -263,12 +293,14 @@ function linesOf(block: Block, fit: Fit): Line[] {
   const all = block.widgets.filter((w) => chosen(w) === "vertical" || (standing && isStrip(w) && !chosen(w)));
   // De una cámara, las flechas y el zoom van en cruz, donde esté el primero.
   const pads = padsOf(block.widgets);
+  const presets = presetGroups(block.widgets);
   let row: Widget[] = [];
   const flush = () => {
     if (row.length > 0) lines.push({ cells: row, units: 1 });
     row = [];
   };
   for (const w of block.widgets) {
+    if (presets.length > 0 && isOldNote(w)) continue;
     const pad = pads.find((p) => p.includes(w as Button));
     if (pad) {
       if (w !== pad[0]) continue;
@@ -293,6 +325,12 @@ function linesOf(block: Block, fit: Fit): Line[] {
     } else {
       row.push(w);
       if (row.length === perRow) flush();
+      const own = presets.find((g) => g.at(-1) === w);
+      if (own) {
+        flush();
+        const note = noteFor(own);
+        lines.push({ note, id: w.id, h: noteHeight(note, fit.width) });
+      }
     }
   }
   flush();

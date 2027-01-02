@@ -11,6 +11,7 @@
 //	level        → fijar nivel; el valor 0–254 llega en el parámetro "value"
 //	level <n>    → fijar nivel fijo n (0–254)
 //	scene <n>    → activar la escena n (0–15)
+//	save <n>     → guardar en la escena n cómo están ahora las luces
 //
 // Ejemplo de configuración de una carga:
 //
@@ -85,6 +86,8 @@ func (c *Conn) Do(ctx context.Context, command string, params map[string]any) (d
 		return c.setLevel(ctx, level)
 	case verbScene:
 		return drivers.Result{Raw: fmt.Sprintf("SCENE %d %s", v.arg, c.target)}, c.bus.RecallScene(ctx, c.target, v.arg)
+	case verbSave:
+		return drivers.Result{Raw: fmt.Sprintf("SAVE SCENE %d %s", v.arg, c.target)}, c.bus.SaveScene(ctx, c.target, v.arg)
 	default:
 		return drivers.Result{}, fmt.Errorf("verbo desconocido")
 	}
@@ -111,6 +114,7 @@ const (
 	verbMax
 	verbLevel
 	verbScene
+	verbSave
 )
 
 type verb struct {
@@ -138,13 +142,16 @@ func parseVerb(val string) (verb, error) {
 			return verb{}, fmt.Errorf("nivel inválido: %w", err)
 		}
 		return verb{kind: verbLevel, arg: n, hasArg: true}, nil
-	case "scene":
+	case "scene", "save":
 		if len(fields) != 2 {
 			return verb{}, fmt.Errorf("'scene' requiere un número (0-15)")
 		}
 		n, err := parseUint(fields[1], 15)
 		if err != nil {
 			return verb{}, fmt.Errorf("escena inválida: %w", err)
+		}
+		if fields[0] == "save" {
+			return verb{kind: verbSave, arg: n, hasArg: true}, nil
 		}
 		return verb{kind: verbScene, arg: n, hasArg: true}, nil
 	default:

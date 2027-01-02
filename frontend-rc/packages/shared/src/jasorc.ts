@@ -33,6 +33,10 @@ export interface DeviceControl {
   /** Lo que se manda al soltar (parar la cámara) y al mantener pulsado (guardar el preset). */
   release?: string;
   hold?: string;
+  /** Lo que graba encima del preset o de la escena. No va puesto: se activa en el diseñador. */
+  save?: string;
+  /** Carga algo guardado en el equipo, aunque su orden no se llame preset ni escena. */
+  preset?: boolean;
   /** Lo que hace una macro de la sala. */
   steps?: ControlStep[];
 }

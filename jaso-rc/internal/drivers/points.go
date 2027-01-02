@@ -27,6 +27,8 @@ type PointGroup struct {
 	Fixed     []Point
 	// Auto marca los que el equipo dice que tiene al leerlos, aunque ya haya otros elegidos.
 	Auto bool
+	// HoldSaves: mantener pulsado el botón lo graba sin tener que activarlo (los presets de una cámara).
+	HoldSaves bool
 	// Unnamed: no llevan nombre propio.
 	Unnamed bool
 }
@@ -197,6 +199,10 @@ func Found(f Finder, commands, labels map[string]string) []Point {
 		id := n
 		for _, fin := range []string{"_fader", "_mute_on", "_mute_off"} {
 			id = strings.TrimSuffix(id, fin)
+		}
+		// Grabar una escena va con cargarla.
+		if base, graba := strings.CutSuffix(n, "_save"); graba && commands[base] != "" {
+			id = base
 		}
 		if por[id] == nil {
 			etiqueta := labels[id]

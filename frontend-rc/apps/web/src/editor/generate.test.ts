@@ -2,7 +2,8 @@ import { layoutSchema, type DeviceControl, type Widget } from "@jaso-panel/share
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CANVAS } from "./canvas.js";
 import { adaptPage } from "../runtime/adapt.js";
-import { deviceTitle, generateLayout, type RoomDevice } from "./generate.js";
+import { toggleSave } from "./edit.js";
+import { controlWidget, deviceTitle, generateLayout, type RoomDevice } from "./generate.js";
 
 const button = (command: string, label = command): DeviceControl => ({ command, label, kind: "button" });
 const device = (id: string, controls: DeviceControl[]): RoomDevice => ({
@@ -132,5 +133,25 @@ describe("una mesa", () => {
 
   it("con uno o dos, tumbados", () => {
     for (const w of faders(generateLayout("A", [device("midas", strips(2))]).pages[0]!)) expect(w.w).toBeGreaterThan(w.h);
+  });
+});
+
+describe("grabar al mantener pulsado", () => {
+  const box = { x: 0, y: 0, w: 180, h: 72 };
+  const scene: DeviceControl = { ...button("scene_7", "Escena 7"), save: "scene_7_save" };
+  const shot: DeviceControl = { ...button("preset_1", "Preset 1"), hold: "preset_1_save" };
+
+  it("fuera de las cámaras no va puesto, y al activarlo son 4 segundos y pregunta", () => {
+    const w = controlWidget(device("mesa", [scene]), scene, box);
+    expect(w).not.toHaveProperty("hold");
+    const on = toggleSave(w, scene, true);
+    expect(on).toMatchObject({ hold: { ms: 4000, ask: true, action: { command: "scene_7_save" } } });
+    expect(toggleSave(on, scene, false)).not.toHaveProperty("hold");
+  });
+
+  it("en una cámara sigue puesto, a los 2 segundos y sin preguntar, y se puede volver a poner", () => {
+    const w = controlWidget(device("camara", [shot]), shot, box);
+    expect(w).toMatchObject({ hold: { message: "Preset 1 guardado", action: { command: "preset_1_save" } } });
+    expect(toggleSave(toggleSave(w, shot, false), shot, true)).toEqual(w);
   });
 });

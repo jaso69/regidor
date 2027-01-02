@@ -38,6 +38,11 @@ Una matriz sale entera, con sus entradas y sus salidas: se toca una entrada, las
 tiene su color, y cada salida lleva el de la que está puesta. En las Extron, «Tapar imagen» va al
 lado, con un botón por salida: pulsado está tapada, y sin pulsar se ve.
 
+Un preset o una escena se carga con un toque. En las cámaras, mantenerlo 2 segundos lo guarda. En las mesas Midas y Behringer,
+Extron, Kramer, Tesira, Q-SYS y DALI de Lunatone también se puede, pero viene apagado: se activa en cada botón, en el diseñador
+(«Mantener pulsado lo graba»), son 4 segundos y la tablet pregunta antes. Debajo de los presets pone siempre qué se puede hacer.
+Un equipo dado de alta con una versión anterior a la 0.20.0 hay que abrirlo en **Equipos** y guardarlo antes de activarlo.
+
 El mando se ajusta a cada pantalla: los botones crecen o se recolocan según los que haya y según esté la tablet de pie o
 apaisada. Con una casilla del diseñador se queda tal como se dibuja.
 

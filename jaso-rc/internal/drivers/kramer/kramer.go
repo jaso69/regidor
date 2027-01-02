@@ -33,7 +33,7 @@ func (Driver) Points() []drivers.PointGroup {
 	return []drivers.PointGroup{
 		{ID: "in", Label: "Entradas", Item: "Entrada", From: 1, To: 16, NameQuery: "0,{n}"},
 		{ID: "out", Label: "Salidas", Item: "Salida", From: 1, To: 16, NameQuery: "1,{n}"},
-		{ID: "preset_", Label: "Presets", Item: "Preset", From: 1, To: 16, Commands: []drivers.CommandSpec{{Name: "preset_{n}", Value: "preset {n}"}}},
+		{ID: "preset_", Label: "Presets", Item: "Preset", From: 1, To: 16, Commands: []drivers.CommandSpec{{Name: "preset_{n}", Value: "preset {n}"}, {Name: "preset_{n}_save", Value: "save {n}"}}},
 	}
 }
 
@@ -45,7 +45,7 @@ func (Driver) Reports(v string) bool { return ruta.MatchString(v) }
 
 var (
 	ruta   = regexp.MustCompile(`^route (\d+) (\d+)$`)
-	preset = regexp.MustCompile(`^preset (\d+)$`)
+	preset = regexp.MustCompile(`^(preset|save) (\d+)$`)
 	// La respuesta: ~01@ROUTE 1,2,3 · ~01@VID 3>2 · ~01@LABEL 0,1,1,PC
 	respuesta = regexp.MustCompile(`^~\d*@?([A-Z0-9-]+)\??\s*(.*)$`)
 )
@@ -231,10 +231,16 @@ func (c *conn) Do(ctx context.Context, command string, params map[string]any) (d
 	r := ""
 	switch {
 	case p != nil && c.modo == conP2000:
-		n, _ := strconv.Atoi(p[1])
-		_, err = c.binario(ctx, 4, n, 0)
+		n, _ := strconv.Atoi(p[2])
+		instruccion := 4
+		if p[1] == "save" {
+			instruccion = 3 // con la salida a 0, graba; a 1, lo borraría
+		}
+		_, err = c.binario(ctx, instruccion, n, 0)
+	case p != nil && p[1] == "save":
+		r, err = c.texto(ctx, "#PRST-STO "+p[2]+"\r")
 	case p != nil:
-		r, err = c.texto(ctx, "#PRST-RCL "+p[1]+"\r")
+		r, err = c.texto(ctx, "#PRST-RCL "+p[2]+"\r")
 	case c.modo == conP2000:
 		in, _ := strconv.Atoi(m[1])
 		out, _ := strconv.Atoi(m[2])

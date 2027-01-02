@@ -27,6 +27,10 @@ func (f *fakeBus) RecallScene(_ context.Context, t dali.Target, s uint8) error {
 	f.lastOp, f.lastTgt, f.lastScene = "scene", t, s
 	return nil
 }
+func (f *fakeBus) SaveScene(_ context.Context, t dali.Target, s uint8) error {
+	f.lastOp, f.lastTgt, f.lastScene = "save", t, s
+	return nil
+}
 func (f *fakeBus) QueryLevel(context.Context, dali.Target) (uint8, error) { return 0, nil }
 func (f *fakeBus) QueryStatus(context.Context, dali.Target) (map[string]any, error) {
 	return map[string]any{"reachable": true}, nil
@@ -41,6 +45,7 @@ func TestVerbsMapToBusCalls(t *testing.T) {
 		"dim":    "level",     // nivel desde parámetro
 		"mitad":  "level 127", // nivel fijo
 		"fiesta": "scene 4",
+		"graba":  "save 4",
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -80,6 +85,13 @@ func TestVerbsMapToBusCalls(t *testing.T) {
 	}
 	if bus.lastOp != "scene" || bus.lastScene != 4 {
 		t.Errorf("fiesta → %s escena %d, quería scene 4", bus.lastOp, bus.lastScene)
+	}
+
+	if _, err := c.Do(ctx, "graba", nil); err != nil {
+		t.Fatal(err)
+	}
+	if bus.lastOp != "save" || bus.lastScene != 4 {
+		t.Errorf("graba → %s escena %d, quería save 4", bus.lastOp, bus.lastScene)
 	}
 }
 

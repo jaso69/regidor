@@ -246,16 +246,19 @@ PROY_PW=micontraseña go run ./cmd/jaso-rc
 | `lg-signage` | TCP (9761) | Orden y dato en hex: `ka 01`, `kf %v` (0–100) |
 | `novastar-vx` | TCP (5200) | `brightness %v`, `mode normal\|freeze\|black`, `input <capa> <conector>`, `preset <n>` |
 | `extron-sis` | TCP (23) | SIS: `3*1!` lleva la entrada 3 a la salida 1 |
-| `kramer-matriz` | TCP (5000) | `route <entrada> <salida>`, `preset <n>` o una orden `#…\r` del Protocolo 3000 |
-| `biamp-tesira` | TCP (23) | `fader "Bloque" <canal> <mín> <máx>`, `mute "Bloque" <canal> on\|off`, `preset <n>` o TTP |
+| `kramer-matriz` | TCP (5000) | `route <entrada> <salida>`, `preset <n>`, `save <n>` (graba el preset) o una orden `#…\r` del Protocolo 3000 |
+| `biamp-tesira` | TCP (23) | `fader "Bloque" <canal> <mín> <máx>`, `mute "Bloque" <canal> on\|off`, `preset <n>`, `save <n>` (lo graba) o TTP |
 | `qsys-core` | TCP (1710) | `fader "Componente" "gain" <mín> <máx>`, `mute … on\|off`, `set … <valor>` o JSON-RPC |
 | `casambi-lithernet` | UDP (10009) | `all`, `group <n>`, `unit <n>` o `scene <n>`, y `level`, `on` u `off` |
 | `dali-lunatone` | HTTP (80) | `all`, `group <n>` o `light <n>`, y un verbo de `dali-load`: la línea entera en un equipo |
-| `dali-load` | vía pasarela | Verbo DALI: `off`, `max`, `level [n]`, `scene <n>` |
+| `dali-load` | vía pasarela | Verbo DALI: `off`, `max`, `level [n]`, `scene <n>`, `save <n>` (graba la escena) |
 | `lunatone-dali2` | HTTP | *(driver de pasarela, no de equipo)* |
 
 En `midas-x32` el hueco `%v` y en `dali-load` el verbo `level` toman el parámetro
 `value` de la petición en tiempo de ejecución, para faders y niveles regulables.
+
+Un comando `X_save` graba lo que carga `X`. En una cámara viaja en el campo `hold` del control y va
+puesto en el mando; en lo demás, en `save`, y se activa botón a botón en el diseñador.
 
 Añadir un equipo nuevo = escribir un driver que implemente `drivers.Driver`/`Conn`
 (ver `internal/drivers/driver.go`) y registrarlo en su `init()`.

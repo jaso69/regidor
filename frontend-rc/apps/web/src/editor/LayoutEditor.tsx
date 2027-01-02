@@ -18,7 +18,7 @@ import { AvIcon } from "../icons/av.js";
 import { buttonIcon, titleIcon } from "../icons/auto.js";
 import { IconPicker } from "../icons/IconPicker.js";
 import { MACROS } from "../macros.js";
-import { isStanding } from "../runtime/adapt.js";
+import { drawnNotes, isStanding, noteStyle } from "../runtime/adapt.js";
 import { Matrix } from "../runtime/Matrix.js";
 import { Strip } from "../runtime/Strip.js";
 import { GRID, guidesFor, snapMove, snapResize, straighten, type Rect } from "./align.js";
@@ -47,7 +47,9 @@ import {
   removeDevice,
   renamedWidgets,
   renameLayout,
+  savesWith,
   toMatrix,
+  toggleSave,
   turn,
   type Edited,
 } from "./edit.js";
@@ -371,6 +373,7 @@ function EditorCanvas({
             onGuides={setGuides}
           />
         ))}
+        {drawnNotes(page).map((n) => <p key={`nota ${n.id}`} className="preset-note" style={noteStyle(n)}>{n.text}</p>)}
         {carried && (
           <div className="el landing" style={{ position: "absolute", left: carried.widget.x, top: carried.widget.y, width: carried.widget.w, height: carried.widget.h, zIndex: 998 }}>
             <ElementPreview widget={carried.widget} />
@@ -636,11 +639,7 @@ function Inspector({
           </div>
         </fieldset>
       )}
-      {"hold" in widget && widget.hold && (
-        <p className="small">{tr("Mantener pulsado guarda el preset.", "Press and hold saves the preset.")}{" "}
-          <button className="link" onClick={() => onUpdate((w) => ("hold" in w ? { ...w, hold: undefined } : w))}>{tr("quitar", "remove")}</button>
-        </p>
-      )}
+      <SaveField widget={widget} room={room} onUpdate={onUpdate} />
       {hasIcon(widget) && (
         <fieldset>
           <legend>{tr("Icono", "Icon")}</legend>
@@ -668,6 +667,34 @@ function Inspector({
         </div>
       </fieldset>
     </div>
+  );
+}
+
+/** Grabar el preset al mantener pulsado: se activa botón a botón, salvo en las cámaras, donde viene puesto. */
+function SaveField({ widget, room, onUpdate }: { widget: Widget; room: RoomDevice[]; onUpdate: (updater: (w: Widget) => Widget) => void }) {
+  const control = controlOf(widget, room)?.control;
+  const hold = "hold" in widget ? widget.hold : undefined;
+  if (control === undefined || widget.kind !== "button" || savesWith(control) === undefined) {
+    // El equipo no contesta, o es un botón hecho de otra manera: por lo menos, poder quitarlo.
+    return hold ? (
+      <p className="small">{tr("Mantener pulsado guarda el preset.", "Press and hold saves the preset.")}{" "}
+        <button className="link" onClick={() => onUpdate((w) => ("hold" in w ? { ...w, hold: undefined } : w))}>{tr("quitar", "remove")}</button>
+      </p>
+    ) : null;
+  }
+  return (
+    <fieldset>
+      <legend>{tr("Grabar", "Save")}</legend>
+      <label className="check">
+        <input type="checkbox" checked={hold !== undefined} onChange={(e) => { const on = e.target.checked; onUpdate((w) => toggleSave(w, control, on)); }} />
+        {tr("Mantener pulsado lo graba", "Press and hold saves it")}
+      </label>
+      <p className="muted small">
+        {control.hold
+          ? tr("Se mantiene 2 segundos.", "Hold for 2 seconds.")
+          : tr("Se mantiene 4 segundos y pregunta antes. Cambia lo que hay guardado en el equipo por lo que esté puesto en ese momento.", "Hold for 4 seconds; it asks first. It replaces what is stored in the device with whatever is set at that moment.")}
+      </p>
+    </fieldset>
   );
 }
 

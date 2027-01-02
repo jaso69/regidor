@@ -28,7 +28,7 @@ func TestBusEntero(t *testing.T) {
 	port, _ := strconv.Atoi(u.Port())
 	d := Driver{Gateway: lunatone.Name}
 	cfg := drivers.DeviceConfig{ID: "luz", Driver: Name, Host: u.Hostname(), Port: port, Commands: map[string]string{
-		"group0_fader": "group 0 level", "group0_off": "group 0 off", "light4_fader": "light 4 level", "scene_3": "all scene 3", "group9_fader": "group 9 level"}}
+		"group0_fader": "group 0 level", "group0_off": "group 0 off", "light4_fader": "light 4 level", "scene_3": "all scene 3", "scene_3_save": "all save 3", "group9_fader": "group 9 level"}}
 	ctx := context.Background()
 	n, err := d.PointNames(ctx, cfg)
 	if _, hay := n["group0"]; err != nil || n["light4"] != "Pizarra" || !hay || len(n) != 2 {
@@ -39,7 +39,7 @@ func TestBusEntero(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	for o, quiero := range map[string]string{"light4_fader": `/device/31/control {"dimmable":50}`, "group0_off": `/group/0/control {"dimmable":0}`, "scene_3": `/broadcast/control {"scene":3}`} {
+	for o, quiero := range map[string]string{"light4_fader": `/device/31/control {"dimmable":50}`, "group0_off": `/group/0/control {"dimmable":0}`, "scene_3": `/broadcast/control {"scene":3}`, "scene_3_save": `/broadcast/control {"saveToScene":3}`} {
 		if _, err := c.Do(ctx, o, map[string]any{"value": 127}); err != nil || pedido != quiero {
 			t.Errorf("%s = %s (%v), quería %s", o, pedido, err, quiero)
 		}
